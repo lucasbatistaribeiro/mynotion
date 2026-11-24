@@ -1,26 +1,23 @@
 # Sitemap
 
-O app tem poucas rotas. A maior parte das ações acontece em modais e menus dentro da área logada.
+O mynotion é um app instalado, não um site. As "rotas" abaixo são telas internas do app, iguais no Windows e no Android. A maior parte das ações acontece em modais e menus.
 
 ## Mapa
 
 ```mermaid
 flowchart TD
-    ROOT(["mynotion"])
+    OPEN(["Abre o app"]) --> FIRST{"Primeira vez neste aparelho?"}
+    FIRST -- "Sim" --> SETUP["/setup<br/>Configurar servidor"]
+    FIRST -- "Não" --> HOME
+    SETUP --> HOME
 
-    subgraph PUB["Público, sem login"]
-        LAND["/<br/>Landing page"]
-        SIGNIN["/sign-in<br/>Entrar"]
-        SIGNUP["/sign-up<br/>Criar conta"]
-        PREVIEW["/preview/:documentId<br/>Página publicada, só leitura"]
+    subgraph APP["Telas"]
+        HOME["/<br/>Início"]
+        PAGE["/page/:id<br/>Editor da página"]
     end
 
-    subgraph APP["Área logada"]
-        DOCS["/documents<br/>Início"]
-        DOC["/documents/:documentId<br/>Editor da página"]
-    end
-
-    subgraph SIDE["Sidebar, presente em toda a área logada"]
+    subgraph SIDE["Sidebar, presente em todas as telas depois do setup"]
+        S_SYNC["Status da sincronização"]
         S_SEARCH["Buscar"]
         S_SETTINGS["Configurações"]
         S_NEW["Nova página"]
@@ -28,84 +25,86 @@ flowchart TD
         S_RECENT["Recentes"]
         S_TREE["Árvore de páginas"]
         S_TRASH["Lixeira"]
-        S_USER["Menu do usuário"]
     end
 
     subgraph OVER["Modais e menus"]
-        M_SEARCH["Busca Ctrl+K"]
-        M_SETTINGS["Configurações<br/>tema, fonte, modo foco"]
+        M_SEARCH["Busca"]
+        M_SETTINGS["Configurações<br/>aparência, editor, servidor, backup"]
+        M_SYNC["Detalhes da sincronização"]
         M_TRASH["Lixeira<br/>restaurar, excluir, esvaziar"]
-        M_COVER["Capa<br/>enviar, trocar, remover"]
+        M_COVER["Capa<br/>escolher, trocar, remover"]
         M_ICON["Seletor de emoji"]
-        M_PUBLISH["Publicar<br/>ativar, copiar link, despublicar"]
         M_MENU["Menu da página<br/>favoritar, duplicar, preferências, lixeira"]
         M_CONFIRM["Confirmação de exclusão"]
     end
 
-    API["/api/edgestore/*<br/>upload de arquivos"]
+    HOME --> PAGE
+    HOME --- SIDE
+    PAGE --- SIDE
 
-    ROOT --> LAND
-    LAND --> SIGNIN
-    LAND --> SIGNUP
-    SIGNIN --> DOCS
-    SIGNUP --> DOCS
-    DOCS --> DOC
-    DOC -. "link público" .-> PREVIEW
-
-    DOCS --- SIDE
-    DOC --- SIDE
+    S_SYNC --> M_SYNC
     S_SEARCH --> M_SEARCH
     S_SETTINGS --> M_SETTINGS
     S_TRASH --> M_TRASH
     M_TRASH --> M_CONFIRM
-    S_NEW --> DOC
-    S_FAV --> DOC
-    S_RECENT --> DOC
-    S_TREE --> DOC
-    M_SEARCH --> DOC
+    S_NEW --> PAGE
+    S_FAV --> PAGE
+    S_RECENT --> PAGE
+    S_TREE --> PAGE
+    M_SEARCH --> PAGE
+    M_SETTINGS -. "trocar servidor" .-> SETUP
 
-    DOC --> M_COVER
-    DOC --> M_ICON
-    DOC --> M_PUBLISH
-    DOC --> M_MENU
-    M_COVER --> API
-    DOC -. "mídia do editor" .-> API
+    PAGE --> M_COVER
+    PAGE --> M_ICON
+    PAGE --> M_MENU
 ```
 
-## Rotas
+## Telas
 
-| Rota | Acesso | Conteúdo |
+| Tela | Quando aparece | Conteúdo |
 |---|---|---|
-| `/` | Público | Landing page com apresentação e botões de entrar e criar conta. Se o usuário já estiver logado, o botão leva para `/documents` |
-| `/sign-in` | Público | Login (Clerk) |
-| `/sign-up` | Público | Cadastro (Clerk) |
-| `/documents` | Logado | Início: boas-vindas e botão "Nova página" quando não há página aberta |
-| `/documents/:documentId` | Logado, dono da página | Capa, ícone, título, editor, sumário e barra da página (publicar, menu) |
-| `/preview/:documentId` | Público, se a página estiver publicada | Mesma página em modo leitura. Mostra "não encontrada" se não estiver publicada ou estiver na lixeira |
-| `/api/edgestore/*` | Chamado pelo app | Upload, troca e exclusão de arquivos |
+| `/setup` | Na primeira vez em cada aparelho, ou ao trocar de servidor | Endereço do servidor, usuário e senha, botão "Testar conexão" e opção "Configurar depois" |
+| `/` | Ao abrir o app sem página escolhida | Boas-vindas, botão "Nova página" e páginas recentes |
+| `/page/:id` | Ao abrir uma página | Capa, ícone, título, editor, sumário e barra da página |
 
-Qualquer rota da área logada acessada sem sessão redireciona para `/`.
+Ao abrir o app, ele volta para a última página aberta naquele aparelho.
 
 ## Sidebar
 
 | Item | Ação |
 |---|---|
-| Menu do usuário | Nome, avatar e sair |
-| Buscar | Abre a busca `Ctrl+K` |
+| Status da sincronização | Ícone e texto: sincronizado, sincronizando, sem internet, erro ou não configurado. Clicar abre os detalhes |
+| Buscar | Abre a busca (`Ctrl+K` no Windows) |
 | Configurações | Abre o modal de configurações |
 | Nova página | Cria uma página na raiz e abre no editor |
-| Favoritos | Lista as páginas favoritadas |
-| Recentes | Lista as últimas páginas abertas |
-| Árvore de páginas | Páginas da raiz; cada uma abre e fecha as subpáginas. Ao passar o mouse aparecem `+` (subpágina) e `…` (menu) |
+| Favoritos | Páginas favoritadas |
+| Recentes | Últimas páginas abertas neste aparelho |
+| Árvore de páginas | Páginas da raiz; cada uma abre e fecha as subpáginas. Mostra `+` (subpágina) e `…` (menu) ao passar o mouse no Windows ou ao tocar e segurar no Android |
 | Lixeira | Abre a lista de páginas arquivadas |
 
-No celular, a sidebar vira uma gaveta que abre por cima do conteúdo.
+### Diferenças entre Windows e Android
+
+| | Windows | Android |
+|---|---|---|
+| Sidebar | Fixa à esquerda, pode ser recolhida e redimensionada | Gaveta que abre pelo botão de menu ou deslizando da borda |
+| Busca | `Ctrl+K` ou item "Buscar" | Botão de busca na barra superior |
+| Menu da página | Botão `…` | Botão `…` ou tocar e segurar na sidebar |
+| Arrastar páginas | Com o mouse | Tocar, segurar e arrastar |
+
+## Configurações
+
+| Seção | Itens | Vale para |
+|---|---|---|
+| Aparência | Tema claro, escuro ou do sistema | Só este aparelho |
+| Editor | Fonte padrão, modo foco | Todos os aparelhos |
+| Servidor | Endereço, usuário, testar conexão, pausar ou retomar a sincronização, trocar senha salva | Só este aparelho |
+| Dados | Exportar backup, ver espaço usado | Só este aparelho |
+| Sobre | Versão do app | — |
 
 ## Barra da página
 
-Fica no topo de `/documents/:documentId`:
+Fica no topo de `/page/:id`:
 
 - Caminho até a página (trilha de páginas-mãe)
-- Botão **Publicar**
 - Menu **…**: favoritar, duplicar, fonte, largura total, texto pequeno, mostrar sumário, contagem de palavras, última edição, mover para a lixeira
 - Quando a página está na lixeira, aparece um aviso com **Restaurar** e **Excluir definitivamente**
