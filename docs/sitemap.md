@@ -1,110 +1,137 @@
 # Sitemap
 
-O mynotion é um app instalado, não um site. As "rotas" abaixo são telas internas do app, iguais no Windows e no Android. A maior parte das ações acontece em modais e menus.
+O mynotion é um app instalado. Ele tem duas telas: a **escolha de cofre** e o **espaço de trabalho**. Dentro do espaço de trabalho, o conteúdo abre em abas, e as outras ações ficam em painéis, modais e menus.
 
 ## Mapa
 
 ```mermaid
 flowchart TD
-    OPEN(["Abre o app"]) --> FIRST{"Primeira vez neste aparelho?"}
-    FIRST -- "Sim" --> SETUP["/setup<br/>Configurar servidor"]
-    FIRST -- "Não" --> HOME
-    SETUP --> HOME
+    OPEN(["Abre o app"]) --> LAST{"Há um último cofre aberto?"}
+    LAST -- "Não" --> VAULTS["Escolha de cofre"]
+    LAST -- "Sim" --> WORK["Espaço de trabalho"]
+    VAULTS --> V_NEW["Criar cofre"]
+    VAULTS --> V_OPEN["Abrir pasta"]
+    VAULTS --> V_CLOUD["Conectar à nuvem"]
+    V_NEW --> WORK
+    V_OPEN --> WORK
+    V_CLOUD --> WORK
 
-    subgraph APP["Telas"]
-        HOME["/<br/>Início"]
-        PAGE["/page/:id<br/>Editor da página"]
-    end
+    WORK --> RIBBON["Barra de ícones"]
+    WORK --> LEFT["Painel esquerdo"]
+    WORK --> TABS["Abas"]
+    WORK --> RIGHT["Painel direito"]
 
-    subgraph SIDE["Sidebar, presente em todas as telas depois do setup"]
-        S_SYNC["Status da sincronização"]
-        S_SEARCH["Buscar"]
-        S_SETTINGS["Configurações"]
-        S_NEW["Nova página"]
-        S_FAV["Favoritos"]
-        S_RECENT["Recentes"]
-        S_TREE["Árvore de páginas"]
-        S_TRASH["Lixeira"]
-    end
+    RIBBON --> R_QUICK["Busca rápida"]
+    RIBBON --> R_CANVAS["Novo canvas"]
+    RIBBON --> R_CMD["Paleta de comandos"]
 
-    subgraph OVER["Modais e menus"]
-        M_SEARCH["Busca"]
-        M_SETTINGS["Configurações<br/>aparência, editor, servidor, backup"]
-        M_SYNC["Detalhes da sincronização"]
-        M_TRASH["Lixeira<br/>restaurar, excluir, esvaziar"]
-        M_COVER["Capa<br/>escolher, trocar, remover"]
-        M_ICON["Seletor de emoji"]
-        M_MENU["Menu da página<br/>favoritar, duplicar, preferências, lixeira"]
-        M_CONFIRM["Confirmação de exclusão"]
-    end
+    LEFT --> L_FILES["Arquivos"]
+    LEFT --> L_SEARCH["Busca no cofre"]
+    LEFT --> L_FOOT["Rodapé<br/>cofre, sincronização, configurações"]
+    L_FILES --> L_TRASH["Lixeira"]
+    L_FOOT --> VAULTS
+    L_FOOT --> SETTINGS["Configurações"]
+    L_FOOT --> SYNC["Detalhes da sincronização"]
 
-    HOME --> PAGE
-    HOME --- SIDE
-    PAGE --- SIDE
+    TABS --> T_NOTE["Nota"]
+    TABS --> T_CANVAS["Canvas"]
+    TABS --> T_FILE["Imagem ou arquivo"]
+    TABS --> T_EMPTY["Nova aba"]
 
-    S_SYNC --> M_SYNC
-    S_SEARCH --> M_SEARCH
-    S_SETTINGS --> M_SETTINGS
-    S_TRASH --> M_TRASH
-    M_TRASH --> M_CONFIRM
-    S_NEW --> PAGE
-    S_FAV --> PAGE
-    S_RECENT --> PAGE
-    S_TREE --> PAGE
-    M_SEARCH --> PAGE
-    M_SETTINGS -. "trocar servidor" .-> SETUP
-
-    PAGE --> M_COVER
-    PAGE --> M_ICON
-    PAGE --> M_MENU
+    RIGHT --> P_BACK["Links inversos"]
+    RIGHT --> P_OUT["Sumário"]
+    RIGHT --> P_TAGS["Tags do cofre"]
 ```
 
-## Telas
+## Escolha de cofre
 
-| Tela | Quando aparece | Conteúdo |
-|---|---|---|
-| `/setup` | Na primeira vez em cada aparelho, ou ao trocar de servidor | Endereço do servidor, usuário e senha, botão "Testar conexão" e opção "Configurar depois" |
-| `/` | Ao abrir o app sem página escolhida | Boas-vindas, botão "Nova página" e páginas recentes |
-| `/page/:id` | Ao abrir uma página | Capa, ícone, título, editor, sumário e barra da página |
-
-Ao abrir o app, ele volta para a última página aberta naquele aparelho.
-
-## Sidebar
-
-| Item | Ação |
+| Opção | O que pede |
 |---|---|
-| Status da sincronização | Ícone e texto: sincronizado, sincronizando, sem internet, erro ou não configurado. Clicar abre os detalhes |
-| Buscar | Abre a busca (`Ctrl+K` no Windows) |
-| Configurações | Abre o modal de configurações |
-| Nova página | Cria uma página na raiz e abre no editor |
-| Favoritos | Páginas favoritadas |
-| Recentes | Últimas páginas abertas neste aparelho |
-| Árvore de páginas | Páginas da raiz; cada uma abre e fecha as subpáginas. Mostra `+` (subpágina) e `…` (menu) ao passar o mouse no Windows ou ao tocar e segurar no Android |
-| Lixeira | Abre a lista de páginas arquivadas |
+| **Cofres recentes** | Nada. Cada cofre mostra nome, pasta e se é local ou na nuvem |
+| **Criar cofre** | Nome, pasta e tipo: local ou na nuvem |
+| **Abrir pasta** | Uma pasta existente, inclusive um cofre do Obsidian. Abre como cofre local |
+| **Conectar à nuvem** | Endereço do servidor, usuário e senha na primeira vez; depois, só o cofre e a pasta |
 
-### Diferenças entre Windows e Android
+## Espaço de trabalho no Windows
+
+```text
+┌────┬──────────────┬──────────────────────────────┬────────────┐
+│    │ Arquivos  🔍  │ Aba 1 │ Aba 2 │ +            │            │
+│ Í  ├──────────────┼──────────────────────────────┤  Links     │
+│ c  │ ▾ 00 Inbox   │ ← →   Pasta / Nota        ⋮  │  inversos  │
+│ o  │     Ideias   │                              │            │
+│ n  │ ▸ 01 Biogr.  │                              │  Sumário   │
+│ e  │              │       Nota ou canvas         │            │
+│ s  │              │                              │  Tags      │
+│    ├──────────────┤                              │            │
+│    │ Cofre  ⟳  ⚙ │                              │            │
+└────┴──────────────┴──────────────────────────────┴────────────┘
+```
+
+| Área | Itens |
+|---|---|
+| **Barra de ícones** | Mostrar ou esconder o painel, busca rápida, novo canvas, paleta de comandos. Na fase 3: grafo, nota do dia e modelos |
+| **Painel esquerdo: arquivos** | Nova nota, nova pasta, ordenar, recolher tudo, árvore e lixeira. Canvas têm uma etiqueta ao lado do nome |
+| **Painel esquerdo: busca** | Busca no texto, com filtro por pasta e tag |
+| **Rodapé** | Cofre atual e troca de cofre, status da sincronização, configurações |
+| **Abas** | Abrir, fechar, reordenar e reabrir a última fechada |
+| **Cabeçalho da aba** | Voltar, avançar, caminho e menu `⋮` |
+| **Painel direito** | Links inversos, sumário e tags. Começa fechado |
+
+O status da sincronização só aparece em cofres na nuvem.
+
+## Aba de nota
+
+- Título, que é o nome do arquivo
+- Propriedades: adicionar, editar, remover e recolher
+- Editor, com menu `/` e sugestões ao digitar `[[` ou `#`
+- Rodapé com links inversos, palavras e caracteres
+- Menu `⋮`: renomear, mover, duplicar, mostrar na pasta (Windows), excluir
+
+## Aba de canvas
+
+| Área | Itens |
+|---|---|
+| **Quadro** | Fundo pontilhado, cartões, setas e grupos |
+| **Barra inferior** | Novo cartão de texto, nota do cofre, imagem ou arquivo |
+| **Barra direita** | Aproximar, afastar, voltar a 100%, ajustar à tela, desfazer, refazer e ajuda |
+| **Menu do cartão** | Cor, editar, abrir numa aba, duplicar, remover do canvas |
+| **Menu da seta** | Texto, cor, direção e remover |
+| **Menu da seleção** | Agrupar, alinhar, cor e remover |
+
+## Diferenças no Android
 
 | | Windows | Android |
 |---|---|---|
-| Sidebar | Fixa à esquerda, pode ser recolhida e redimensionada | Gaveta que abre pelo botão de menu ou deslizando da borda |
-| Busca | `Ctrl+K` ou item "Buscar" | Botão de busca na barra superior |
-| Menu da página | Botão `…` | Botão `…` ou tocar e segurar na sidebar |
-| Arrastar páginas | Com o mouse | Tocar, segurar e arrastar |
+| Painéis | Fixos, com largura ajustável | Gavetas abertas pelo botão ou pelo gesto a partir da borda |
+| Abas | Lado a lado no topo | Botão com a contagem, que abre a lista |
+| Barra de ícones | À esquerda | Barra inferior: voltar, avançar, busca rápida, nova nota, abas e menu |
+| Formatação | Atalhos e menu `/` | Barra acima do teclado e menu `/` |
+| Menu de um item | Botão direito | Tocar e segurar |
+| Canvas | Completo | Ver, mover cartões e editar textos. Zoom com dois dedos |
 
 ## Configurações
 
-| Seção | Itens | Vale para |
+| Seção | Itens | Onde vale |
 |---|---|---|
-| Aparência | Tema claro, escuro ou do sistema | Só este aparelho |
-| Editor | Fonte padrão, modo foco | Todos os aparelhos |
-| Servidor | Endereço, usuário, testar conexão, pausar ou retomar a sincronização, trocar senha salva | Só este aparelho |
-| Dados | Exportar backup, ver espaço usado | Só este aparelho |
-| Sobre | Versão do app | — |
+| Aparência | Tema e tamanho da fonte | Neste aparelho |
+| Editor | Fonte, largura da linha, verificação ortográfica | No cofre |
+| Arquivos | Pasta de anexos, pasta das notas novas, atualizar links ao renomear | No cofre |
+| Atalhos | Lista de atalhos do Windows | Neste aparelho |
+| Cofre | Nome, pasta, tipo, colocar na nuvem, desconectar, excluir da nuvem | No cofre |
+| Servidor | Endereço, usuário, trocar senha, testar conexão | Neste aparelho |
+| Sobre | Versão e licenças | — |
 
-## Barra da página
+## Atalhos no Windows
 
-Fica no topo de `/page/:id`:
-
-- Caminho até a página (trilha de páginas-mãe)
-- Menu **…**: favoritar, duplicar, fonte, largura total, texto pequeno, mostrar sumário, contagem de palavras, última edição, mover para a lixeira
-- Quando a página está na lixeira, aparece um aviso com **Restaurar** e **Excluir definitivamente**
+| Atalho | Ação |
+|---|---|
+| `Ctrl+O` | Busca rápida |
+| `Ctrl+P` | Paleta de comandos |
+| `Ctrl+Shift+F` | Busca no cofre |
+| `Ctrl+N` | Nova nota |
+| `Ctrl+T` / `Ctrl+W` | Nova aba / fechar aba |
+| `Ctrl+Shift+T` | Reabrir aba fechada |
+| `Alt+←` / `Alt+→` | Voltar / avançar |
+| `Ctrl+Z` / `Ctrl+Y` | Desfazer / refazer |
+| `Shift+1` no canvas | Ajustar à tela |

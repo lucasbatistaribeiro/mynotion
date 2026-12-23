@@ -1,85 +1,106 @@
 # Visão geral do produto
 
-**mynotion** é um espaço de trabalho pessoal no estilo Notion, com apps para **Windows** e **Android**. As páginas usam um editor de blocos, ficam organizadas em árvore e sincronizam em tempo real entre os aparelhos por um servidor próprio.
+**mynotion** é um app pessoal de notas para **Windows** e **Android** que funciona como o Obsidian: as notas são arquivos Markdown dentro de **cofres**, que podem ficar só no aparelho ou sincronizar por um servidor próprio. Também tem **canvas**, um quadro infinito para organizar notas, textos e imagens.
 
 > **Status:** planejamento. Este documento descreve o produto que vamos construir. Nada aqui está implementado ainda.
 
 ## Objetivo
 
-Ter um app de notas próprio, usado por uma única pessoa, que:
+Ter um app de notas próprio, para uma única pessoa, que:
 
-- funcione no PC com Windows e no celular Android;
-- funcione sem internet e sincronize sozinho quando a conexão voltar;
-- mostre em segundos, num aparelho, o que foi editado no outro;
-- guarde os dados num servidor seu, numa VPS da Hostinger, sem depender de serviços de terceiros.
+- guarde as notas em arquivos comuns, que abrem em qualquer editor mesmo sem o mynotion;
+- deixe escolher, em cada cofre, entre ficar só no aparelho ou sincronizar;
+- funcione sem internet, inclusive nos cofres na nuvem;
+- permita pensar visualmente com canvas ligados às notas.
 
-## Referência
+## Conceitos
 
-O projeto foi planejado a partir do estudo do [adityaphasu/notion-clone](https://github.com/adityaphasu/notion-clone) (Zotion, licença MIT). Aproveitamos as ideias de produto e de interface, mas a arquitetura é outra: sem login, sem Convex e com sincronização offline. As diferenças estão em [arquitetura.md](arquitetura.md).
-
-## Público
-
-Uma pessoa só. Não existem contas, cadastro nem tela de login. Cada aparelho é configurado uma vez com o endereço do servidor e uma credencial.
+| Conceito | O que é |
+|---|---|
+| **Cofre** | Uma pasta com notas, canvas e anexos. Cada cofre tem sua própria busca, lixeira e configurações |
+| **Cofre local** | Fica só no aparelho. Não usa o servidor |
+| **Cofre na nuvem** | Fica completo em cada aparelho conectado e sincroniza pela VPS |
+| **Nota** | Um arquivo `.md` |
+| **Propriedades** | Dados no topo da nota: texto, número, data, lista, caixa de seleção e tags |
+| **Link** | `[[Nome da nota]]`, que liga uma nota a outra |
+| **Link inverso** | Lista das notas que apontam para a nota aberta |
+| **Canvas** | Um arquivo `.canvas` no formato aberto [JSON Canvas](https://jsoncanvas.org/) |
 
 ## Funcionalidades do MVP
 
-### Apps e sincronização
-- App para Windows e app para Android, gerados do mesmo código
-- Tudo funciona sem internet, com os dados guardados no aparelho
-- Sincronização contínua com o servidor quando há conexão
-- Indicador de sincronização: sincronizado, sincronizando, sem internet ou erro
-- Conflitos resolvidos sem perder texto (a versão descartada vai para a lixeira)
-- Exportar todos os dados num arquivo de backup
+### Cofres
+- Criar um cofre, abrir uma pasta existente ou conectar a um cofre na nuvem
+- Trocar de cofre pelo rodapé do painel lateral
+- Transformar cofre local em cofre na nuvem e desconectar um cofre da nuvem
+- Abrir uma pasta de cofre do Obsidian, sem alterar a pasta `.obsidian`
 
-### Páginas e organização
-- Criar páginas e subpáginas sem limite de profundidade
-- Sidebar com a árvore de páginas, que abre e fecha em cada nível
-- Arrastar e soltar para reordenar páginas
-- Favoritos e páginas recentes
-- Duplicar página
-- Lixeira: arquivar (com as subpáginas), restaurar e excluir definitivamente
+### Interface
+- Barra de ícones, painel lateral, abas e área central
+- Árvore de pastas com criar, renomear, mover e excluir
+- Histórico de voltar e avançar em cada aba
+- Paleta de comandos e atalhos de teclado no Windows
+- Tema claro, escuro ou do sistema
 
-### Editor
-- Editor de blocos com menu `/`: títulos, listas, checklists, toggles, citações, tabelas, código, imagens e arquivos
-- Título, ícone (emoji) e imagem de capa por página
-- Sumário automático e contagem de palavras
-- Preferências por página: fonte, largura total, texto pequeno, mostrar sumário
-- Salvamento automático depois de uma pausa na digitação
+### Notas
+- Editor Markdown que mostra a formatação enquanto você escreve
+- Menu `/` para inserir títulos, listas, tabelas, código e imagens
+- Painel de propriedades
+- Links `[[ ]]` com sugestão de notas, links inversos e tags
+- Renomear ou mover uma nota atualiza os links que apontam para ela
+- Salvamento automático
 
-### Busca e navegação
-- Busca rápida com `Ctrl+K` no Windows e pelo botão de busca no Android
-- Busca no título e no texto das páginas, feita no próprio aparelho
+### Canvas
+- Quadro infinito com zoom, arrastar, ajustar à tela, desfazer e refazer
+- Cartões de texto, de nota do cofre e de imagem ou arquivo
+- Editar um cartão de nota altera o arquivo original
+- Setas entre cartões, com texto e cor
+- Grupos para organizar cartões
+- No Android: ver, mover cartões e editar textos
 
-### Preferências
-- Tema claro, escuro ou do sistema, escolhido em cada aparelho
-- Fonte padrão do editor e modo foco, sincronizados entre os aparelhos
-- No Android, a sidebar vira uma gaveta
+### Busca, lixeira e sincronização
+- Busca rápida por nome e busca no texto do cofre
+- Lixeira por cofre, com restauração
+- Status de sincronização nos cofres na nuvem
+- Conflitos resolvidos sem perder texto
 
 ## Fora do MVP
 
-- Tela de login e várias contas
-- Publicar páginas na web (está no roadmap)
-- App para iOS, macOS e Linux. O Tauri suporta essas plataformas, mas elas não são prioridade
+- Login e várias contas
+- Colaboração com outras pessoas
+- Plugins, inclusive os da comunidade do Obsidian
+- iOS, macOS e Linux
 
 ## Roadmap
 
 | Fase | Entrega | Principais itens |
 |---|---|---|
-| 1 | MVP | Tudo da seção acima, mais o servidor na VPS |
-| 2 | Databases | Tabelas com propriedades (texto, número, data, seleção, checkbox), visualização em kanban e em lista, filtros e ordenação |
-| 3 | Edição sem conflitos | Trocar a sincronização do conteúdo por Yjs com um servidor Hocuspocus na mesma VPS, que junta edições feitas ao mesmo tempo dentro do mesmo parágrafo. Histórico de versões |
-| 4 | Compartilhar e produtividade | Publicar uma página na web com link só leitura, templates, exportar para Markdown e PDF, importar Markdown |
+| 0 | Testes técnicos | Acesso a pastas no Android, editor com formatação ao vivo e ida e volta de um arquivo pela sincronização |
+| 1 | MVP: cofre local no Windows | Cofres, interface, editor, propriedades, links, busca, lixeira e canvas |
+| 2 | MVP: nuvem e Android | Servidor na VPS, cofres na nuvem, conflitos e app Android |
+| 3 | Organização | Grafo de links, nota do dia, modelos, favoritos, tabelas a partir das propriedades e canvas completo no Android |
+| 4 | Extras | Histórico de versões, criptografia dos cofres na nuvem, exportar para PDF e publicar uma nota na web |
+
+A fase 0 vem antes porque o resultado dela pode mudar a [arquitetura](arquitetura.md#riscos-e-testes-da-fase-0).
 
 ## Custos
 
 | Item | Valor |
 |---|---|
-| VPS Hostinger KVM 1 | US$ 6,49/mês no contrato de 24 meses, renovando a US$ 11,99/mês (preços de novembro de 2026; confirmar em reais no site) |
-| Domínio | Opcional, se você já tiver um. Basta um subdomínio apontando para a VPS |
-| Apps | Sem custo. Os apps de Windows e Android são instalados direto, sem loja. Publicar na Google Play custa uma taxa única de cadastro de desenvolvedor |
+| Cofres locais | Sem custo |
+| Cofres na nuvem | VPS Hostinger KVM 1: US$ 6,49/mês no contrato de 24 meses, renovando a US$ 11,99/mês (preços de novembro de 2026; confirmar em reais no site) |
+| Endereço do servidor | Um subdomínio de um domínio seu |
+| Apps | Instalados direto, sem loja |
+
+A VPS só é necessária a partir da fase 2.
+
+## Referências
+
+- **Obsidian:** referência de funcionamento e de organização da interface. O mynotion terá identidade, ícones e cores próprios e não tem ligação com o Obsidian, cujo código é fechado.
+- **[obsidian-livesync](https://github.com/vrtmrz/obsidian-livesync)** (MIT): referência de sincronização de cofres com CouchDB.
+- **[notion-clone](https://github.com/adityaphasu/notion-clone)** (MIT): ponto de partida do estudo inicial.
 
 ## Documentos relacionados
 
-- [Arquitetura](arquitetura.md): stack, sincronização, modelo de dados, servidor e segurança
-- [Sitemap](sitemap.md): telas, sidebar, modais e menus
+- [Arquitetura](arquitetura.md): stack, formato dos arquivos, sincronização e servidor
+- [Sitemap](sitemap.md): telas, painéis, modais e menus
 - [Jornadas](jornadas.md): fluxograma de cada jornada

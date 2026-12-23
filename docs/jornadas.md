@@ -2,283 +2,243 @@
 
 Cada jornada tem um fluxograma e as regras que valem para ela. As jornadas são iguais no Windows e no Android, salvo quando indicado.
 
-Toda gravação vai primeiro para o banco local do aparelho (PouchDB). A sincronização com o servidor acontece depois, em segundo plano, e está descrita na jornada 2.
+Toda edição é gravada primeiro no arquivo do aparelho. Nos cofres na nuvem, a [jornada 8](#8-sincronizar-e-resolver-conflitos) acontece em seguida.
 
-1. [Configurar um aparelho](#1-configurar-um-aparelho)
-2. [Sincronização](#2-sincronização)
-3. [Criar página](#3-criar-página)
-4. [Editar página](#4-editar-página)
-5. [Organizar páginas](#5-organizar-páginas)
-6. [Buscar e navegar](#6-buscar-e-navegar)
-7. [Lixeira](#7-lixeira)
-8. [Capa, ícone e arquivos](#8-capa-ícone-e-arquivos)
-9. [Configurações e backup](#9-configurações-e-backup)
+1. [Criar ou abrir um cofre](#1-criar-ou-abrir-um-cofre)
+2. [Conectar a um cofre na nuvem](#2-conectar-a-um-cofre-na-nuvem)
+3. [Mudar o tipo do cofre](#3-mudar-o-tipo-do-cofre)
+4. [Escrever uma nota](#4-escrever-uma-nota)
+5. [Ligar e encontrar notas](#5-ligar-e-encontrar-notas)
+6. [Organizar arquivos e lixeira](#6-organizar-arquivos-e-lixeira)
+7. [Trabalhar num canvas](#7-trabalhar-num-canvas)
+8. [Sincronizar e resolver conflitos](#8-sincronizar-e-resolver-conflitos)
 
 ---
 
-## 1. Configurar um aparelho
+## 1. Criar ou abrir um cofre
 
 ```mermaid
 flowchart TD
-    A(["Instala e abre o app"]) --> B{"Já foi configurado neste aparelho?"}
-    B -- "Sim" --> HOME["Abre a última página ou o início"]
-    B -- "Não" --> C["Tela /setup"]
-    C --> D{"Configurar agora?"}
-    D -- "Configurar depois" --> E["Usa só o banco local"]
-    E --> F["Status: não configurado"]
-    F --> HOME
-    D -- "Sim" --> G["Informa endereço, usuário e senha"]
-    G --> H["Testar conexão"]
-    H --> I{"Resultado"}
-    I -- "Servidor não encontrado" --> J["Mostra o erro e pede para conferir o endereço"]
-    J --> G
-    I -- "Usuário ou senha errados" --> K["Mostra o erro"]
-    K --> G
-    I -- "Conectou" --> L["Salva endereço e usuário em _local/sync"]
-    L --> M["Salva a senha no cofre do sistema"]
-    M --> N{"Servidor já tem páginas?"}
-    N -- "Sim" --> O["Primeira sincronização com barra de progresso"]
-    N -- "Não" --> P["Envia as páginas locais, se houver"]
-    O --> Q["Inicia a sincronização contínua"]
-    P --> Q
-    Q --> HOME
+    A(["Abre o app"]) --> B{"Último cofre ainda está acessível?"}
+    B -- "Sim" --> W["Espaço de trabalho com as abas de antes"]
+    B -- "Não" --> C["Escolha de cofre"]
+    C --> D{"Opção"}
+    D -- "Recente" --> R["Escolhe o cofre"] --> L
+    D -- "Criar cofre" --> E["Informa nome, pasta e tipo"]
+    D -- "Abrir pasta" --> G["Escolhe a pasta"]
+    D -- "Conectar à nuvem" --> J["Jornada 2"]
+    E --> F{"Tipo"}
+    F -- "Local" --> H["Cria a pasta e o .mynotion"]
+    F -- "Na nuvem" --> K["Cria a pasta e segue para a jornada 3"]
+    G --> I{"Tem permissão para ler e gravar?"}
+    I -- "Não" --> I2["Explica o problema"] --> C
+    I -- "Sim" --> H2["Cria só o .mynotion"]
+    H --> L["Monta os índices"]
+    H2 --> L
+    L --> W
 ```
 
-- Não há tela de login. A senha é pedida só na configuração e fica no cofre do sistema (Windows Credential Manager ou Android Keystore).
-- Quem escolhe "Configurar depois" usa o app normalmente. As páginas criadas sobem para o servidor quando ele for configurado.
-- Se a senha for trocada no servidor, o app mostra "erro de autenticação" e leva para a seção Servidor das configurações.
+- Abrir uma pasta não altera as notas que já estão nela.
+- Se a pasta de um cofre recente sumiu, o app oferece localizar a pasta ou tirar o cofre da lista.
 
-## 2. Sincronização
+## 2. Conectar a um cofre na nuvem
 
 ```mermaid
 flowchart TD
-    A(["App aberto e servidor configurado"]) --> B["Mostra as páginas do banco local na hora"]
-    B --> C["Inicia sync contínuo com o CouchDB"]
-    C --> D{"Situação"}
-
-    D -- "Conectado e sem pendências" --> E["Status: sincronizado"]
-    D -- "Enviando ou recebendo" --> F["Status: sincronizando"]
-    F --> E
-    D -- "Sem internet" --> G["Status: sem internet"]
-    G --> H["Continua gravando no banco local"]
-    H --> I["Tenta de novo com espera crescente"]
-    I --> D
-    D -- "Usuário ou senha recusados" --> J["Status: erro de autenticação"]
-    J --> K["Pausa as tentativas e mostra aviso"]
-    K --> L["Configurações, seção Servidor"]
-
-    E --> M{"Chegou mudança de outro aparelho?"}
-    M -- "Sim" --> N["Feed de mudanças atualiza sidebar, busca e página aberta"]
-    N --> O{"A página tem conflito?"}
-    O -- "Não" --> E
-    O -- "Sim" --> P["Mantém a versão com updatedAt mais recente"]
-    P --> Q["Salva a versão descartada como cópia na lixeira"]
-    Q --> R["Apaga as revisões perdedoras"]
-    R --> S["Aviso: conflito resolvido"]
-    S --> E
+    A(["Conectar à nuvem"]) --> B{"Servidor já configurado neste aparelho?"}
+    B -- "Não" --> C["Informa endereço, usuário e senha"]
+    C --> D{"Teste de conexão"}
+    D -- "Servidor não encontrado" --> E["Pede para conferir o endereço"] --> C
+    D -- "Senha recusada" --> F["Pede para conferir usuário e senha"] --> C
+    D -- "Conectou" --> G["Guarda a senha no cofre de senhas do sistema"]
+    B -- "Sim" --> H["Lista os cofres do servidor"]
+    G --> H
+    H --> I{"Há cofres?"}
+    I -- "Não" --> J["Oferece criar um cofre na nuvem"]
+    I -- "Sim" --> K["Escolhe o cofre e uma pasta vazia"]
+    K --> L["Baixa os arquivos com barra de progresso"]
+    L --> M{"Terminou?"}
+    M -- "Caiu a conexão" --> N["Continua de onde parou"] --> L
+    M -- "Sim" --> O["Abre o cofre e mantém a sincronização"]
 ```
 
-- Se a página aberta mudar em outro aparelho enquanto você digita nela, a mudança só é aplicada depois da próxima gravação local, e o conflito é resolvido pelas regras acima.
-- No Android, a sincronização para quando o app vai para segundo plano e volta quando ele é aberto de novo.
+- Endereço, usuário e senha são pedidos uma vez por aparelho.
+- A pasta de destino precisa estar vazia, para não misturar dois cofres.
 
-## 3. Criar página
+## 3. Mudar o tipo do cofre
 
 ```mermaid
 flowchart TD
-    A(["Quer uma página nova"]) --> B{"Onde?"}
-    B -- "'Nova página' na sidebar ou no início" --> C["Cria sem página-mãe"]
-    B -- "'+' ao lado de uma página" --> D["Cria com parentId"]
-    D --> E["Abre a página-mãe na árvore"]
-    C --> F["Grava 'Sem título' no banco local"]
-    E --> F
-    F --> G["Abre /page/:id"]
-    G --> H["Cursor no título"]
-    F -. "sincronização" .-> I["Página aparece nos outros aparelhos"]
+    A(["Configurações do cofre"]) --> B{"Ação"}
+
+    B -- "Colocar na nuvem" --> C{"Servidor configurado?"}
+    C -- "Não" --> C2["Configura como na jornada 2"] --> D
+    C -- "Sim" --> D["Pede a senha de administrador"]
+    D --> E["Cria o banco do cofre no servidor"]
+    E --> F["Envia os arquivos"]
+    F --> G["Cofre na nuvem"]
+    F --> F2["Avisa se há arquivos acima do limite"]
+
+    B -- "Desconectar" --> H{"Há mudanças não enviadas?"}
+    H -- "Sim" --> I["Oferece sincronizar antes"]
+    H -- "Não" --> J["Para a sincronização neste aparelho"]
+    I --> J
+    J --> K["Cofre local, com todos os arquivos"]
+
+    B -- "Excluir da nuvem" --> L["Explica o que será apagado e pede o nome do cofre"]
+    L --> M["Pede a senha de administrador"]
+    M --> N["Apaga o banco no servidor"]
+    N --> K
 ```
 
-- A página nasce com `isArchived = false`, `fullWidth = true`, `showToc = true` e a fonte padrão.
-- O `order` da página nova é uma chave antes do primeiro irmão, então ela aparece no topo.
-- A criação funciona igual sem internet.
+- A senha de administrador é usada uma vez e não fica guardada.
+- Desconectar ou excluir da nuvem nunca apaga os arquivos do aparelho.
+- Se o cofre for excluído da nuvem, os outros aparelhos ficam com a cópia deles, como cofre local.
 
-## 4. Editar página
+## 4. Escrever uma nota
 
 ```mermaid
 flowchart TD
-    A(["Abre /page/:id"]) --> B{"Página existe no banco local?"}
-    B -- "Não" --> C["Tela 'Página não encontrada'"]
-    B -- "Sim" --> D["Atualiza lastOpenedAt"]
-    D --> E["Mostra capa, ícone, título e editor"]
-    E --> F{"O que edita?"}
+    A(["Quer escrever"]) --> B{"Nota nova?"}
+    B -- "Sim" --> C["Cria 'Sem título.md' na pasta escolhida"]
+    B -- "Não" --> D["Abre a nota numa aba"]
+    C --> D
+    D --> E{"O que edita?"}
 
-    F -- "Título" --> G["Grava title"]
-    G --> G2["Sidebar e trilha mudam na hora"]
+    E -- "Título" --> F{"Nome válido e livre na pasta?"}
+    F -- "Não" --> F2["Mostra o motivo"] --> E
+    F -- "Sim" --> F3["Renomeia o arquivo e atualiza os links"]
 
-    F -- "Conteúdo" --> H["Digita no editor"]
-    H --> I{"Passaram 800 ms sem digitar?"}
-    I -- "Não" --> H
-    I -- "Sim" --> J["Grava content, plainText e updatedAt"]
-    J --> K["Atualiza contagem de palavras, sumário e busca"]
+    E -- "Propriedades" --> G["Escolhe nome, tipo e valor"]
+    G --> S
 
-    F -- "Bloco pelo menu /" --> M["Escolhe o tipo de bloco"]
-    M --> N{"É imagem ou arquivo?"}
-    N -- "Sim" --> O["Jornada 8"]
-    N -- "Não" --> H
+    E -- "Texto" --> H["Digita em Markdown"]
+    H --> H2["Formatação aparece na hora"]
+    H2 --> S
 
-    F -- "Preferências no menu …" --> P["Fonte, largura total, texto pequeno ou sumário"]
-    P --> Q["Grava a preferência"]
+    E -- "Menu /" --> I{"O que insere?"}
+    I -- "Título, lista, tabela ou código" --> H
+    I -- "Imagem ou arquivo" --> J["Copia para a pasta de anexos e insere o link"]
+    J --> S
+
+    S{"800 ms sem digitar?"}
+    S -- "Não" --> E
+    S -- "Sim" --> T["Grava o arquivo e atualiza os índices"]
+    T -- "Falhou" --> U["Mantém o texto na aba e mostra o erro"]
 ```
 
-- Página na lixeira abre só para leitura, com o aviso **Restaurar** e **Excluir definitivamente**.
-- Ao trocar de página ou fechar o app com uma gravação pendente, ela é feita na hora.
+- Ao trocar de aba ou sair, a gravação acontece na hora.
+- Colar ou arrastar uma imagem para a nota faz o mesmo que o menu `/`.
+- Propriedades com YAML inválido aparecem como texto, com um aviso, e não são alteradas.
 
-## 5. Organizar páginas
+## 5. Ligar e encontrar notas
 
 ```mermaid
 flowchart TD
-    A(["Na sidebar"]) --> B{"Ação"}
+    A(["Na nota"]) --> B["Digita dois colchetes e parte do nome"]
+    B --> C{"Escolhe uma sugestão?"}
+    C -- "Sim" --> D["Insere o link"]
+    C -- "Não" --> E["Link para uma nota que ainda não existe"]
+    D --> F["Links inversos da nota de destino são atualizados"]
+    E --> G["Ao clicar no link, a nota é criada"]
 
-    B -- "Seta ao lado da página" --> C{"Está aberta?"}
-    C -- "Não" --> D["Mostra as subpáginas"]
-    C -- "Sim" --> E["Esconde as subpáginas"]
-    D --> D2{"Tem subpáginas?"}
-    D2 -- "Não" --> D3["Mostra 'Sem páginas dentro'"]
-
-    B -- "Arrasta uma página" --> F["Solta entre dois irmãos"]
-    F --> G["Calcula a chave entre os dois vizinhos"]
-    G --> H["Grava só o order da página movida"]
-
-    B -- "Menu …" --> I{"Opção"}
-    I -- "Favoritar" --> J["Alterna isFavorite"]
-    I -- "Duplicar" --> K["Cria 'Título (cópia)' no mesmo nível, com anexos"]
-    I -- "Mover para a lixeira" --> L["Jornada 7"]
-    I -- "Nova subpágina" --> M["Jornada 3"]
+    H(["Quer achar uma nota"]) --> I{"Como?"}
+    I -- "Busca rápida" --> J["Digita parte do nome"]
+    J --> J2{"Achou?"}
+    J2 -- "Não" --> J3["Oferece criar uma nota com esse nome"]
+    J2 -- "Sim" --> O
+    I -- "Busca no cofre" --> K["Digita texto, tag ou pasta"]
+    K --> K2["Resultados com o trecho encontrado"] --> O
+    I -- "Links inversos ou link no texto" --> O
+    I -- "Árvore ou painel de tags" --> O
+    O["Abre na aba atual"]
 ```
 
-- No MVP só é possível reordenar entre irmãos. Mover uma página para dentro de outra fica para depois.
-- Duplicar copia conteúdo, capa, ícone, anexos e preferências, mas não as subpáginas.
-- No Android, arrastar começa ao tocar e segurar.
+- No Windows, `Ctrl+clique` abre em outra aba.
+- A busca funciona sem internet e não inclui a lixeira.
 
-## 6. Buscar e navegar
+## 6. Organizar arquivos e lixeira
 
 ```mermaid
 flowchart TD
-    A(["Quer achar uma página"]) --> B{"Como?"}
+    A(["Na árvore de arquivos"]) --> B{"Ação"}
+    B -- "Nova pasta" --> C["Cria e pede o nome"]
+    B -- "Renomear ou mover" --> D{"Já existe um item com esse nome?"}
+    D -- "Sim" --> D2["Pede outro nome"]
+    D -- "Não" --> E["Move o arquivo ou a pasta"]
+    E --> F["Atualiza links e cartões de canvas"]
+    F --> F2["Avisa quantos arquivos mudaram"]
+    B -- "Duplicar" --> G["Cria 'Nome 1' na mesma pasta"]
+    B -- "Excluir" --> H["Move para a lixeira do cofre"]
+    H --> I["Fecha a aba e mostra 'Desfazer'"]
 
-    B -- "Ctrl+K ou botão de busca" --> C["Abre a busca"]
-    C --> C2["Sem termo: mostra recentes"]
-    C2 --> D["Digita o termo"]
-    D --> E["Consulta o índice MiniSearch local"]
-    E --> F{"Achou?"}
-    F -- "Não" --> G["'Nenhum resultado'"]
-    G --> D
-    F -- "Sim" --> H["Lista com ícone, título e trecho"]
-    H --> OPEN
-
-    B -- "Favoritos" --> OPEN
-    B -- "Recentes" --> OPEN
-    B -- "Árvore" --> L["Abre os níveis até achar"] --> OPEN
-    B -- "Trilha no topo" --> OPEN
-
-    OPEN["Abre /page/:id"] --> N["Fecha a busca e, no Android, a gaveta"]
+    J(["Abre a lixeira"]) --> K{"Ação"}
+    K -- "Restaurar" --> L{"Pasta de origem existe?"}
+    L -- "Sim" --> M["Volta para o lugar de antes"]
+    L -- "Não" --> N["Cria a pasta de novo"] --> M
+    K -- "Excluir de vez ou esvaziar" --> O{"Confirma?"}
+    O -- "Não" --> J
+    O -- "Sim" --> P["Apaga os arquivos"]
 ```
 
-- A busca roda no aparelho, funciona sem internet e ignora páginas na lixeira.
-- O índice é montado ao abrir o app e atualizado a cada mudança, inclusive as que chegam de outro aparelho.
+- Arrastar move itens entre pastas. Dentro de uma pasta, a ordem é por nome ou por data.
+- Excluir uma pasta leva tudo o que está dentro dela para a lixeira.
+- Num cofre na nuvem, excluir de vez vale para todos os aparelhos.
 
-## 7. Lixeira
+## 7. Trabalhar num canvas
 
 ```mermaid
 flowchart TD
-    A(["Mover para a lixeira"]) --> B["Marca a página e as subpáginas numa gravação em lote"]
-    B --> C{"Era a página aberta?"}
-    C -- "Sim" --> D["Volta para o início"]
-    C -- "Não" --> E["Página some da sidebar"]
-    D --> E
+    A(["Novo canvas ou abre um existente"]) --> B["Mostra o quadro"]
+    B --> C{"Ação"}
 
-    F(["Abre a Lixeira"]) --> G["Lista páginas arquivadas e cópias de conflito"]
-    G --> H["Filtra pelo título"]
-    G --> I{"Ação"}
+    C -- "Cartão de texto" --> D["Duplo clique no quadro ou barra inferior"]
+    D --> D2["Escreve em Markdown"] --> S
+    C -- "Cartão de nota" --> E["Escolhe a nota ou arrasta da árvore"] --> S
+    C -- "Imagem ou arquivo" --> F{"Já está no cofre?"}
+    F -- "Não" --> F2["Copia para a pasta de anexos"] --> S
+    F -- "Sim" --> S
 
-    I -- "Abrir" --> I2["Página só leitura com aviso"]
-    I -- "Restaurar" --> J["Desarquiva a página e as subpáginas"]
-    J --> K{"Página-mãe ainda na lixeira?"}
-    K -- "Sim" --> L["Volta para a raiz"]
-    K -- "Não" --> M["Volta para o lugar de antes"]
+    C -- "Ligar cartões" --> G["Arrasta da borda de um cartão"]
+    G --> G2{"Soltou onde?"}
+    G2 -- "Em outro cartão" --> G3["Cria a seta"] --> S
+    G2 -- "No vazio" --> G4["Cria um cartão já ligado"] --> S
 
-    I -- "Excluir definitivamente" --> N["Confirmação: 'Não é possível desfazer'"]
-    N --> O{"Confirma?"}
-    O -- "Não" --> G
-    O -- "Sim" --> P["Apaga a página, as subpáginas e os anexos"]
+    C -- "Mover, redimensionar, colorir ou agrupar" --> S
+    C -- "Editar um cartão de nota" --> H["Grava no arquivo da nota"]
+    H --> H2["Atualiza a nota nas outras abas e nos outros canvas"]
+    C -- "Transformar texto em nota" --> I["Cria o arquivo .md e troca o cartão"] --> S
+    C -- "Remover cartão" --> J["Tira do canvas, sem apagar o arquivo"] --> S
 
-    I -- "Esvaziar lixeira" --> R["Confirmação"]
-    R --> S{"Confirma?"}
-    S -- "Não" --> G
-    S -- "Sim" --> T["Apaga tudo o que está na lixeira"]
-
-    P -. "sincronização" .-> U["Some dos outros aparelhos"]
-    T -. "sincronização" .-> U
+    S["Grava o arquivo .canvas"] --> K["Entra no histórico de desfazer"]
+    K --> B
 ```
 
-- Páginas na lixeira não aparecem na sidebar, na busca, nos favoritos nem nos recentes.
-- A exclusão definitiva sincroniza: a página some de todos os aparelhos.
+- Se a nota de um cartão não existe mais, o cartão mostra o caminho e a opção de escolher outra nota.
+- Desfazer vale para o canvas. O texto de um cartão de nota tem o histórico do próprio editor.
+- No Android, o MVP permite ver, mover cartões e editar textos. O resto entra na fase 3.
 
-## 8. Capa, ícone e arquivos
+## 8. Sincronizar e resolver conflitos
 
 ```mermaid
 flowchart TD
-    A(["Na página"]) --> B{"O que adicionar?"}
-
-    B -- "Ícone" --> C["Seletor de emoji"]
-    C --> D["Grava icon"]
-    D --> D2["Ícone aparece na sidebar"]
-    C --> C2["Remover ícone"]
-
-    B -- "Capa" --> F["Escolhe imagem do PC, da galeria ou da câmera"]
-    F --> G{"É imagem?"}
-    G -- "Não" --> G2["Mostra o erro"]
-    G -- "Sim" --> H["Reduz a imagem no aparelho"]
-    H --> H2{"Ficou com até 5 MB?"}
-    H2 -- "Não" --> G2
-    H2 -- "Sim" --> I["Grava como anexo 'cover' da página"]
-    I --> J{"Depois"}
-    J -- "Trocar" --> F
-    J -- "Remover" --> K["Apaga o anexo 'cover'"]
-
-    B -- "Imagem ou arquivo no editor" --> O["Bloco de imagem ou arquivo"]
-    O --> P["Reduz se for imagem e confere o limite de 5 MB"]
-    P --> Q["Grava como anexo da página"]
-    Q --> R{"Bloco apagado depois?"}
-    R -- "Sim" --> S["Anexo é removido na próxima gravação"]
-
-    I -. "sincronização" .-> T["Anexo vai para os outros aparelhos"]
-    Q -. "sincronização" .-> T
+    A(["Cofre na nuvem aberto"]) --> B["Confere o que mudou na pasta"]
+    B --> C{"Conexão"}
+    C -- "Sem internet" --> D["Status: sem internet"]
+    D --> D2["Tudo segue gravado no aparelho"]
+    D2 --> D3["Tenta de novo sozinho"] --> C
+    C -- "Senha recusada" --> E["Status: erro, com atalho para Servidor"]
+    C -- "Conectado" --> F["Envia e recebe mudanças"]
+    F --> G{"O mesmo arquivo mudou nos dois lados?"}
+    G -- "Não" --> H["Atualiza pasta, índices e abas"]
+    G -- "Sim" --> I{"Dá para juntar?"}
+    I -- "Sim" --> J["Junta as duas versões"] --> H
+    I -- "Não" --> K["Mantém a mais recente e salva a outra como cópia"]
+    K --> L["Aviso com atalho para comparar"] --> H
+    H --> M["Status: sincronizado"]
+    M -- "Nova mudança" --> F
 ```
 
-- Vídeos e áudios ficam fora do MVP, para não encher o armazenamento do celular.
-
-## 9. Configurações e backup
-
-```mermaid
-flowchart TD
-    A(["Abre Configurações"]) --> B{"Seção"}
-
-    B -- "Aparência" --> C["Tema claro, escuro ou sistema"]
-    C --> C2["Grava em _local/device, só neste aparelho"]
-
-    B -- "Editor" --> E["Fonte padrão ou modo foco"]
-    E --> F["Grava no documento settings"]
-    F -. "sincronização" .-> F2["Vale em todos os aparelhos"]
-
-    B -- "Servidor" --> G{"Ação"}
-    G -- "Testar conexão" --> G1["Mostra sucesso ou o erro"]
-    G -- "Pausar ou retomar" --> G2["Para ou reinicia o sync"]
-    G -- "Trocar servidor ou senha" --> G3["Volta para /setup"]
-
-    B -- "Dados" --> H{"Ação"}
-    H -- "Exportar backup" --> H1["Gera um arquivo JSON com páginas e anexos"]
-    H1 --> H2["Salva onde você escolher"]
-    H -- "Ver espaço usado" --> H3["Mostra o tamanho do banco local"]
-```
-
-- A fonte escolhida no menu de uma página vale só para ela e tem prioridade sobre a fonte padrão.
-- O backup do app é independente do backup semanal da VPS. Vale fazer de vez em quando.
+- A cópia de conflito fica ao lado da nota original e pode ser apagada depois de conferida.
+- No Android, a sincronização para em segundo plano e volta quando o app é aberto.
+- Só o cofre aberto sincroniza. Os outros atualizam quando forem abertos.
