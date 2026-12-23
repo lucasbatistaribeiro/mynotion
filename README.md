@@ -36,11 +36,13 @@ As notas são arquivos `.md`, e os canvas usam o formato aberto [JSON Canvas](ht
 
 | Camada | Tecnologia |
 |---|---|
-| Apps Windows e Android | Tauri 2 |
 | Front-end | React, TypeScript, Vite |
+| App Windows | Electron |
+| App Android | Capacitor |
 | UI | Tailwind CSS, shadcn/ui |
 | Editor Markdown | CodeMirror 6 |
 | Canvas | React Flow |
+| Índice e busca | SQLite, com FTS5 |
 | Sincronização | PouchDB e Apache CouchDB |
 | Servidor | VPS Hostinger KVM 1, com Docker e Caddy |
 

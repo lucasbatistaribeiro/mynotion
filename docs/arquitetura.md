@@ -6,6 +6,7 @@
 
 - **Os arquivos são a fonte da verdade.** Notas são `.md` e canvas são `.canvas`, numa pasta comum. Índices podem ser apagados e refeitos a partir deles.
 - **O app não reescreve o que você não mudou.** Abrir uma nota não altera o arquivo.
+- **Trabalho pesado não trava a tela.** Ler, indexar e sincronizar acontecem fora da interface.
 - **Funciona sem internet.** O app sempre lê e grava na pasta do aparelho. A sincronização acontece depois.
 - **A nuvem é opcional.** Um cofre local nunca fala com o servidor.
 - **Um usuário só.** Não há tela de login.
@@ -14,19 +15,23 @@
 
 | Camada | Tecnologia | Papel |
 |---|---|---|
-| Apps | Tauri 2 | App de Windows e de Android a partir do mesmo código |
-| Front-end | React, TypeScript, Vite | Interface e lógica |
+| Front-end | React, TypeScript, Vite | Interface e lógica, compartilhadas pelos dois apps |
+| App Windows | Electron | Empacota o front-end e dá acesso a arquivos, senhas e janelas |
+| App Android | Capacitor | Faz o mesmo papel no celular |
 | UI | Tailwind CSS, shadcn/ui, lucide-react | Componentes e ícones |
 | Editor | CodeMirror 6 | Edição de Markdown com formatação ao vivo |
 | Canvas | React Flow (`@xyflow/react`) | Zoom, cartões, setas e seleção |
 | Propriedades | `yaml` | Lê e grava o bloco YAML no topo da nota |
-| Busca | MiniSearch | Índice de texto do cofre |
+| Índice e busca | SQLite com FTS5 | Nomes, texto, links, tags e propriedades. `better-sqlite3` no Windows e `@capacitor-community/sqlite` no Android |
 | Estado de UI | zustand | Abas, painéis e seleção |
 | Sincronização | PouchDB no aparelho, Apache CouchDB no servidor | Só nos cofres na nuvem |
 | Servidor | VPS Hostinger KVM 1, Docker, Caddy | CouchDB com HTTPS |
 
 ### Por que essas escolhas
 
+- **Electron e Capacitor e não Tauri:** é a mesma base do Obsidian, já provada num app de notas em arquivos. No Windows, tudo fica em TypeScript, sem Rust. O custo é um instalador maior, mais uso de memória e dois projetos para empacotar.
+- **Desempenho:** o Tauri usaria menos memória e leria arquivos mais rápido. Mas, no Windows, os dois desenham a tela com o motor do Chromium, então digitar e mover o canvas tende a ser igual. Se a indexação ficar lenta, só essa parte pode ser escrita em Rust e usada dentro do Electron.
+- **SQLite e não um índice em memória:** o índice fica em disco, então o app não precisa carregar o texto do cofre inteiro para abrir ou buscar.
 - **CodeMirror 6 e não BlockNote ou Milkdown:** o CodeMirror edita o próprio texto Markdown, então o arquivo só muda onde você digitou. Editores de blocos convertem a nota para um formato interno e de volta. Nessa conversão, podem perder ou reformatar partes que não conhecem, o que seria ruim para um cofre também usado em outro editor.
 - **JSON Canvas:** é um formato aberto (MIT), simples e já usado pelo Obsidian.
 - **CouchDB numa VPS:** sincroniza nos dois sentidos e aceita aparelhos que ficam sem internet. A hospedagem compartilhada da Hostinger não aceita conexões WebSocket de entrada e corta requisições em 120 segundos; a VPS não tem essas limitações.
@@ -39,7 +44,7 @@ flowchart LR
         UI["Interface<br/>abas, editor e canvas"]
         CORE["Serviço de cofre<br/>ler, gravar, mover"]
         FILES[("Pasta do cofre<br/>.md, .canvas e anexos")]
-        IDX["Índices<br/>busca, links e tags"]
+        IDX[("Índice SQLite<br/>busca, links e tags")]
         SYNC["Sincronizador<br/>só cofre na nuvem"]
         POUCH[("PouchDB")]
         UI <--> CORE
@@ -58,6 +63,19 @@ flowchart LR
 
     POUCH <-- "replicação contínua" --> CADDY
 ```
+
+### Camada de plataforma
+
+O front-end não chama Electron nem Capacitor diretamente. Ele usa uma interface única, com uma implementação para cada app:
+
+| Serviço | Windows (Electron) | Android (Capacitor) |
+|---|---|---|
+| Arquivos | Módulo `fs` do Node, no processo principal | Plugin nativo, talvez próprio, em Kotlin |
+| Observar a pasta | `chokidar` | Conferência ao abrir e ao voltar para a frente |
+| SQLite | `better-sqlite3`, em processo separado | `@capacitor-community/sqlite` |
+| Senhas | `safeStorage`, protegido pela conta do Windows | Keystore |
+
+No Electron, a interface roda isolada: `contextIsolation` e `sandbox` ligados, `nodeIntegration` desligado e só as funções necessárias expostas pelo `preload`. O HTML dentro das notas é limpo antes de aparecer, para uma nota copiada da internet não executar código.
 
 ## Estrutura de um cofre
 
@@ -125,7 +143,7 @@ Campos que o app não conhece são mantidos ao salvar.
 
 ## Índices
 
-Ao abrir o cofre, o app lê os arquivos e monta:
+Cada cofre tem um banco SQLite no aparelho, fora da pasta do cofre. Ele não sincroniza e pode ser apagado: o app refaz tudo a partir dos arquivos.
 
 | Índice | Usado em |
 |---|---|
@@ -134,7 +152,22 @@ Ao abrir o cofre, o app lê os arquivos e monta:
 | Links e links inversos | Navegação, renomear e, na fase 3, grafo |
 | Tags e propriedades | Busca e, na fase 3, tabelas |
 
-Os índices ficam guardados no aparelho para abrir mais rápido e são refeitos quando algo não confere.
+### Cofres grandes
+
+- **Primeira abertura:** o app lê o cofre inteiro em segundo plano e mostra o progresso. A árvore e o editor já podem ser usados, e a busca avisa que está incompleta.
+- **Aberturas seguintes:** compara tamanho e data dos arquivos e lê só o que mudou.
+- **Busca:** o FTS5 ignora acentos e maiúsculas e encontra pelo começo da palavra.
+- **Tela:** a árvore, os resultados, as notas longas e o canvas desenham só o que está visível.
+- **Anexos:** entram no índice pelo nome. O texto dentro de PDFs não é indexado no MVP.
+
+Metas iniciais no Windows, a confirmar na fase 0 com um cofre de 10 mil notas:
+
+| Ação | Meta |
+|---|---|
+| Abrir um cofre já indexado | Até 2 segundos |
+| Buscar no texto | Até 200 ms |
+| Digitar numa nota de 5 MB | Sem atraso perceptível |
+| Mover um canvas de 500 cartões | Sem travar |
 
 **Mudanças feitas fora do app:** no Windows, o app observa a pasta e atualiza a tela. No Android, ele confere os arquivos ao abrir e ao voltar para a frente.
 
@@ -224,6 +257,7 @@ Acontecem quando o mesmo arquivo muda em dois aparelhos antes de sincronizar.
 | Plano | VPS KVM 1: 1 vCPU, 4 GB de RAM e 50 GB NVMe |
 | Local | Confirmar São Paulo no momento da compra |
 | Contêineres | CouchDB e Caddy, por `docker-compose` |
+| Origens permitidas (CORS) | Só as dos apps de Windows e Android |
 | Endereço | Um subdomínio seu, por exemplo `sync.seudominio.com.br` |
 | Portas | 443 para o app, 80 para o certificado e 22 para administração. A 5984 do CouchDB fica fechada |
 | Backup | Backup semanal da VPS. Cada aparelho também tem o cofre completo |
@@ -235,7 +269,7 @@ Sincronização não substitui backup: uma exclusão também sincroniza. A lixei
 - O CouchDB exige usuário e senha em toda requisição (`require_valid_user = true`).
 - O app usa o usuário `mynotion-app`, que só acessa os bancos dos cofres e não é administrador.
 - Só um administrador do CouchDB pode criar ou apagar bancos. Por isso, o app pede a senha de administrador ao criar ou excluir um cofre na nuvem, usa uma vez e não guarda.
-- A senha do `mynotion-app` fica protegida pelo sistema: Gerenciador de Credenciais no Windows e Keystore no Android.
+- A senha do `mynotion-app` fica criptografada com a proteção do sistema: `safeStorage` do Electron no Windows e Keystore no Android.
 - A conexão usa sempre HTTPS. No MVP, o conteúdo não é criptografado dentro do servidor, então quem administra a VPS consegue ler as notas. A criptografia do cofre está na fase 4.
 
 ## Regras de negócio
@@ -251,11 +285,14 @@ Sincronização não substitui backup: uma exclusão também sincroniza. A lixei
 
 | Risco | Teste | Alternativa |
 |---|---|---|
-| O Android restringe o acesso de apps a pastas | Abrir, listar e gravar um cofre de 1.000 notas em pasta escolhida pelo usuário | Guardar os cofres na pasta do próprio app, com importar e exportar |
+| O Android restringe o acesso de apps a pastas | Abrir, listar e gravar um cofre de 1.000 notas em pasta escolhida pelo usuário | Pedir a permissão de acesso a todos os arquivos, possível porque o app é instalado fora da loja, ou guardar os cofres na pasta do próprio app, com importar e exportar |
 | Formatação ao vivo no CodeMirror dá trabalho | Protótipo com títulos, listas, links, imagens e tabela | Modo de edição e modo de leitura separados |
 | Teclado e seleção no Android | Escrever e colar textos longos no WebView | Ajustar o editor para toque ou simplificar a formatação ao vivo |
 | Sincronizador perder ou repetir mudanças | Editar, renomear e apagar nos dois lados, com e sem internet | Usar as soluções do obsidian-livesync como base |
-| Canvas lento com muitas notas | Abrir um canvas com 200 cartões | Mostrar só o título dos cartões distantes |
+| Indexação lenta em cofre grande | Indexar 10 mil notas no Windows e medir a primeira abertura, as seguintes e a busca | Escrever a indexação em Rust, dentro do Electron |
+| SQLite do Android sem FTS5 ou lento | Criar o índice e buscar num cofre de 1.000 notas, depois de 10 mil | Outro plugin de SQLite ou um próprio |
+| Nota muito grande trava o editor | Abrir e editar uma nota de 5 MB | Desligar a formatação ao vivo acima de um tamanho |
+| Canvas lento com muitas notas | Abrir um canvas com 500 cartões | Mostrar só o título dos cartões distantes |
 
 ## Estrutura de pastas planejada
 
@@ -266,10 +303,12 @@ mynotion/
 │   ├── vault/               # abrir, ler, gravar, mover e lixeira
 │   ├── editor/              # CodeMirror, propriedades e menu /
 │   ├── canvas/              # React Flow e JSON Canvas
-│   ├── index/               # busca, links e tags
+│   ├── index/               # SQLite: busca, links e tags
+│   ├── platform/            # interface comum para Electron e Capacitor
 │   ├── sync/                # PouchDB, conflitos e status
 │   └── ui/                  # componentes compartilhados
-├── src-tauri/               # Windows, Android, arquivos e credenciais
+├── electron/                # app Windows: processo principal, preload e instalador
+├── android/                 # app Android: projeto do Capacitor e plugins em Kotlin
 ├── server/                  # docker-compose, Caddyfile e CouchDB
 └── docs/                    # esta documentação
 ```

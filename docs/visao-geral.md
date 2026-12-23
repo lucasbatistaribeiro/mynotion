@@ -11,7 +11,8 @@ Ter um app de notas próprio, para uma única pessoa, que:
 - guarde as notas em arquivos comuns, que abrem em qualquer editor mesmo sem o mynotion;
 - deixe escolher, em cada cofre, entre ficar só no aparelho ou sincronizar;
 - funcione sem internet, inclusive nos cofres na nuvem;
-- permita pensar visualmente com canvas ligados às notas.
+- permita pensar visualmente com canvas ligados às notas;
+- continue rápido com milhares de notas, para servir de segundo cérebro.
 
 ## Conceitos
 
@@ -74,7 +75,7 @@ Ter um app de notas próprio, para uma única pessoa, que:
 
 | Fase | Entrega | Principais itens |
 |---|---|---|
-| 0 | Testes técnicos | Acesso a pastas no Android, editor com formatação ao vivo e ida e volta de um arquivo pela sincronização |
+| 0 | Testes técnicos | Editor com formatação ao vivo, índice em SQLite com cofre grande, canvas, acesso a pastas no Android e ida e volta de um arquivo pela sincronização |
 | 1 | MVP: cofre local no Windows | Cofres, interface, editor, propriedades, links, busca, lixeira e canvas |
 | 2 | MVP: nuvem e Android | Servidor na VPS, cofres na nuvem, conflitos e app Android |
 | 3 | Organização | Grafo de links, nota do dia, modelos, favoritos, tabelas a partir das propriedades e canvas completo no Android |
