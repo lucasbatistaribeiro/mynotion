@@ -1,240 +1,275 @@
 # Arquitetura
 
-> **Status:** decidida, ainda sem código. O mynotion é um app pessoal, para um único usuário, com apps para **Windows** e **Android** que sincronizam em tempo real por um servidor próprio numa **VPS da Hostinger**.
+> **Status:** proposta para o escopo de cofres e canvas, ainda sem código. Os pontos de maior risco serão testados na [fase 0](#riscos-e-testes-da-fase-0).
 
 ## Princípios
 
-- **Um usuário só.** Não há tela de login, cadastro nem conta. Cada aparelho é configurado uma vez com o endereço do servidor e uma credencial.
-- **Funciona sem internet.** Cada aparelho guarda uma cópia completa dos dados. O app lê e grava sempre na cópia local, e a sincronização acontece em segundo plano.
-- **Tempo real quando há conexão.** O que muda num aparelho aparece no outro em segundos.
-- **Servidor simples.** Um único serviço de banco na VPS, sem backend próprio para manter.
+- **Os arquivos são a fonte da verdade.** Notas são `.md` e canvas são `.canvas`, numa pasta comum. Índices podem ser apagados e refeitos a partir deles.
+- **O app não reescreve o que você não mudou.** Abrir uma nota não altera o arquivo.
+- **Funciona sem internet.** O app sempre lê e grava na pasta do aparelho. A sincronização acontece depois.
+- **A nuvem é opcional.** Um cofre local nunca fala com o servidor.
+- **Um usuário só.** Não há tela de login.
 
 ## Stack
 
 | Camada | Tecnologia | Papel |
 |---|---|---|
-| Apps | Tauri 2 | Gera o app de Windows (WebView2) e o de Android (Android WebView) a partir do mesmo código |
-| Front-end | React, TypeScript, Vite | Telas e lógica do app, sem servidor de páginas |
-| UI | Tailwind CSS, shadcn/ui, lucide-react | Componentes visuais e ícones |
-| Editor | BlockNote | Editor de blocos com menu `/` |
-| Banco local | PouchDB (sobre IndexedDB) | Cópia completa dos dados em cada aparelho |
-| Banco no servidor | Apache CouchDB | Ponto central de sincronização |
-| Sincronização | Protocolo de replicação do CouchDB | `sync` contínuo e nos dois sentidos, com reconexão automática |
-| Servidor | VPS Hostinger KVM 1, Docker | Roda o CouchDB e o proxy HTTPS |
-| HTTPS | Caddy (ou Nginx) com Let's Encrypt | Certificado e proxy para o CouchDB |
-| Busca | MiniSearch | Índice de busca em memória, montado a partir do banco local |
-| Interações | dnd-kit, cmdk, zustand, sonner | Arrastar e soltar, busca `Ctrl+K`, estado de UI, avisos |
+| Apps | Tauri 2 | App de Windows e de Android a partir do mesmo código |
+| Front-end | React, TypeScript, Vite | Interface e lógica |
+| UI | Tailwind CSS, shadcn/ui, lucide-react | Componentes e ícones |
+| Editor | CodeMirror 6 | Edição de Markdown com formatação ao vivo |
+| Canvas | React Flow (`@xyflow/react`) | Zoom, cartões, setas e seleção |
+| Propriedades | `yaml` | Lê e grava o bloco YAML no topo da nota |
+| Busca | MiniSearch | Índice de texto do cofre |
+| Estado de UI | zustand | Abas, painéis e seleção |
+| Sincronização | PouchDB no aparelho, Apache CouchDB no servidor | Só nos cofres na nuvem |
+| Servidor | VPS Hostinger KVM 1, Docker, Caddy | CouchDB com HTTPS |
 
 ### Por que essas escolhas
 
-- **VPS e não hospedagem compartilhada:** os planos de hospedagem e Cloud da Hostinger não aceitam conexões WebSocket de entrada e cortam requisições em 120 segundos. Só a VPS permite um servidor que fica conectado e avisa os aparelhos das mudanças.
-- **CouchDB e não PocketBase ou Supabase:** os três existem como modelo pronto na VPS da Hostinger, mas só o CouchDB, junto com o PouchDB, sincroniza nos dois sentidos com o aparelho offline sem código extra. PocketBase e Supabase precisariam de um cache local e de uma fila de alterações feitos à mão, e o Supabase pede mais memória que a KVM 1 oferece.
-- **Tauri e não Electron:** um único projeto gera os apps de Windows e Android, com instaladores pequenos.
+- **CodeMirror 6 e não BlockNote ou Milkdown:** o CodeMirror edita o próprio texto Markdown, então o arquivo só muda onde você digitou. Editores de blocos convertem a nota para um formato interno e de volta. Nessa conversão, podem perder ou reformatar partes que não conhecem, o que seria ruim para um cofre também usado em outro editor.
+- **JSON Canvas:** é um formato aberto (MIT), simples e já usado pelo Obsidian.
+- **CouchDB numa VPS:** sincroniza nos dois sentidos e aceita aparelhos que ficam sem internet. A hospedagem compartilhada da Hostinger não aceita conexões WebSocket de entrada e corta requisições em 120 segundos; a VPS não tem essas limitações.
 
 ## Visão de componentes
 
 ```mermaid
 flowchart LR
-    subgraph WIN["App Windows · Tauri + WebView2"]
-        UI1["React + BlockNote"]
-        DB1[("PouchDB<br/>IndexedDB")]
-        UI1 <--> DB1
+    subgraph DEV["App no Windows ou no Android"]
+        UI["Interface<br/>abas, editor e canvas"]
+        CORE["Serviço de cofre<br/>ler, gravar, mover"]
+        FILES[("Pasta do cofre<br/>.md, .canvas e anexos")]
+        IDX["Índices<br/>busca, links e tags"]
+        SYNC["Sincronizador<br/>só cofre na nuvem"]
+        POUCH[("PouchDB")]
+        UI <--> CORE
+        CORE <--> FILES
+        FILES --> IDX
+        IDX --> UI
+        FILES <--> SYNC
+        SYNC <--> POUCH
     end
 
-    subgraph AND["App Android · Tauri + Android WebView"]
-        UI2["React + BlockNote"]
-        DB2[("PouchDB<br/>IndexedDB")]
-        UI2 <--> DB2
+    subgraph VPS["VPS Hostinger · Docker"]
+        CADDY["Caddy<br/>HTTPS"]
+        COUCH[("CouchDB<br/>um banco por cofre")]
+        CADDY <--> COUCH
     end
 
-    subgraph VPS["VPS Hostinger KVM 1 · Docker"]
-        PROXY["Caddy<br/>HTTPS na porta 443"]
-        COUCH[("CouchDB<br/>banco mynotion")]
-        PROXY --> COUCH
-    end
-
-    BKP["Backup semanal da Hostinger"]
-
-    DB1 <-- "replicação contínua via HTTPS" --> PROXY
-    DB2 <-- "replicação contínua via HTTPS" --> PROXY
-    VPS -.-> BKP
+    POUCH <-- "replicação contínua" --> CADDY
 ```
+
+## Estrutura de um cofre
+
+```text
+Design/
+├── 00 Inbox/
+│   └── Ideias.canvas
+├── 01 Biografias/
+│   └── Michael Thonet.md
+├── Anexos/
+│   └── cadeira-14.jpg
+├── Início.md
+└── .mynotion/
+    ├── vault.json          # identificador e nome do cofre
+    ├── settings.json       # pasta de anexos, fonte e outras preferências
+    └── trash/              # lixeira do cofre
+```
+
+- O app ignora outras pastas que começam com ponto, como `.obsidian` e `.git`: não mostra, não altera e não sincroniza.
+- Abas abertas, tamanho dos painéis, tema e dados de conexão são de cada aparelho e ficam fora do cofre.
+
+### Nota
+
+```markdown
+---
+tipo: biografia
+nome: Michael Thonet
+nascimento: 1796-07-02
+morte: 1871-03-03
+movimentos:
+  - Biedermeier
+  - Industrialização do mobiliário
+tags:
+  - biografia
+  - mobiliario
+---
+
+Criador da [[Cadeira nº 14]].
+```
+
+As datas são gravadas no formato `AAAA-MM-DD` e mostradas como `DD/MM/AAAA`. Mudar uma propriedade preserva a ordem e os comentários das outras.
+
+### Canvas
+
+```json
+{
+  "nodes": [
+    { "id": "a1", "type": "text", "text": "# teste", "x": 0, "y": 0, "width": 260, "height": 60 },
+    { "id": "b2", "type": "file", "file": "01 Biografias/Michael Thonet.md", "x": 0, "y": 160, "width": 420, "height": 420 }
+  ],
+  "edges": [
+    { "id": "e1", "fromNode": "a1", "fromSide": "bottom", "toNode": "b2", "toSide": "top", "label": "exemplo" }
+  ]
+}
+```
+
+| Tipo no arquivo | Uso no app |
+|---|---|
+| `text` | Cartão de texto em Markdown |
+| `file` | Nota, imagem ou outro arquivo do cofre |
+| `link` | Página da web. No MVP, mostra só o endereço |
+| `group` | Grupo de cartões |
+
+Campos que o app não conhece são mantidos ao salvar.
+
+## Índices
+
+Ao abrir o cofre, o app lê os arquivos e monta:
+
+| Índice | Usado em |
+|---|---|
+| Nomes e caminhos | Árvore, busca rápida e sugestões de `[[ ]]` |
+| Texto | Busca no cofre |
+| Links e links inversos | Navegação, renomear e, na fase 3, grafo |
+| Tags e propriedades | Busca e, na fase 3, tabelas |
+
+Os índices ficam guardados no aparelho para abrir mais rápido e são refeitos quando algo não confere.
+
+**Mudanças feitas fora do app:** no Windows, o app observa a pasta e atualiza a tela. No Android, ele confere os arquivos ao abrir e ao voltar para a frente.
 
 ## Sincronização
 
-O app grava na cópia local, e o PouchDB envia e recebe as mudanças do CouchDB com `db.sync(remoto, { live: true, retry: true })`.
+Vale só para cofres na nuvem. Cada cofre usa um banco próprio no CouchDB, com nome `vault_` seguido do identificador.
 
-```mermaid
-sequenceDiagram
-    actor U as Você no PC
-    participant W as App Windows
-    participant LW as PouchDB do PC
-    participant C as CouchDB na VPS
-    participant LA as PouchDB do celular
-    participant A as App Android
-
-    U->>W: digita na página
-    Note over W: espera 800 ms sem digitar
-    W->>LW: grava a página
-    LW-->>W: tela já mostra a versão nova
-    LW->>C: envia a mudança
-    C->>LA: feed de mudanças avisa o celular
-    LA-->>A: tela atualiza a página
-
-    Note over LA,C: celular sem internet
-    A->>LA: edita outra página
-    LA--xC: envio falha
-    Note over LA: tenta de novo sozinho
-    LA->>C: envia quando a conexão volta
-    C->>LW: PC recebe a mudança
-```
-
-### Conflitos
-
-Um conflito só acontece quando a mesma página é editada em dois aparelhos antes de um receber a mudança do outro (por exemplo, os dois sem internet). O CouchDB guarda as duas versões e escolhe uma como vencedora. O app trata assim:
-
-1. Ao receber uma página com conflito, compara o campo `updatedAt` das versões.
-2. Mantém a versão editada por último e apaga as outras revisões.
-3. Antes de apagar, guarda o conteúdo da versão descartada como uma página na lixeira, com o título "Título (conflito de DD/MM HH:mm)". Assim nenhum texto se perde.
-
-A fase 3 do roadmap troca esse modelo por Yjs, que junta as edições dentro do mesmo parágrafo em vez de escolher uma versão inteira.
-
-## Modelo de dados
-
-Tudo fica num único banco CouchDB chamado `mynotion`. Cada registro é um documento JSON com um campo `type`.
+### O que fica no banco
 
 ```mermaid
 erDiagram
-    PAGINA |o--o{ PAGINA : "é mãe de"
-    PAGINA ||--o{ ANEXO : "tem"
-    CONFIG_SYNC ||--|| APARELHO : "fica só no"
-    PREF_APARELHO ||--|| APARELHO : "fica só no"
+    COFRE ||--o{ ARQUIVO : "contém"
+    ARQUIVO ||--o| ANEXO : "guarda o binário em"
 
-    PAGINA {
-        string _id "page_ seguido de ULID"
+    COFRE {
+        string _id "vault"
+        string name
+        number schemaVersion
+    }
+
+    ARQUIVO {
+        string _id "file_ seguido de ULID"
         string _rev "revisão do CouchDB"
-        string type "page"
-        string title
-        string parentId "opcional, vazio na raiz"
-        string order "chave fracionária entre irmãos"
-        json content "blocos do BlockNote"
-        string plainText "texto puro para a busca"
-        string icon "emoji, opcional"
-        string coverAttachment "nome do anexo da capa"
-        boolean isArchived
-        boolean isFavorite
-        number createdAt
-        number updatedAt
-        number lastOpenedAt
-        string editorFont
-        boolean fullWidth
-        boolean smallText
-        boolean showToc
+        string path "caminho dentro do cofre"
+        string kind "text, canvas ou binary"
+        string content "vazio em arquivo binário"
+        string hash
+        number mtime
     }
 
     ANEXO {
-        string nome "cover ou file_ seguido de ULID"
         string content_type
-        binary data "dentro de _attachments da página"
-    }
-
-    PREFERENCIAS {
-        string _id "settings"
-        string type "settings"
-        string editorFont "fonte padrão"
-        boolean focusMode
-    }
-
-    CONFIG_SYNC {
-        string _id "_local/sync"
-        string serverUrl
-        string usuario
-        boolean ativo
-    }
-
-    PREF_APARELHO {
-        string _id "_local/device"
-        string tema "claro, escuro ou sistema"
-        string ultimaPagina
-    }
-
-    APARELHO {
-        string nome "Windows ou Android"
+        binary data
     }
 ```
 
-- **Documentos sincronizados:** páginas (com anexos) e `settings`.
-- **Documentos `_local/`:** o CouchDB e o PouchDB nunca replicam documentos com esse prefixo. Ficam neles o que vale só para um aparelho, como o tema e o endereço do servidor.
-- **Senha:** não fica no banco. Fica no armazenamento seguro do sistema (Windows Credential Manager e Android Keystore), através de um plugin do Tauri.
-- **Ordem:** `order` usa chaves fracionárias (biblioteca `fractional-indexing`). Mover uma página muda só ela, e não todos os irmãos, o que evita conflitos.
-- **Anexos:** imagens de capa e do editor ficam em `_attachments` da própria página e sincronizam junto. Imagens são reduzidas no aparelho antes de salvar, com limite de 5 MB por arquivo.
+- O identificador do arquivo não depende do caminho. Assim, renomear ou mover pelo app não vira "apagar e criar de novo".
+- A ligação entre caminho e identificador, junto com a última versão sincronizada de cada arquivo de texto, fica no aparelho.
+- Notas, canvas, anexos, lixeira e `settings.json` sincronizam. Pastas vazias não.
+- Limite proposto: 20 MB por arquivo. Acima disso, o arquivo fica só no aparelho e o app avisa.
+- Um cofre na nuvem ocupa mais espaço no aparelho, porque existe na pasta e no PouchDB.
 
-### Índices locais
+### Fluxo
 
-Como todos os dados estão no aparelho, as consultas rodam localmente.
+```mermaid
+sequenceDiagram
+    actor U as Você
+    participant F as Pasta no PC
+    participant S as Sincronizador do PC
+    participant C as CouchDB na VPS
+    participant A as Sincronizador do celular
+    participant G as Pasta no celular
 
-| Consulta | Como |
+    U->>F: edita e o app salva o arquivo
+    F->>S: aviso de mudança
+    S->>S: compara o hash
+    S->>C: envia a nova versão
+    C->>A: feed de mudanças
+    A->>G: grava o arquivo
+    Note over S,C: sem internet, o envio espera e é refeito depois
+```
+
+O hash evita um ciclo: quando o sincronizador grava um arquivo recebido, a mudança na pasta não é enviada de volta.
+
+### Conflitos
+
+Acontecem quando o mesmo arquivo muda em dois aparelhos antes de sincronizar.
+
+| Caso | Solução |
 |---|---|
-| Filhos de uma página | Índice `pouchdb-find` em `type`, `isArchived`, `parentId` |
-| Lixeira | Índice em `type`, `isArchived` |
-| Favoritos | Índice em `type`, `isFavorite` |
-| Recentes | Índice em `type`, `lastOpenedAt` |
-| Busca | MiniSearch sobre `title` e `plainText`, atualizado pelo feed de mudanças local |
+| Nota alterada em trechos diferentes | Junta as duas a partir da última versão em comum |
+| Nota alterada no mesmo trecho | Mantém a mais recente e salva a outra como `Nome (conflito AAAA-MM-DD HHmm).md` ao lado |
+| Canvas | Junta por cartão e seta. Se o mesmo item mudou nos dois, vale o canvas mais recente |
+| Imagem ou outro binário | Mantém a mais recente e salva a outra como cópia |
+| Dois arquivos novos com o mesmo caminho | Mantém os dois e renomeia um deles |
+| Apagado num aparelho e editado no outro | O arquivo editado volta |
+
+### Desconectar e excluir
+
+- **Desconectar** transforma o cofre em local naquele aparelho. Os arquivos continuam lá e no servidor.
+- **Excluir da nuvem** apaga o banco no servidor. Os arquivos continuam nos aparelhos. Pede confirmação e a senha de administrador.
 
 ## Servidor na Hostinger
 
 | Item | Configuração |
 |---|---|
-| Plano | VPS KVM 1: 1 vCPU, 4 GB de RAM, 50 GB NVMe. US$ 6,49/mês no contrato de 24 meses, renovando a US$ 11,99/mês (preços de novembro de 2026) |
-| Local | Data center mais próximo disponível; confirmar São Paulo no momento da compra |
-| Instalação | Modelo de um clique do CouchDB no gerenciador de Docker, mais um contêiner Caddy |
-| Domínio | Um subdomínio seu apontando para a VPS, por exemplo `sync.seudominio.com.br` |
-| Portas abertas | Só 443 (HTTPS) e 22 (SSH). A 5984 do CouchDB fica fechada no firewall da Hostinger |
-| CORS | Liberado só para as origens do app Tauri |
-| Backup | Backup semanal automático da VPS, mais exportação manual pelo app |
+| Plano | VPS KVM 1: 1 vCPU, 4 GB de RAM e 50 GB NVMe |
+| Local | Confirmar São Paulo no momento da compra |
+| Contêineres | CouchDB e Caddy, por `docker-compose` |
+| Endereço | Um subdomínio seu, por exemplo `sync.seudominio.com.br` |
+| Portas | 443 para o app, 80 para o certificado e 22 para administração. A 5984 do CouchDB fica fechada |
+| Backup | Backup semanal da VPS. Cada aparelho também tem o cofre completo |
+
+Sincronização não substitui backup: uma exclusão também sincroniza. A lixeira cobre o engano mais comum.
 
 ### Segurança sem tela de login
 
-O servidor fica na internet, então precisa de credencial mesmo com um único usuário:
-
-- O CouchDB roda com `require_valid_user = true`: nenhuma requisição sem usuário e senha é aceita.
-- O app usa um usuário próprio, `mynotion-app`, que é membro só do banco `mynotion` e não é administrador.
-- O usuário administrador do CouchDB fica guardado só com você e não vai para os apps.
-- Toda conexão passa por HTTPS.
+- O CouchDB exige usuário e senha em toda requisição (`require_valid_user = true`).
+- O app usa o usuário `mynotion-app`, que só acessa os bancos dos cofres e não é administrador.
+- Só um administrador do CouchDB pode criar ou apagar bancos. Por isso, o app pede a senha de administrador ao criar ou excluir um cofre na nuvem, usa uma vez e não guarda.
+- A senha do `mynotion-app` fica protegida pelo sistema: Gerenciador de Credenciais no Windows e Keystore no Android.
+- A conexão usa sempre HTTPS. No MVP, o conteúdo não é criptografado dentro do servidor, então quem administra a VPS consegue ler as notas. A criptografia do cofre está na fase 4.
 
 ## Regras de negócio
 
-- **Arquivar:** marca a página e todas as subpáginas com `isArchived = true` numa única gravação em lote (`bulkDocs`).
-- **Restaurar:** desarquiva a página e as subpáginas. Se a página-mãe ainda estiver na lixeira, a restaurada vai para a raiz.
-- **Excluir definitivamente:** apaga a página, as subpáginas e os anexos delas. A exclusão sincroniza para os outros aparelhos.
-- **Compactação:** o CouchDB é compactado periodicamente para não guardar revisões antigas de páginas e anexos.
+- **Salvar:** 800 ms depois da última tecla, e na hora ao trocar de aba, trocar de cofre ou sair. A gravação usa um arquivo temporário e depois troca, para não corromper a nota.
+- **Arquivo mudou fora do app:** sem edição pendente, a tela atualiza. Com edição pendente, valem as regras de conflito.
+- **Renomear ou mover:** atualiza os links `[[ ]]` e os cartões de canvas que apontam para o arquivo.
+- **Nomes repetidos:** o link usa só o nome quando ele é único e o caminho completo quando não é.
+- **Excluir:** move para `.mynotion/trash/` e guarda o caminho de origem. Links para a nota ficam sem destino, mas não são apagados.
+- **Nomes inválidos:** o app bloqueia caracteres e nomes que o Windows não aceita, também no Android, para o cofre funcionar nos dois.
 
-## Problemas da referência que evitamos
+## Riscos e testes da fase 0
 
-| Problema no notion-clone | O que fazemos |
-|---|---|
-| Arquivar e restaurar recursivos sem `await` | Uma única gravação em lote com a página e as subpáginas |
-| Excluir apaga só a página-mãe | Exclusão recursiva, com anexos |
-| Salva o documento inteiro a cada tecla | Espera de 800 ms antes de gravar, e a gravação é local |
-| Busca baixa todos os documentos do servidor | Índice de busca local, sem ir ao servidor |
-| Reordenar regrava todos os irmãos | Chave fracionária: só a página movida muda |
-| Depende de 3 serviços pagos | Um só servidor seu, na VPS |
+| Risco | Teste | Alternativa |
+|---|---|---|
+| O Android restringe o acesso de apps a pastas | Abrir, listar e gravar um cofre de 1.000 notas em pasta escolhida pelo usuário | Guardar os cofres na pasta do próprio app, com importar e exportar |
+| Formatação ao vivo no CodeMirror dá trabalho | Protótipo com títulos, listas, links, imagens e tabela | Modo de edição e modo de leitura separados |
+| Teclado e seleção no Android | Escrever e colar textos longos no WebView | Ajustar o editor para toque ou simplificar a formatação ao vivo |
+| Sincronizador perder ou repetir mudanças | Editar, renomear e apagar nos dois lados, com e sem internet | Usar as soluções do obsidian-livesync como base |
+| Canvas lento com muitas notas | Abrir um canvas com 200 cartões | Mostrar só o título dos cartões distantes |
 
 ## Estrutura de pastas planejada
 
 ```text
 mynotion/
 ├── src/
-│   ├── app/                 # rotas internas e layout
-│   ├── components/          # editor, sidebar, capa, modais, ui (shadcn)
-│   ├── db/                  # PouchDB, sincronização, conflitos, índices
-│   ├── search/              # índice MiniSearch
-│   ├── stores/              # estado de UI (zustand)
-│   └── lib/                 # utilidades
-├── src-tauri/               # projeto Tauri: Windows e Android
-├── server/
-│   ├── docker-compose.yml   # CouchDB e Caddy
-│   ├── Caddyfile
-│   └── couchdb/local.ini    # require_valid_user, CORS
+│   ├── app/                 # layout, painéis e abas
+│   ├── vault/               # abrir, ler, gravar, mover e lixeira
+│   ├── editor/              # CodeMirror, propriedades e menu /
+│   ├── canvas/              # React Flow e JSON Canvas
+│   ├── index/               # busca, links e tags
+│   ├── sync/                # PouchDB, conflitos e status
+│   └── ui/                  # componentes compartilhados
+├── src-tauri/               # Windows, Android, arquivos e credenciais
+├── server/                  # docker-compose, Caddyfile e CouchDB
 └── docs/                    # esta documentação
 ```
