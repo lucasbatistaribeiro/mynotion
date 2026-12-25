@@ -1,0 +1,276 @@
+/** O que aparece no quadro: cartões, grupos e setas. */
+import {
+  BaseEdge,
+  type Edge,
+  EdgeLabelRenderer,
+  type EdgeProps,
+  getBezierPath,
+  Handle,
+  type Node,
+  type NodeProps,
+  NodeResizer,
+  Position,
+  type ResizeParams,
+  useViewportStore
+} from '@xyflow/react'
+import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { Attach } from '../editor/attachments'
+import type { Suggestions } from '../editor/complete'
+import { Editor } from '../editor/Editor'
+import type { PreviewOptions } from '../editor/live-preview'
+import { platform } from '../platform'
+import { titleOf as fileTitle } from '../vault/names'
+import type { Editable } from '../vault/open-file'
+import { type CanvasEdge, type CanvasNode, colorOf, type Side } from './json-canvas'
+import { renderMarkdown } from './render-markdown'
+
+export type CardNode = Node<{ card: CanvasNode }>
+export type CardEdge = Edge<{ edge: CanvasEdge }>
+
+const SIDES: Record<Side, Position> = {
+  top: Position.Top,
+  right: Position.Right,
+  bottom: Position.Bottom,
+  left: Position.Left
+}
+/** Abaixo deste zoom o texto não é legível: o cartão mostra só o título. */
+export const DETAIL_ZOOM = 0.3
+
+export interface Actions {
+  /** Começa a editar um item, ou termina com null. */
+  edit(id: string | null): void
+  /** O nome de um grupo ou o texto de uma seta. */
+  setLabel(id: string, label: string): void
+  resize(id: string, box: ResizeParams): void
+  textOf(id: string): Editable
+  borrow(path: string): Promise<Editable>
+  giveBack(path: string): void
+  readNote(path: string): Promise<string>
+  /** Avisa quando um arquivo muda no disco. Devolve como parar. */
+  watch(path: string, listener: () => void): () => void
+  openFile(path: string, newTab?: boolean): void
+  /** Escolhe outro arquivo para um cartão. */
+  replaceFile(id: string): void
+  edgeMenu(event: React.MouseEvent, id: string): void
+  fail(error: unknown): void
+}
+export const ActionsContext = createContext<Actions | null>(null)
+
+/** O que muda enquanto se usa o quadro. */
+export const LiveContext = createContext<{ editing: string | null; missing: ReadonlySet<string> }>({ editing: null, missing: new Set() })
+
+export interface EditorTools {
+  preview: PreviewOptions
+  suggest: Suggestions
+  attach: Attach
+}
+export const ToolsContext = createContext<EditorTools | null>(null)
+
+export const isNote = (path = '') => /\.md$/i.test(path)
+export const isImage = (path = '') => /\.(png|jpe?g|gif|webp|svg)$/i.test(path)
+const titleOf = (card: CanvasNode) =>
+  card.type === 'file' ? fileTitle(card.file ?? '') : (card.text ?? card.url ?? '').split('\n')[0].replace(/^#+\s*/, '')
+
+/** Muda cada vez que o arquivo muda no disco. */
+function useVersion(path: string) {
+  const { watch } = useContext(ActionsContext)!
+  const [version, setVersion] = useState(0)
+  useEffect(() => watch(path, () => setVersion((n) => n + 1)), [watch, path])
+  return version
+}
+
+function NoteContent({ path }: { path: string }) {
+  const { readNote } = useContext(ActionsContext)!
+  const version = useVersion(path)
+  const [html, setHtml] = useState('')
+  useEffect(() => {
+    let active = true
+    readNote(path).then(
+      (text) => active && setHtml(renderMarkdown(text)),
+      () => active && setHtml('<p>Não foi possível ler este arquivo.</p>')
+    )
+    return () => {
+      active = false
+    }
+  }, [readNote, path, version])
+  return <div className="card-body" dangerouslySetInnerHTML={{ __html: html }} />
+}
+
+function CardEditor({ file }: { file: Editable }) {
+  const tools = useContext(ToolsContext)!
+  const { edit } = useContext(ActionsContext)!
+  return (
+    <div className="card-editor nodrag nowheel nopan">
+      <Editor file={file} {...tools} onLeave={() => edit(null)} />
+    </div>
+  )
+}
+
+function TextEditor({ id }: { id: string }) {
+  const { textOf } = useContext(ActionsContext)!
+  const [file] = useState(() => textOf(id))
+  return <CardEditor file={file} />
+}
+
+/** Edita o próprio arquivo da nota. */
+function NoteEditor({ path }: { path: string }) {
+  const { borrow, giveBack, edit, fail } = useContext(ActionsContext)!
+  const version = useVersion(path)
+  const [file, setFile] = useState<Editable | null>(null)
+  useEffect(() => () => giveBack(path), [giveBack, path])
+  useEffect(() => {
+    let active = true
+    borrow(path).then(
+      (file) => active && setFile(file),
+      (error) => {
+        if (!active) return
+        fail(error)
+        edit(null)
+      }
+    )
+    return () => {
+      active = false
+    }
+  }, [borrow, fail, edit, path, version])
+  return file && <CardEditor file={file} />
+}
+
+function TextContent({ text }: { text: string }) {
+  const html = useMemo(() => renderMarkdown(text), [text])
+  return <div className="card-body" dangerouslySetInnerHTML={{ __html: html }} />
+}
+
+function Content({ card, editing, missing }: { card: CanvasNode; editing: boolean; missing: boolean }) {
+  const { replaceFile } = useContext(ActionsContext)!
+  const detailed = useViewportStore((state) => state.transform[2] >= DETAIL_ZOOM)
+  if (missing) {
+    return (
+      <div className="card-missing">
+        <p>Arquivo não encontrado</p>
+        <small>{card.file}</small>
+        <button className="nodrag" onClick={() => replaceFile(card.id)}>
+          Escolher outro arquivo
+        </button>
+      </div>
+    )
+  }
+  if (card.type === 'file' && isImage(card.file))
+    return <img className="card-image" src={platform.assetUrl(card.file!)} alt={titleOf(card)} draggable={false} />
+  if (!detailed && !editing) return <div className="card-far">{titleOf(card)}</div>
+  if (card.type === 'file') {
+    return (
+      <>
+        <div className="card-title ellipsis" title="Dois cliques abrem o arquivo">
+          {titleOf(card)}
+        </div>
+        {isNote(card.file) && (editing ? <NoteEditor path={card.file!} /> : <NoteContent path={card.file!} />)}
+      </>
+    )
+  }
+  if (card.type === 'text') return editing ? <TextEditor id={card.id} /> : <TextContent text={card.text ?? ''} />
+  return <div className="card-body">{card.url}</div>
+}
+
+function Frame({ id, selected, small }: { id: string; selected: boolean; small?: boolean }) {
+  const { resize } = useContext(ActionsContext)!
+  return (
+    <>
+      {selected && (
+        <NodeResizer minWidth={small ? 60 : 100} minHeight={small ? 40 : 60} color="var(--accent)" onResizeEnd={(_, box) => resize(id, box)} />
+      )}
+      {(Object.keys(SIDES) as Side[]).map((side) => (
+        <Handle key={side} id={side} type="source" position={SIDES[side]} />
+      ))}
+    </>
+  )
+}
+
+export const Card = memo(function Card({ id, selected, data: { card } }: NodeProps<CardNode>) {
+  const live = useContext(LiveContext)
+  const editing = live.editing === id
+  const color = colorOf(card.color)
+  return (
+    <>
+      {/* A roda do mouse rola o texto de um cartão escolhido e move o quadro nos outros. */}
+      <div className={selected && !editing ? 'card nowheel' : 'card'} style={color ? { borderColor: color } : undefined}>
+        <Content card={card} editing={editing} missing={card.type === 'file' && live.missing.has(card.file ?? '')} />
+      </div>
+      <Frame id={id} selected={!!selected && !editing} small />
+    </>
+  )
+})
+
+/** Enter ou sair do campo grava. Esc desiste. */
+function LabelInput({ id, value, label }: { id: string; value: string; label: string }) {
+  const { edit, setLabel } = useContext(ActionsContext)!
+  const box = useRef<HTMLInputElement>(null)
+  const cancelled = useRef(false)
+  // Grava ao sair da tela, seja como for: Enter, clique fora ou troca de aba.
+  useLayoutEffect(() => {
+    const input = box.current!
+    input.focus()
+    input.select()
+    return () => {
+      if (!cancelled.current) setLabel(id, input.value.trim())
+    }
+  }, [id, setLabel])
+  return (
+    <input
+      ref={box}
+      className="label-input nodrag nopan"
+      aria-label={label}
+      defaultValue={value}
+      onBlur={() => edit(null)}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return
+        cancelled.current = event.key === 'Escape'
+        if (event.key === 'Enter' || cancelled.current) edit(null)
+      }}
+    />
+  )
+}
+
+export const Group = memo(function Group({ id, selected, data: { card } }: NodeProps<CardNode>) {
+  const editing = useContext(LiveContext).editing === id
+  const color = colorOf(card.color)
+  return (
+    <>
+      <div className="group" style={color ? { borderColor: color, background: `${color.slice(0, 7)}18` } : undefined}>
+        {editing ? <LabelInput id={id} value={card.label ?? ''} label="Nome do grupo" /> : card.label && <span>{card.label}</span>}
+      </div>
+      <Frame id={id} selected={!!selected} />
+    </>
+  )
+})
+
+export const Arrow = memo(function Arrow(props: EdgeProps<CardEdge>) {
+  const { id, data, selected, markerStart, markerEnd } = props
+  const { edit, edgeMenu } = useContext(ActionsContext)!
+  const editing = useContext(LiveContext).editing === id
+  const { label, color } = data!.edge
+  const [path, x, y] = getBezierPath(props)
+  return (
+    <>
+      <BaseEdge
+        id={id}
+        path={path}
+        markerStart={markerStart}
+        markerEnd={markerEnd}
+        interactionWidth={24}
+        style={{ stroke: colorOf(color), strokeWidth: selected ? 4 : 2 }}
+      />
+      {(editing || label) && (
+        <EdgeLabelRenderer>
+          <div
+            className="edge-label nodrag nopan"
+            style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}
+            onDoubleClick={() => edit(id)}
+            onContextMenu={(event) => edgeMenu(event, id)}
+          >
+            {editing ? <LabelInput id={id} value={label ?? ''} label="Texto da seta" /> : label}
+          </div>
+        </EdgeLabelRenderer>
+      )}
+    </>
+  )
+})

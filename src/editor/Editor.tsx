@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { currentCompletions } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyField, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
-import { EditorState, type Extension, type StateEffect } from '@codemirror/state'
-import { drawSelection, EditorView, keymap } from '@codemirror/view'
+import { EditorState, type Extension, Prec, type StateEffect } from '@codemirror/state'
+import { drawSelection, EditorView, keymap, tooltips } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
-import type { OpenFile } from '../vault/open-file'
+import type { Editable } from '../vault/open-file'
 import { type Attach, attachments, chooseFiles } from './attachments'
 import { type Suggestions, suggestions } from './complete'
 import { toggleBold, toggleItalic } from './format'
@@ -22,7 +23,7 @@ const style = HighlightStyle.define([
 ])
 
 export interface EditorHandle {
-  file: OpenFile
+  file: Editable
   text(): string
   /** Leva o cursor para uma posição e a põe no alto da tela. */
   goTo(pos: number): void
@@ -35,7 +36,7 @@ interface Memory {
 }
 
 /** Volta com cursor e desfazer. Se o arquivo mudou no disco, só com o cursor. */
-function restoreState(file: OpenFile, extensions: Extension): EditorState {
+function restoreState(file: Editable, extensions: Extension): EditorState {
   const memory = file.memory.view as Memory | undefined
   const text = withBody(file.text)
   if (!memory) return EditorState.create({ doc: text, extensions })
@@ -45,19 +46,21 @@ function restoreState(file: OpenFile, extensions: Extension): EditorState {
 }
 
 interface Props {
-  file: OpenFile
+  file: Editable
   preview: PreviewOptions
   suggest: Suggestions
   attach: Attach
-  onReady(handle: EditorHandle | null): void
-  onEdit(): void
+  onReady?(handle: EditorHandle | null): void
+  onEdit?(): void
+  /** Dentro de um cartão: Esc sai, e as sugestões não são cortadas pela borda. */
+  onLeave?(): void
 }
 
-export function Editor({ file, preview, suggest, attach, onReady, onEdit }: Props) {
+export function Editor({ file, preview, suggest, attach, onReady, onEdit, onLeave }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const current = useRef<EditorView | null>(null)
-  const latest = useRef({ ...preview, suggest, attach, onReady, onEdit })
-  latest.current = { ...preview, suggest, attach, onReady, onEdit }
+  const latest = useRef({ ...preview, suggest, attach, onReady, onEdit, onLeave })
+  latest.current = { ...preview, suggest, attach, onReady, onEdit, onLeave }
 
   // Antes de a tela mudar, enquanto a rolagem ainda pode ser lida.
   useLayoutEffect(() => {
@@ -67,6 +70,24 @@ export function Editor({ file, preview, suggest, attach, onReady, onEdit }: Prop
       drawSelection(),
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({ spellcheck: 'false', 'aria-label': 'Texto da nota' }),
+      onLeave
+        ? [
+            tooltips({ parent: document.body }),
+            // Vem antes das sugestões, que também usam Esc, mas deixa para elas quando estão na tela.
+            Prec.highest(
+              keymap.of([
+                {
+                  key: 'Escape',
+                  run(view) {
+                    if (currentCompletions(view.state).length) return false
+                    latest.current.onLeave?.()
+                    return true
+                  }
+                }
+              ])
+            )
+          ]
+        : [],
       // Antes dos atalhos padrão, que usam Tab e Ctrl+I para outras coisas.
       suggestions(
         {
@@ -94,7 +115,7 @@ export function Editor({ file, preview, suggest, attach, onReady, onEdit }: Prop
       EditorView.updateListener.of((update) => {
         if (!update.docChanged) return
         file.edit(() => update.view.state.doc.toString())
-        latest.current.onEdit()
+        latest.current.onEdit?.()
       })
     ])
     const view = new EditorView({
@@ -104,7 +125,7 @@ export function Editor({ file, preview, suggest, attach, onReady, onEdit }: Prop
       state: state.update({ selection: state.selection }).state
     })
     current.current = view
-    latest.current.onReady({
+    latest.current.onReady?.({
       file,
       text: () => view.state.doc.toString(),
       goTo(pos) {
@@ -117,7 +138,7 @@ export function Editor({ file, preview, suggest, attach, onReady, onEdit }: Prop
     // Numa nota nova, o título é escrito primeiro.
     if (!document.activeElement?.closest('.name-input')) view.focus()
     return () => {
-      latest.current.onReady(null)
+      latest.current.onReady?.(null)
       file.memory.view = { state: view.state.toJSON({ history: historyField }), scroll: view.scrollSnapshot() } satisfies Memory
       void file.flush()
       view.destroy()

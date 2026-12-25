@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas } from '../canvas/Canvas'
+import { Canvas, type CanvasProps } from '../canvas/Canvas'
+import { parseCanvas } from '../canvas/json-canvas'
 import type { Suggestions } from '../editor/complete'
 import { Editor, type EditorHandle } from '../editor/Editor'
 import { type FileEntry, platform } from '../platform'
@@ -85,7 +86,7 @@ export function App() {
   const [backlinks, setBacklinks] = useState<string[]>([])
   const [sync, setSync] = useState<{ text: string; detail?: string } | null>(null)
   const [error, setError] = useState('')
-  const { ws, file, status, shown, go, reload, moved, flushAll, settle, restart } = useWorkspace(setError)
+  const { ws, file, status, shown, go, reload, moved, borrow, giveBack, readNote, flushAll, settle, restart } = useWorkspace(setError)
   const path = tabs.activeTab(ws).path
   const editingTitle = file !== null && titleOfFile === file
   const editTitle = useCallback(() => setTitleOfFile(shown.current), [shown])
@@ -100,6 +101,7 @@ export function App() {
     },
     [go]
   )
+  const showError = useCallback((error: unknown) => setError(messageOf(error)), [])
   const navigate = (change: (ws: tabs.Workspace) => tabs.Workspace) => {
     setError('')
     void go(change)
@@ -477,22 +479,27 @@ export function App() {
     },
     tags: async () => (await platform.tags()).sort((a, b) => b.count - a.count).map(({ tag }) => tag)
   }
-  const attach = async (item: File) => {
+  /** Guarda um arquivo na pasta de anexos. Devolve o caminho. */
+  const store = async (item: File) => {
     try {
       // O que vem de uma captura de tela se chama sempre image.png.
       const pasted = item.name === 'image.png'
       const now = new Date()
       const stamp = `${new Intl.DateTimeFormat('sv-SE').format(now)} ${now.toTimeString().slice(0, 8).replaceAll(':', '')}`
-      const path = await platform.attach(pasted ? `Imagem ${stamp}.png` : item.name, await item.arrayBuffer())
-      // O nome basta se nenhum outro arquivo do cofre tiver o mesmo.
-      const name = baseOf(path)
-      const known = links.resolve(name)
-      const link = !known || known === path ? name : path
-      return /\.(png|jpe?g|gif|webp|svg)$/i.test(name) ? `![[${link}]]` : `[[${link}]]`
+      return await platform.attach(pasted ? `Imagem ${stamp}.png` : item.name, await item.arrayBuffer())
     } catch (e) {
       setError(`${item.name}: ${messageOf(e)}`)
       return null
     }
+  }
+  const attach = async (item: File) => {
+    const path = await store(item)
+    if (!path) return null
+    // O nome basta se nenhum outro arquivo do cofre tiver o mesmo.
+    const name = baseOf(path)
+    const known = links.resolve(name)
+    const link = !known || known === path ? name : path
+    return /\.(png|jpe?g|gif|webp|svg)$/i.test(name) ? `![[${link}]]` : `[[${link}]]`
   }
 
   /** Abre outro cofre. Com o que está aberto gravado antes. */
@@ -733,7 +740,22 @@ export function App() {
               </button>
             </div>
           ) : /\.canvas$/i.test(file.path) ? (
-            <CanvasOrError key={fileKey(file)} file={file} openFile={openPath} />
+            <CanvasOrError
+              key={fileKey(file)}
+              file={file}
+              files={files}
+              recent={recent}
+              preview={preview}
+              suggest={suggest}
+              attach={attach}
+              store={store}
+              borrow={borrow}
+              giveBack={giveBack}
+              readNote={readNote}
+              openFile={openPath}
+              showMenu={setMenu}
+              onError={showError}
+            />
           ) : (
             <Editor file={file} preview={preview} suggest={suggest} attach={attach} onReady={(handle) => (editor.current = handle)} onEdit={onEdit} />
           )}
@@ -827,14 +849,15 @@ function fileKey(file: OpenFile) {
   return keys.get(file)
 }
 
-function CanvasOrError({ file, openFile }: { file: OpenFile; openFile(path: string): void }) {
+function CanvasOrError(props: CanvasProps) {
+  const { file } = props
   const problem = useMemo(() => {
     try {
-      JSON.parse(file.text || '{}')
+      parseCanvas(file.text)
       return ''
     } catch {
       return 'Este canvas tem um erro no arquivo e não pôde ser aberto. O arquivo não foi alterado.'
     }
   }, [file])
-  return problem ? <p className="empty">{problem}</p> : <Canvas file={file} openFile={openFile} />
+  return problem ? <p className="empty">{problem}</p> : <Canvas {...props} />
 }

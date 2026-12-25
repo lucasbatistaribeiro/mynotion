@@ -83,6 +83,23 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
 
 const SHOWN = 50
 
+interface FilePickerProps {
+  label: string
+  files: FileEntry[]
+  recent: string[]
+  onPick(path: string): void
+  onClose(): void
+}
+
+/** Escolhe um arquivo do cofre. */
+export function FilePicker({ label, files, recent, onPick, onClose }: FilePickerProps) {
+  const [query, setQuery] = useState('')
+  const entries = useMemo(() => toEntries(files), [files])
+  const paths = useMemo(() => findPaths(entries, recent, query, SHOWN), [entries, recent, query])
+  const choices = paths.map((path) => ({ key: path, label: titleOf(path), detail: folderOf(path), run: () => onPick(path) }))
+  return <Picker label={label} choices={choices} onQuery={setQuery} onClose={onClose} />
+}
+
 interface QuickProps {
   files: FileEntry[]
   recent: string[]

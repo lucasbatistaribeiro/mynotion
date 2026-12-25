@@ -41,16 +41,19 @@ export async function insertFiles(view: EditorView, files: File[], pos: number, 
 }
 
 /** Abre a janela do sistema para escolher os arquivos. */
-export function chooseFiles(view: EditorView, attach: Attach) {
+export function pickFiles(done: (files: File[]) => void) {
   const input = document.createElement('input')
   input.type = 'file'
   input.multiple = true
-  input.onchange = () => {
-    view.focus()
-    void insertFiles(view, [...(input.files ?? [])], view.state.selection.main.head, attach)
-  }
+  input.onchange = () => done([...(input.files ?? [])])
   input.click()
 }
+
+export const chooseFiles = (view: EditorView, attach: Attach) =>
+  pickFiles((files) => {
+    view.focus()
+    void insertFiles(view, files, view.state.selection.main.head, attach)
+  })
 
 export const attachments = (attach: Attach): Extension => [
   places,

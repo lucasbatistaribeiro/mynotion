@@ -7,7 +7,7 @@ A meta é usar o app no dia a dia, só com cofres locais. Cada parte entra num P
 | 1. Arquivos | Criar, renomear, mover, duplicar, excluir, lixeira e links atualizados | Pronta |
 | 2. Interface | Abas, painel direito, busca rápida, paleta de comandos e cofres recentes | Pronta |
 | 3. Editor | Propriedades, menu `/`, sugestões ao digitar `[[` e colar imagens | Pronta |
-| 4. Canvas | Criar cartões, setas e grupos, desfazer e refazer | A fazer |
+| 4. Canvas | Criar cartões, setas e grupos, desfazer e refazer | Pronta |
 | 5. Acabamento | Tema claro, configurações e instalador | A fazer |
 
 ## Arquivos
@@ -71,3 +71,33 @@ Para criar um cofre, por enquanto, crie uma pasta vazia na janela de "Abrir past
 - Com o painel na tela, apagar todo o texto da nota não apaga as propriedades.
 
 A pasta de anexos ainda é sempre `Anexos/`. A escolha dela entra na parte 5, com as configurações.
+
+## Canvas
+
+- **Cartões de texto:** dois cliques no quadro, ou pela barra de baixo. O texto usa o mesmo editor das notas, com menu `/` e sugestões.
+- **Cartões de nota:** pela barra, pelo botão direito ou arrastando da árvore. Dois cliques editam o próprio arquivo da nota. Dois cliques no título abrem a nota.
+- **Imagens e arquivos:** arraste do computador, cole ou escolha pela barra. Uma cópia vai para `Anexos/`.
+- **Setas:** arraste da borda de um cartão até outro. Se soltar no vazio, nasce um cartão já ligado. Com o botão direito, mude o texto, a cor e as pontas. Arraste uma ponta para religar.
+- **Grupos:** `Ctrl+G` agrupa os escolhidos. Mover um grupo leva o que está inteiro dentro dele. Remover um grupo mantém os cartões.
+- **Vários de uma vez:** arraste no vazio ou use `Shift`+clique. Dá para alinhar, colorir, duplicar, copiar e colar, também entre canvas.
+- **Transformar em nota:** cria a nota na pasta do canvas, com a primeira linha como nome.
+- **Arquivo que não existe mais:** o cartão mostra o caminho e deixa escolher outro.
+- **Mover o quadro:** roda do mouse, botão do meio ou `Espaço`+arrastar. Arrastar com o botão esquerdo agora seleciona, como no Obsidian.
+- O botão `?` lista todos os gestos e atalhos.
+
+### Desfazer no canvas
+
+- `Ctrl+Z` e `Ctrl+Y` valem para os últimos 200 passos, enquanto o canvas estiver aberto numa aba. O texto de um cartão vira um passo só.
+- O texto de uma nota tem o histórico do próprio editor.
+- Se o arquivo do canvas mudar por fora, o histórico recomeça, para desfazer não apagar essa mudança. Renomear uma nota que está no canvas também muda o arquivo.
+
+### Tempos
+
+Com 500 cartões:
+
+| Ação | Medido |
+|---|---|
+| Mover o quadro, mudar o zoom ou arrastar um grupo | 60 quadros por segundo |
+| Digitar num cartão | 7 ms por tecla; pior caso, 38 ms |
+
+Um cartão de link mostra só o endereço.

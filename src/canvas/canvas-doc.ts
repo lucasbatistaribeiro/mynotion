@@ -1,0 +1,97 @@
+import type { Editable, OpenFile } from '../vault/open-file'
+import { type CanvasData, parseCanvas, serializeCanvas } from './json-canvas'
+import { type Ids, patchNodes } from './operations'
+
+const STEPS = 200
+const TOGETHER = 1000
+
+/** O canvas aberto: conteúdo, histórico de desfazer e gravação. Continua na memória do arquivo ao trocar de aba. */
+export class CanvasDoc {
+  data: CanvasData
+  /** Avisa a tela. Se vierem ids, eles passam a ser a seleção. */
+  onChange: (select?: Ids) => void = () => {}
+  private past: CanvasData[] = []
+  private future: CanvasData[] = []
+  private last: { tag?: string; time: number } = { time: 0 }
+  /** O canvas com o texto que está sendo escrito num cartão. */
+  private draft: (() => CanvasData) | null = null
+
+  constructor(private file: OpenFile) {
+    this.data = parseCanvas(file.text)
+  }
+
+  /** Se o arquivo mudou no disco, o histórico antigo não vale mais: desfazer apagaria a mudança de fora. */
+  static of(file: OpenFile, known?: CanvasDoc): CanvasDoc {
+    if (!known || (known.file !== file && serializeCanvas(known.data) !== file.text)) return new CanvasDoc(file)
+    known.file = file
+    return known
+  }
+
+  get canUndo() {
+    return this.past.length > 0
+  }
+  get canRedo() {
+    return this.future.length > 0
+  }
+
+  private save() {
+    this.file.edit(() => serializeCanvas(this.draft?.() ?? this.data))
+  }
+
+  /** Mudanças seguidas com a mesma etiqueta são desfeitas de uma vez. */
+  apply(change: (data: CanvasData) => CanvasData, { select, tag }: { select?: Ids; tag?: string } = {}) {
+    const next = change(this.data)
+    if (next === this.data) return
+    const time = Date.now()
+    if (!tag || tag !== this.last.tag || time - this.last.time > TOGETHER) this.past = [...this.past, this.data].slice(-STEPS)
+    this.last = { tag, time }
+    this.future = []
+    this.show(next, select)
+  }
+
+  undo() {
+    const data = this.past.pop()
+    if (!data) return
+    this.future.push(this.data)
+    this.last = { time: 0 }
+    this.show(data)
+  }
+
+  redo() {
+    const data = this.future.pop()
+    if (!data) return
+    this.past.push(this.data)
+    this.last = { time: 0 }
+    this.show(data)
+  }
+
+  private show(data: CanvasData, select?: Ids) {
+    this.data = data
+    this.save()
+    this.onChange(select)
+  }
+
+  /** O texto de um cartão, para o editor. Grava enquanto se escreve e vira um só passo no histórico, ao sair. */
+  textOf(id: string): Editable {
+    let read: (() => string) | null = null
+    const withText = (data: CanvasData, text: string) => patchNodes(data, (node) => (node.id === id ? { text } : undefined))
+    return {
+      path: '',
+      text: this.data.nodes.find((node) => node.id === id)?.text ?? '',
+      dirty: false,
+      memory: {},
+      edit: (getText) => {
+        read = getText
+        this.draft = () => withText(this.data, getText())
+        this.save()
+      },
+      flush: async () => {
+        if (!read) return
+        const text = read()
+        read = null
+        this.draft = null
+        this.apply((data) => withText(data, text))
+      }
+    }
+  }
+}

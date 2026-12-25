@@ -1,6 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-export type MenuItem = { label: string; run(): void; danger?: boolean; checked?: boolean } | 'line'
+interface ColorItem {
+  label: string
+  colors: { value: string; label: string; css: string }[]
+  /** undefined: sem cor. null: os itens têm cores diferentes. */
+  current: string | undefined | null
+  choose(value: string | undefined): void
+}
+export type MenuItem = { label: string; run(): void; danger?: boolean; checked?: boolean } | ColorItem | 'line'
 export interface MenuState {
   x: number
   y: number
@@ -45,6 +52,23 @@ export function Menu({ x, y, items, onClose }: MenuState & { onClose(): void }) 
       {items.map((item, i) =>
         item === 'line' ? (
           <hr key={i} />
+        ) : 'colors' in item ? (
+          <div key={item.label} className="swatches" role="group" aria-label={item.label}>
+            {[{ value: undefined, label: 'Sem cor', css: 'transparent' }, ...item.colors].map(({ value, label, css }) => (
+              <button
+                key={label}
+                role="menuitemradio"
+                aria-checked={item.current === value}
+                aria-label={label}
+                title={label}
+                style={{ background: css }}
+                onClick={() => {
+                  onClose()
+                  item.choose(value)
+                }}
+              />
+            ))}
+          </div>
         ) : (
           <button
             key={item.label}

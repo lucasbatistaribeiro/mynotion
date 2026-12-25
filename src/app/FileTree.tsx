@@ -69,7 +69,8 @@ interface Props {
   onMove(from: string, folder: string): void
 }
 
-const DRAG = 'application/x-mynotion-caminho'
+/** O caminho que está sendo arrastado. */
+export const DRAG = 'application/x-mynotion-caminho'
 
 export function FileTree(props: Props) {
   const { files, folders, sort, open, current, selected, renaming } = props
@@ -96,6 +97,7 @@ export function FileTree(props: Props) {
       if (!event.dataTransfer.types.includes(DRAG)) return
       event.preventDefault()
       event.stopPropagation()
+      event.dataTransfer.dropEffect = 'move'
       setDropOn(folder)
     },
     onDrop: (event: React.DragEvent) => {
@@ -158,7 +160,7 @@ export function FileTree(props: Props) {
               draggable
               onDragStart={(event) => {
                 event.dataTransfer.setData(DRAG, row.path)
-                event.dataTransfer.effectAllowed = 'move'
+                event.dataTransfer.effectAllowed = 'copyMove'
               }}
               onDragEnd={() => setDropOn(null)}
               {...dropTarget(target)}

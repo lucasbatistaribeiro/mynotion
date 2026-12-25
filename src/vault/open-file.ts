@@ -5,6 +5,9 @@ export type SaveStatus = 'saved' | 'pending' | 'conflict' | { error: string }
 
 const SAVE_DELAY = 800
 
+/** O que o editor usa de um arquivo. O texto de um cartão do canvas também serve. */
+export type Editable = Pick<OpenFile, 'path' | 'text' | 'dirty' | 'memory' | 'edit' | 'flush'>
+
 /** Um arquivo de texto aberto. Grava uma vez por vez e nunca por cima de uma mudança de fora. */
 export class OpenFile {
   onStatus: (status: SaveStatus) => void = () => {}
