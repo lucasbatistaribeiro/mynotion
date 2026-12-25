@@ -43,7 +43,7 @@ As notas são arquivos `.md`, e os canvas usam o formato aberto [JSON Canvas](ht
 | Editor Markdown | CodeMirror 6 |
 | Canvas | React Flow |
 | Índice e busca | SQLite, com FTS5 |
-| Sincronização | PouchDB e Apache CouchDB |
+| Sincronização | Apache CouchDB |
 | Servidor | VPS Hostinger KVM 1, com Docker e Caddy |
 
 Os motivos de cada escolha estão em [docs/arquitetura.md](docs/arquitetura.md).
@@ -74,6 +74,8 @@ O app pede a pasta de um cofre. Por ser um protótipo, use uma cópia do seu cof
 | `npm test` | Compila e testa o app num cofre temporário |
 | `npm run gerar-cofre` | Cria um cofre fictício de 10 mil notas em `.tmp/cofre-teste` |
 | `npm run medir` | Compila e mede o app com esse cofre |
+| `npm run test:sync` | Testa a sincronização entre aparelhos simulados ([preparar o CouchDB](docs/fase-0.md#preparar-o-couchdb-de-teste)) |
+| `npm run medir:sync` | Mede a sincronização com o cofre fictício |
 | `npm run typecheck` | Confere os tipos |
 
 ## Créditos

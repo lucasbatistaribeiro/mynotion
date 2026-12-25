@@ -10,7 +10,7 @@ export default defineConfig({
   main: {
     build: {
       rollupOptions: {
-        input: { main: resolve('electron/main.ts'), indexer: resolve('electron/indexer.ts') },
+        input: { main: resolve('electron/main.ts'), indexer: resolve('electron/indexer.ts'), sync: resolve('electron/sync.ts'), engine: resolve('electron/sync/index.ts') },
         output: { format: 'cjs', entryFileNames: '[name].js' }
       }
     }

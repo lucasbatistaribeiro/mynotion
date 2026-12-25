@@ -11,6 +11,8 @@ const nameOf = (path: string) => path.replace(/^.*[\\/]/, '').replace(/\.md$/i, 
 const messageOf = (error: unknown) =>
   (error instanceof Error ? error.message : String(error)).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 
+const SYNC_TEXT = { syncing: 'Sincronizando…', synced: 'Sincronizado', offline: 'Sem internet', error: 'Erro ao sincronizar' }
+
 export function App() {
   const [vault, setVault] = useState<string | null>(null)
   const [files, setFiles] = useState<FileEntry[]>([])
@@ -19,6 +21,7 @@ export function App() {
   const [open, setOpen] = useState<OpenFile | null>(null)
   const [status, setStatus] = useState<SaveStatus>('saved')
   const [backlinks, setBacklinks] = useState<string[]>([])
+  const [sync, setSync] = useState<{ text: string; detail?: string } | null>(null)
   const [error, setError] = useState('')
   const current = useRef<OpenFile | null>(null)
   const request = useRef(0)
@@ -70,7 +73,10 @@ export function App() {
       else if (event.type === 'progress') setIndex({ busy: true, text: `Indexando ${event.done} de ${event.total}` })
       else if (event.type === 'ready')
         setIndex({ busy: false, text: `${event.total} arquivos, ${event.indexed} lidos em ${event.ms} ms` })
-      else if (event.type === 'error') setError(event.message)
+      else if (event.type === 'sync') {
+        setSync({ text: SYNC_TEXT[event.state], detail: event.message })
+        if (event.copies?.length) setError(`Duas versões mudaram o mesmo trecho. A outra foi salva em ${event.copies.map(nameOf).join(', ')}.`)
+      } else if (event.type === 'error') setError(event.message)
       else if (event.type === 'changed') {
         const file = current.current
         if (!file || !event.paths.includes(file.path)) return
@@ -206,6 +212,11 @@ export function App() {
         </section>
         <footer>
           <span className="index-status">{index.text}</span>
+          {sync && (
+            <span className="sync-status" title={sync.detail}>
+              {sync.text}
+            </span>
+          )}
           {open && <span title={backlinks.map(nameOf).join('\n')}>{backlinks.length} links inversos</span>}
         </footer>
       </main>

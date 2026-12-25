@@ -1,9 +1,37 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { open, readFile, realpath, rename, rm } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { mkdir, open, readFile, realpath, rename, rm } from 'node:fs/promises'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { FileContent, WriteResult } from '../src/platform/types'
 
-const sha = (data: Buffer) => createHash('sha1').update(data).digest('hex')
+export const sha = (data: Buffer) => createHash('sha1').update(data).digest('hex')
+
+const missing = (error: unknown) => {
+  const code = (error as NodeJS.ErrnoException)?.code
+  return code === 'ENOENT' || code === 'ENOTDIR'
+}
+
+/** Lê um arquivo que pode não existir. Outros erros, como arquivo em uso, não são confundidos com ausência. */
+export async function readIfExists(file: string): Promise<Buffer | null> {
+  try {
+    return await readFile(file)
+  } catch (error) {
+    if (missing(error)) return null
+    throw error
+  }
+}
+
+/** O próprio caminho ou, se ele ainda não existe, a primeira pasta acima que existe. */
+async function existingAncestor(path: string): Promise<string> {
+  for (;;) {
+    try {
+      await realpath(path)
+      return path
+    } catch (error) {
+      if (!missing(error) || dirname(path) === path) throw error
+      path = dirname(path)
+    }
+  }
+}
 
 /** Converte um caminho do cofre em caminho do disco e recusa o que sai do cofre. */
 export async function resolveInVault(root: string, path: unknown): Promise<string> {
@@ -16,7 +44,7 @@ export async function resolveInVault(root: string, path: unknown): Promise<strin
     throw new Error('Caminho fora do cofre')
   }
   // Um atalho dentro do cofre também não pode levar para fora dele.
-  const realRel = relative(await realpath(root), await realpath(full))
+  const realRel = relative(await realpath(root), await realpath(await existingAncestor(full)))
   if (isAbsolute(realRel) || realRel.split(sep)[0] === '..') throw new Error('Caminho fora do cofre')
   return full
 }
@@ -34,11 +62,28 @@ export async function readText(file: string): Promise<FileContent> {
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
-/** Grava num arquivo temporário e troca, para uma queda no meio não corromper a nota. */
-export async function writeText(file: string, text: string, expectedHash: string): Promise<WriteResult> {
-  if (sha(await readFile(file)) !== expectedHash) return { ok: false, reason: 'changed' }
-  const data = Buffer.from(text, 'utf8')
-  const temp = join(dirname(file), `.${basename(file)}.${randomUUID()}.tmp`)
+/** O antivírus e o backup podem segurar o arquivo por um instante no Windows. */
+export async function renameWithRetry(from: string, to: string) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await rename(from, to)
+    } catch (error) {
+      if (attempt >= 5 || missing(error)) throw error
+      await wait(40 * 2 ** attempt)
+    }
+  }
+}
+
+/** Arquivos temporários do app. Só sobram se ele for encerrado no meio de uma gravação. */
+export const isTemp = (name: string) => /^\.mynotion-[\da-f-]{36}\.tmp$/.test(name)
+
+/**
+ * Grava num arquivo temporário e troca, para uma queda no meio não corromper o arquivo.
+ * Só troca se o arquivo ainda tiver o hash esperado. Com null, ele não pode existir.
+ */
+export async function replaceFile(file: string, data: Buffer, expectedHash: string | null): Promise<boolean> {
+  const temp = join(dirname(file), `.mynotion-${randomUUID()}.tmp`)
+  await mkdir(dirname(file), { recursive: true })
   try {
     const handle = await open(temp, 'wx')
     try {
@@ -47,19 +92,21 @@ export async function writeText(file: string, text: string, expectedHash: string
     } finally {
       await handle.close()
     }
-    for (let attempt = 0; ; attempt++) {
-      try {
-        await rename(temp, file)
-        break
-      } catch (error) {
-        // Antivírus e backup podem segurar o arquivo por um instante no Windows.
-        if (attempt >= 5) throw error
-        await wait(40 * 2 ** attempt)
-      }
+    // Confere no último instante, para não passar por cima de quem gravou enquanto isso.
+    const current = await readIfExists(file)
+    if ((current && sha(current)) !== expectedHash) {
+      await rm(temp, { force: true })
+      return false
     }
+    await renameWithRetry(temp, file)
+    return true
   } catch (error) {
     await rm(temp, { force: true })
     throw error
   }
-  return { ok: true, hash: sha(data) }
+}
+
+export async function writeText(file: string, text: string, expectedHash: string): Promise<WriteResult> {
+  const data = Buffer.from(text, 'utf8')
+  return (await replaceFile(file, data, expectedHash)) ? { ok: true, hash: sha(data) } : { ok: false, reason: 'changed' }
 }
