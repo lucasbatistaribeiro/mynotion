@@ -42,22 +42,29 @@ import {
   textSize,
   ToolsContext
 } from './cards'
-import { type CanvasData, type CanvasEdge, type CanvasNode, COLORS, colorOf, isAutoWidth, lookOf, PAPERS, type Side, type TextStyle, withLook, withTextStyle } from './json-canvas'
+import { GroupBar } from './GroupBar'
+import { type BackgroundStyle, BACKGROUND_STYLES, backgroundStyleOf, type CanvasData, type CanvasEdge, type CanvasNode, COLORS, colorOf, isAutoWidth, lookOf, PAPERS, type Side, type TextStyle, withLook, withTextStyle } from './json-canvas'
 import {
   addItems,
   align,
   type Alignment,
   ALIGNMENTS,
+  arrange,
+  type Arrangement,
+  ARRANGEMENTS,
   boundsOf,
   cloneItems,
+  contentsOf,
   facingSide,
   groupItems,
+  growAround,
   type Ids,
   type Items,
   moveBy,
   nearestSide,
   newId,
   OPPOSITE,
+  outermost,
   patchEdges,
   patchNodes,
   pick,
@@ -162,6 +169,7 @@ const HELP: [string, string][] = [
   ['Escolher vários', 'Arraste no vazio, ou Shift + clique'],
   ['Cores, alinhar, transformar em nota', 'Botão direito'],
   ['Agrupar', 'Ctrl+G'],
+  ['Cor, nome, alinhamento e fundo de um grupo', 'Barra acima do grupo escolhido'],
   ['Copiar, recortar, colar e duplicar', 'Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D'],
   ['Mover os escolhidos', 'Setas do teclado; com Shift, mais longe'],
   ['Remover do canvas', 'Delete'],
@@ -459,23 +467,63 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
 
   /** Devolve o foco, para continuar escrevendo ou usar o teclado no quadro. */
   const focusBack = () => (box.current!.querySelector<HTMLElement>('.card-editor .cm-content') ?? box.current!).focus()
-  const colorItem = (ids: Ids): MenuItem => {
+  const colorItems = (ids: Ids): MenuItem[] => {
     const cards = doc.data.nodes.filter((node) => ids.has(node.id))
     const all = [...cards, ...doc.data.edges.filter((edge) => ids.has(edge.id))]
     const colors = new Set(all.map((item) => item.color))
-    const papers = all.length === cards.length && cards.every((card) => lookOf(card) === 'sticky')
-    return {
-      label: 'Cor',
-      colors: papers ? PAPERS : COLORS,
-      required: papers,
-      current: colors.size === 1 ? [...colors][0] : null,
-      choose: (color) => {
-        paint(ids, color)
-        if (editing) focusBack()
-      }
+    const groups = all.length > 0 && all.length === cards.length && cards.every((card) => card.type === 'group')
+    const papers = groups || (all.length === cards.length && cards.every((card) => lookOf(card) === 'sticky'))
+    const current = colors.size === 1 ? [...colors][0] : null
+    const choose = (color: string | undefined) => {
+      paint(ids, color)
+      if (editing) focusBack()
     }
+    const list: MenuItem = { label: 'Cor', colors: papers ? PAPERS : COLORS, required: papers, current, choose }
+    return groups ? [list, { label: 'Sem cor', checked: current === undefined, run: () => choose(undefined) }] : [list]
   }
-  const itemsFor = (ids: Ids): MenuItem[] => {
+  /** Um grupo alinha o que tem dentro. Vários itens são alinhados entre si. */
+  const alignItems = (ids: Ids): MenuItem[] => {
+    const [first] = ids
+    const group = ids.size === 1 && cardOf(first)?.type === 'group' ? first : null
+    const inner = group ? contentsOf(doc.data, group) : ids
+    if (outermost(doc.data, inner).length < 2) return []
+    return [
+      ...(Object.keys(ALIGNMENTS) as Alignment[]).map((how) => ({ label: ALIGNMENTS[how], run: () => doc.apply((data) => align(data, inner, how)) })),
+      'line',
+      ...(Object.keys(ARRANGEMENTS) as Arrangement[]).map((how) => ({
+        label: ARRANGEMENTS[how],
+        run: () =>
+          doc.apply((data) => {
+            const next = arrange(data, inner, how)
+            return group ? growAround(next, group, inner) : next
+          })
+      }))
+    ]
+  }
+  const backgroundItems = (ids: Ids): MenuItem[] => {
+    const set = (fields: Partial<CanvasNode>) => doc.apply((data) => patchNodes(data, (node) => (ids.has(node.id) ? fields : undefined)))
+    const own = doc.data.nodes.filter((node) => ids.has(node.id) && node.background)
+    const items: MenuItem[] = [
+      { label: 'Imagem do computador', run: () => pickFiles(([image]) => void (image && store(image).then((path) => path && set({ background: path })).catch(onError)), true) },
+      {
+        label: 'Imagem do cofre',
+        run: () => setPicking({ label: 'Escolha uma imagem do cofre', files: files.filter(({ path }) => isImage(path)), run: (path) => set({ background: path }) })
+      }
+    ]
+    if (own.length)
+      items.push(
+        'line',
+        ...(Object.keys(BACKGROUND_STYLES) as BackgroundStyle[]).map((style) => ({
+          label: BACKGROUND_STYLES[style].label,
+          checked: own.every((node) => backgroundStyleOf(node) === style),
+          run: () => set({ backgroundStyle: style })
+        })),
+        'line',
+        { label: 'Tirar a imagem', danger: true, run: () => set({ background: undefined, backgroundStyle: undefined }) }
+      )
+    return items
+  }
+  const itemsFor = (ids: Ids, at: Point): MenuItem[] => {
     const cards = doc.data.nodes.filter((node) => ids.has(node.id))
     const own: MenuItem[] = []
     if (cards.length === 1) {
@@ -487,7 +535,12 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
           label: 'Ajustar a largura ao texto',
           run: () => doc.apply((data) => patchNodes(data, (node) => (node.id === id ? { mynotion: { ...(node.mynotion as object), wrap: undefined } } : undefined)))
         })
-      if (type === 'group') own.push({ label: 'Mudar o nome', run: () => edit(id) })
+      if (type === 'group') {
+        const alignments = alignItems(ids)
+        own.push({ label: 'Mudar o nome', run: () => edit(id) })
+        if (alignments.length) own.push({ label: 'Alinhar o conteúdo…', run: () => showMenu({ ...at, items: alignments }) })
+        own.push({ label: 'Imagem de fundo…', run: () => showMenu({ ...at, items: backgroundItems(ids) }) }, { label: 'Aproximar do grupo', run: () => fit(ids) })
+      }
       if (type === 'link' && /^https?:\/\//i.test(url)) own.push({ label: 'Abrir no navegador', run: () => void window.open(url) })
       if (type === 'file') {
         if (exists && isNote(path) && doc.settings.editNotes) own.push({ label: 'Editar', run: () => edit(id) })
@@ -496,14 +549,11 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
         if (exists) own.push({ label: 'Mostrar na pasta', run: () => void platform.showInFolder(path).catch(onError) })
         own.push({ label: 'Trocar o arquivo', run: () => replaceFile(id) })
       }
-    } else {
-      for (const how of Object.keys(ALIGNMENTS) as Alignment[])
-        own.push({ label: ALIGNMENTS[how], run: () => doc.apply((data) => align(data, ids, how)) })
-    }
+    } else own.push(...alignItems(ids))
     return [
       ...own,
-      'line',
-      colorItem(ids),
+      ...(own.length ? ['line' as const] : []),
+      ...colorItems(ids),
       'line',
       { label: 'Agrupar', run: () => group(ids) },
       { label: 'Duplicar', run: () => duplicate(ids) },
@@ -515,7 +565,8 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     event.preventDefault()
     let ids = chosen()
     if (id && !ids.has(id)) select((ids = new Set([id])))
-    if (ids.size) showMenu({ x: event.clientX, y: event.clientY, items: itemsFor(ids) })
+    const at = { x: event.clientX, y: event.clientY }
+    if (ids.size) showMenu({ ...at, items: itemsFor(ids, at) })
   }
   const paneMenu = (event: React.MouseEvent | MouseEvent) => {
     event.preventDefault()
@@ -603,7 +654,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
   const drawStart = (event: React.PointerEvent) => {
     const target = event.target as HTMLElement
     drawn.current = false
-    if (!tool || event.button !== 0 || target.closest('.react-flow__panel, .text-style')) return
+    if (!tool || event.button !== 0 || target.closest('.react-flow__panel, .item-bar')) return
     event.stopPropagation()
     drawn.current = true
     box.current!.focus()
@@ -670,7 +721,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
   const doubleClick = (event: React.MouseEvent) => {
     if (tool) return
     const target = event.target as HTMLElement
-    if (target.closest('.card-editor, .edge-label, .text-style, .react-flow__panel, .react-flow__handle, button, input')) return
+    if (target.closest('.card-editor, .edge-label, .item-bar, .react-flow__panel, .react-flow__handle, button, input')) return
     const card = cardOf(target.closest<HTMLElement>('.react-flow__node')?.dataset.id ?? '')
     if (!card) {
       if (target.closest('.react-flow__pane')) addText(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }))
@@ -791,6 +842,8 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
   // Os textos livres e post-its escolhidos, ou o que está sendo escrito. Misturado com outros itens, a barra não aparece.
   const chosenCards = editing ? [cardOf(editing)] : nodes.filter((node) => node.selected).map((node) => cardOf(node.id))
   const looseTexts = chosenCards.every((card) => card && lookOf(card)) ? (chosenCards as CanvasNode[]) : []
+  const groups = chosenCards.every((card) => card?.type === 'group') ? (chosenCards as CanvasNode[]) : []
+  const groupIds = new Set(groups.map((card) => card.id))
   const styleTexts = (style: Partial<TextStyle>) => {
     const ids = new Set(looseTexts.map((card) => card.id))
     doc.apply((data) => patchNodes(data, (node) => (ids.has(node.id) ? withTextStyle(node, style) : undefined)))
@@ -828,7 +881,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
             onPointerMove={(event) => (pointer.current = { x: event.clientX, y: event.clientY })}
             onPointerLeave={() => (pointer.current = null)}
             onPointerDownCapture={(event) => {
-              if (editing && !(event.target as HTMLElement).closest('.label-input, .card-editor, .text-style')) edit(null)
+              if (editing && !(event.target as HTMLElement).closest('.label-input, .card-editor, .item-bar')) edit(null)
               drawStart(event)
             }}
             onPointerMoveCapture={drawMove}
@@ -916,7 +969,19 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
               fitViewOptions={{ maxZoom: 1 }}
             >
               <Background />
-              {looseTexts.length > 0 && <TextStyleBar cards={looseTexts} onChange={styleTexts} colors={colorItem(new Set(looseTexts.map((card) => card.id)))} showMenu={showMenu} />}
+              {looseTexts.length > 0 && <TextStyleBar cards={looseTexts} onChange={styleTexts} colors={colorItems(new Set(looseTexts.map((card) => card.id)))} showMenu={showMenu} />}
+              {groups.length > 0 && (
+                <GroupBar
+                  groups={groups}
+                  colors={colorItems(groupIds)}
+                  alignments={alignItems(groupIds)}
+                  backgrounds={backgroundItems(groupIds)}
+                  onRemove={() => remove(groupIds)}
+                  onZoom={() => fit(groupIds)}
+                  onRename={() => edit(groups[0].id)}
+                  showMenu={showMenu}
+                />
+              )}
               <Panel position="bottom-center" className="canvas-bar">
                 <Toolbar
                   tool={tool}

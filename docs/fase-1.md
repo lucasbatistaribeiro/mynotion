@@ -84,7 +84,7 @@ A pasta de anexos começa como `Anexos/` e muda nas [configurações](#configura
 - **Cartões de nota:** pela barra, pelo botão direito ou arrastando da árvore. Dois cliques abrem a nota em outra aba, ou vão para a aba em que ela já está. `Enter` faz o mesmo. O cartão só mostra a nota. Com o cartão escolhido, a roda do mouse rola o conteúdo.
 - **Imagens e arquivos:** arraste do computador, cole ou escolha pela barra. Uma cópia vai para a pasta de anexos.
 - **Setas:** arraste da borda de um cartão até outro. Se soltar no vazio, nasce um cartão já ligado. Com o botão direito, mude o texto, a cor e as pontas. Arraste uma ponta para religar.
-- **Grupos:** `Ctrl+G` agrupa os escolhidos. Mover um grupo leva o que está inteiro dentro dele. Remover um grupo mantém os cartões.
+- **Grupos:** `Ctrl+G` agrupa os escolhidos. Mover um grupo leva o que está inteiro dentro dele. Remover um grupo mantém os cartões. Com um grupo escolhido, uma barra acima dele muda a cor, com as mesmas doze do post-it, e o nome, alinha ou organiza o conteúdo em linha, coluna ou grade, põe uma imagem de fundo, aproxima e remove. Os mesmos comandos estão no botão direito. A imagem de fundo usa os campos `background` e `backgroundStyle` do formato.
 - **Vários de uma vez:** arraste no vazio ou use `Shift`+clique. Dá para alinhar, colorir, duplicar, copiar e colar, também entre canvas.
 - **Transformar em nota:** cria a nota na pasta do canvas, com a primeira linha como nome.
 - **Arquivo que não existe mais:** o cartão mostra o caminho e deixa escolher outro.

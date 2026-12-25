@@ -16,7 +16,7 @@ interface TextStyleProps {
   cards: CanvasNode[]
   onChange(style: Partial<TextStyle>): void
   /** A lista de cores, a mesma do botão direito. */
-  colors: MenuItem
+  colors: MenuItem[]
   showMenu(menu: MenuState): void
 }
 
@@ -44,7 +44,7 @@ export function TextStyleBar({ cards, onChange, colors, showMenu }: TextStylePro
   const same = cards.every((card) => card.color === first.color && lookOf(card) === lookOf(first))
   const color = !same ? 'transparent' : lookOf(first) === 'sticky' ? paperOf(first.color) : (colorOf(first.color) ?? 'var(--text)')
   return (
-    <NodeToolbar nodeId={cards.map((card) => card.id)} isVisible position={Position.Top} align="start" offset={14} className="canvas-bar text-style nodrag nopan">
+    <NodeToolbar nodeId={cards.map((card) => card.id)} isVisible position={Position.Top} align="start" offset={14} style={{ zIndex: 1000 }} className="canvas-bar item-bar text-style nodrag nopan">
       <button
         className="color"
         title="Cor"
@@ -52,7 +52,7 @@ export function TextStyleBar({ cards, onChange, colors, showMenu }: TextStylePro
         aria-haspopup="menu"
         onClick={(event) => {
           const { left, top } = event.currentTarget.parentElement!.getBoundingClientRect()
-          showMenu({ x: left, y: top - 8, above: true, items: [colors] })
+          showMenu({ x: left, y: top - 8, above: true, items: colors })
         }}
       >
         <span style={{ background: color }} />

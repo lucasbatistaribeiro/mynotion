@@ -1,6 +1,6 @@
 // Testes do app inteiro, num cofre temporário. Uso: npm test. Para rodar só um: node scripts/testar.mjs interface
 import { spawn } from 'node:child_process'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import electron from 'electron'
@@ -125,6 +125,19 @@ writeFileSync(
   Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 )
 
+// Cofre dos testes de grupos.
+const groupVault = join(base, 'cofre-grupo')
+mkdirSync(groupVault)
+const small = (id, x, y) => ({ id, type: 'text', text: id, x, y, width: 100, height: 60 })
+writeFileSync(
+  join(groupVault, 'Quadro.canvas'),
+  JSON.stringify({
+    nodes: [{ id: 'g', type: 'group', label: 'Quadro', x: 0, y: 0, width: 400, height: 300 }, small('a', 40, 60), small('b', 200, 100), small('c', 60, 200), small('solto', 500, 40)],
+    edges: []
+  })
+)
+copyFileSync(join(canvasVault, 'Ponto.png'), join(groupVault, 'Ponto.png'))
+
 // Cofre dos testes de configurações.
 const configVault = join(base, 'cofre-config')
 for (const folder of ['Pasta/Entrada', 'Vazia', '.mynotion']) mkdirSync(join(configVault, folder), { recursive: true })
@@ -152,6 +165,7 @@ const suites = {
   arquivos: () => play('testar-arquivos.cjs', { MYNOTION_COFRE: organize, MYNOTION_DADOS: data('arquivos') }),
   editor: () => play('testar-editor.cjs', { MYNOTION_COFRE: editorVault, MYNOTION_DADOS: data('editor') }),
   canvas: () => play('testar-canvas.cjs', { MYNOTION_COFRE: canvasVault, MYNOTION_DADOS: data('canvas') }),
+  grupo: () => play('testar-grupo.cjs', { MYNOTION_COFRE: groupVault, MYNOTION_DADOS: data('grupo') }),
   async config() {
     const env = { MYNOTION_COFRE: configVault, MYNOTION_DADOS: data('config') }
     const first = await play('testar-config.cjs', env)

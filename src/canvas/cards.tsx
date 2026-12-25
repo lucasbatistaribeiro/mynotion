@@ -24,7 +24,7 @@ import { coverOf, splitNote } from '../vault/cover'
 import { plain, titleOf as fileTitle } from '../vault/names'
 import type { Editable } from '../vault/open-file'
 import type { Property } from '../vault/properties'
-import { type CanvasEdge, type CanvasNode, colorOf, isAutoWidth, lookOf, paperOf, type Side, TEXT_FONTS, textStyleOf } from './json-canvas'
+import { BACKGROUND_STYLES, backgroundStyleOf, type CanvasEdge, type CanvasNode, colorOf, groupColors, isAutoWidth, lookOf, paperOf, type Side, TEXT_FONTS, textStyleOf } from './json-canvas'
 import { renderMarkdown } from './render-markdown'
 
 export type CardNode = Node<{ card: CanvasNode }>
@@ -377,10 +377,12 @@ function LabelInput({ id, value, label }: { id: string; value: string; label: st
 
 export const Group = memo(function Group({ id, selected, data: { card } }: NodeProps<CardNode>) {
   const editing = useContext(LiveContext).editing === id
-  const color = colorOf(card.color)
   return (
     <>
-      <div className="group" style={color ? { borderColor: color, background: `${color.slice(0, 7)}18` } : undefined}>
+      <div className="group" style={groupColors(card.color)}>
+        {typeof card.background === 'string' && isImage(card.background) && (
+          <div className="group-image" style={{ background: `url("${platform.assetUrl(card.background)}") ${BACKGROUND_STYLES[backgroundStyleOf(card)].css}` }} />
+        )}
         {editing ? <LabelInput id={id} value={card.label ?? ''} label="Nome do grupo" /> : card.label && <span>{card.label}</span>}
       </div>
       <Frame id={id} selected={!!selected} />

@@ -15,6 +15,9 @@ export interface CanvasNode {
   file?: string
   url?: string
   label?: string
+  /** A imagem de fundo de um grupo, e como ela ocupa o espaço. */
+  background?: string
+  backgroundStyle?: string
   [extra: string]: unknown
 }
 
@@ -161,6 +164,23 @@ export function paperOf(color?: string) {
   const other = colorOf(color) ?? '#ffffff'
   return known?.css ?? `light-dark(color-mix(in srgb, ${other} 45%, white), color-mix(in srgb, ${other} 30%, #b4b4b4))`
 }
+
+/** Um grupo usa as mesmas cores, com o fundo quase transparente. No tema claro, a borda é mais forte, para aparecer no branco. */
+export function groupColors(color?: string) {
+  if (!colorOf(color)) return undefined
+  const paper = paperOf(color)
+  return { borderColor: `color-mix(in srgb, ${paper} 82%, light-dark(#000, transparent))`, backgroundColor: `color-mix(in srgb, ${paper} 20%, transparent)` }
+}
+
+/** Os modos do formato. Sem o campo, a imagem preenche o grupo. */
+export const BACKGROUND_STYLES = {
+  cover: { label: 'Preencher o grupo', css: 'center / cover no-repeat' },
+  ratio: { label: 'Mostrar a imagem inteira', css: 'center / contain no-repeat' },
+  repeat: { label: 'Repetir a imagem', css: '0 0 / auto repeat' }
+}
+export type BackgroundStyle = keyof typeof BACKGROUND_STYLES
+export const backgroundStyleOf = ({ backgroundStyle }: CanvasNode): BackgroundStyle =>
+  typeof backgroundStyle === 'string' && Object.hasOwn(BACKGROUND_STYLES, backgroundStyle) ? (backgroundStyle as BackgroundStyle) : 'cover'
 
 export const colorOf = (color?: string) =>
   color && (COLORS.find(({ value }) => value === color)?.css ?? (/^#[0-9a-f]{3,8}$/i.test(color) ? color : undefined))
