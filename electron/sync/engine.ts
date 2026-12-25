@@ -55,7 +55,7 @@ const INLINE_LIMIT = 1024 * 1024
 const BATCH_BYTES = 4 * 1024 * 1024
 export const MAX_SIZE = 20 * 1024 * 1024
 
-const kindOf = (path: string): FileKind => (/\.md$/i.test(path) ? 'text' : /\.canvas$/i.test(path) ? 'canvas' : 'binary')
+const kindOf = (path: string): FileKind => (/\.md$/i.test(path) ? 'text' : /\.(canvas|timeline)$/i.test(path) ? 'canvas' : 'binary')
 const isUtf8 = (data: Buffer) => Buffer.from(data.toString('utf8'), 'utf8').equals(data)
 /** Espera todas terminarem, mesmo se uma falhar, para nada continuar gravando depois do erro. */
 async function inParallel<T>(items: T[], task: (item: T) => Promise<void>) {

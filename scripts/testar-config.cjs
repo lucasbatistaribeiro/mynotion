@@ -20,10 +20,11 @@ async function main() {
   const q = JSON.stringify
   const color = (selector, property = 'backgroundColor') => run(`getComputedStyle(document.querySelector(${q(selector)})).${property}`)
   const WHITE = 'rgb(255, 255, 255)'
+  const FRAME = 'rgb(235, 235, 235)'
   await ready()
 
   if (process.env.MYNOTION_ETAPA === '2') {
-    check('o tema continua claro ao reabrir', (await color('html')) === WHITE && win.getBackgroundColor().toLowerCase() === '#ffffff', win.getBackgroundColor())
+    check('o tema continua claro ao reabrir', (await color('html')) === FRAME && win.getBackgroundColor().toLowerCase() === '#ebebeb', win.getBackgroundColor())
     const { width, height } = win.getNormalBounds()
     check('a janela volta com o mesmo tamanho', Math.abs(width - 900) <= 2 && Math.abs(height - 640) <= 2, `${width}x${height}`)
     await open('Nota')
@@ -50,17 +51,27 @@ async function main() {
   const attach = (name) => run(`window.mynotion.attach(${q(name)}, new ArrayBuffer(3))`)
 
   // Tema
-  check('começa no tema escuro', (await color('html')) === 'rgb(30, 30, 30)')
+  check('começa no tema escuro', (await color('html')) === 'rgb(22, 22, 22)')
   await open('Quadro')
   await waitFor(`document.querySelector('.card')`, 'canvas')
   const darkCard = await color('.card')
-  check('o canvas usa o tema escuro', (await color('.canvas', 'colorScheme')) !== 'light' && darkCard === 'rgb(42, 42, 42)', darkCard)
+  check('o canvas usa o tema escuro', (await color('.canvas', 'colorScheme')) !== 'light' && darkCard === 'rgb(43, 43, 43)', darkCard)
+  // O botão de tema
+  const themeButton = () => run(`document.querySelector('.tab-row [aria-label^="Usar o tema"]')?.getAttribute('aria-label')`)
+  check('o botão de tema fica à esquerda do painel direito', await run(`document.querySelector('.tab-row [aria-label="Painel direito"]').previousElementSibling?.getAttribute('aria-label') === 'Usar o tema claro'`))
+  await press('Usar o tema claro')
+  check('o botão muda para o tema claro', (await soon(async () => (await color('html')) === FRAME && (await themeButton()) === 'Usar o tema escuro')) && (await run('window.mynotion.theme()')) === 'light')
+  await show()
+  check('as configurações acompanham o botão', await soon(() => run(`${control('Tema')}?.value === 'light'`)))
+  await hide()
+  await press('Usar o tema escuro')
+  check('e volta para o escuro', await soon(async () => (await color('html')) === 'rgb(22, 22, 22)' && (await themeButton()) === 'Usar o tema claro'))
   await show()
   await choose('Tema', 'light')
-  check('o tema claro vale na hora', await soon(async () => (await color('html')) === WHITE))
+  check('o tema claro vale na hora', await soon(async () => (await color('html')) === FRAME))
   check('o canvas também muda', (await color('.card')) === WHITE && (await color('.canvas')) === WHITE)
   // Contraste do texto com o fundo, como pede a WCAG AA.
-  const weak = await run(`(() => {
+  const weakTexts = () => run(`(() => {
     const parse = (c) => { const x = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data] }
     const light = (rgb) => { const [r, g, b] = rgb.map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
     const behind = (el) => { const layers = []; for (; el; el = el.parentElement) { const c = parse(getComputedStyle(el).backgroundColor); if (c[3]) layers.push(c); if (c[3] === 255) break } return layers.reduceRight((under, [r, g, b, a]) => [r, g, b].map((v, i) => v * a / 255 + under[i] * (1 - a / 255)), [255, 255, 255]) }
@@ -69,7 +80,14 @@ async function main() {
       return [el.className + ':' + el.textContent.trim().slice(0, 20), (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)]
     }).filter(([, ratio]) => ratio < 4.5)
   })()`)
+  const weak = await weakTexts()
   check('os textos têm contraste no tema claro', !weak.length, q(weak))
+  await choose('Tema', 'dark')
+  await soon(async () => (await color('html')) === 'rgb(22, 22, 22)')
+  const weakDark = await weakTexts()
+  check('os textos têm contraste no tema escuro', !weakDark.length, q(weakDark))
+  await choose('Tema', 'light')
+  await soon(async () => (await color('html')) === FRAME)
 
   // Configurações do cofre
   await choose('Fonte das notas', 'serifa')
@@ -143,7 +161,7 @@ async function main() {
   check('mostra o erro', (await about()) === 'Não deu para atualizar. Sem conexão.')
 
   // Sobre
-  check('mostra a versão', await run(`/mynotion \\d+\\.\\d+\\.\\d+/.test(document.querySelector('.settings').textContent)`))
+  check('mostra a versão', await soon(() => run(`/mynotion \\d+\\.\\d+\\.\\d+/.test(document.querySelector('.settings').textContent)`)))
   await click('Licenças')
   check('mostra as licenças', await waitFor(`/react \\d/.test(document.querySelector('.licenses')?.textContent) && /better-sqlite3 \\d/.test(document.querySelector('.licenses').textContent)`, 'licenças').catch(() => false))
   await click('Voltar')
@@ -153,7 +171,35 @@ async function main() {
   check('o botão do rodapé abre as configurações', await waitFor(`document.querySelector('.settings')`, 'botão').catch(() => false))
   await hide()
 
+  // Janela sem a barra do Windows. Os botões dela ficam sobre a interface e não podem cobrir nada.
+  const covered = () => run(`(() => {
+    const free = navigator.windowControlsOverlay.getTitlebarAreaRect()
+    const under = [...document.querySelectorAll('button, [role=tab], input')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && !e.closest('.tabs') && r.right > free.right + 1 && r.top < free.bottom - 1 })
+    const tabs = document.querySelector('.tabs').getBoundingClientRect()
+    return { visible: navigator.windowControlsOverlay.visible, buttons: Math.round(innerWidth - free.right), under: under.map((e) => e.ariaLabel || e.textContent), tabs: tabs.right <= free.right + 1 }
+  })()`)
+  const clear = async (name) => check(name, await soon(async () => { const c = await covered(); return c.visible && c.buttons > 60 && !c.under.length && c.tabs }), q(await covered()))
+  const region = (selector) => run(`getComputedStyle(document.querySelector(${q(selector)})).webkitAppRegion`)
   win.setBounds({ width: 900, height: 640 })
+  check('a janela não tem a barra do Windows', win.getContentBounds().height >= 632, q([win.getBounds(), win.getContentBounds()]))
+  const hasRight = () => run(`!!document.querySelector('aside.right')`)
+  if (await hasRight()) await press('Painel direito')
+  await clear('minimizar, maximizar e fechar não cobrem nada')
+  await press('Painel direito')
+  await waitFor(`document.querySelector('aside.right')`, 'painel direito')
+  await clear('nem com o painel direito aberto')
+  page.setZoomFactor(0.6)
+  await sleep(200)
+  await clear('nem com o zoom diminuído')
+  page.setZoomFactor(1.5)
+  await sleep(200)
+  await clear('nem com o zoom aumentado')
+  page.setZoomFactor(1)
+  check('a linha das abas arrasta a janela', (await region('.tab-row')) === 'drag' && (await region('.tab')) === 'no-drag' && (await region('.tab-row > button')) === 'no-drag')
+  await show()
+  check('com um diálogo aberto, não', (await region('.tab-row')) === 'no-drag')
+  await hide()
+  await press('Painel direito')
   await sleep(200)
   check('sem erros no console', !errors.length, errors.join(' | '))
 }

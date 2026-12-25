@@ -17,6 +17,7 @@ export interface Suggestions {
 export interface SlashActions {
   attach(view: EditorView): void
   addProperty(view: EditorView): void
+  addCover(view: EditorView): void
 }
 
 const inCode = (state: EditorState, pos: number) => {
@@ -58,7 +59,7 @@ const linkSource =
       from: context.pos - typed.length,
       filter: false,
       options: options.paths(typed, embed).map((path) => ({
-        label: /\.canvas$/i.test(path) ? path.replace(/^.*\//, '') : titleOf(path),
+        label: /\.(canvas|timeline)$/i.test(path) ? path.replace(/^.*\//, '') : titleOf(path),
         detail: folderOf(path),
         apply: insertLink(options.linkTo(path), true)
       }))
@@ -152,6 +153,14 @@ const slashItems = (actions: SlashActions): { label: string; detail?: string; wo
     run: (view, from, to) => {
       text('')(view, from, to)
       actions.addProperty(view)
+    }
+  },
+  {
+    label: 'Capa da página',
+    words: 'imagem banner',
+    run: (view, from, to) => {
+      text('')(view, from, to)
+      actions.addCover(view)
     }
   },
   { label: 'Data de hoje', run: text(today) }

@@ -1,12 +1,12 @@
 // Testes do app inteiro, num cofre temporário. Uso: npm test. Para rodar só um: node scripts/testar.mjs interface
 import { spawn } from 'node:child_process'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import electron from 'electron'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const base = resolve(here, '../.tmp', `teste-${process.pid}`)
+const base = resolve(here, '../.tmp', `teste-${process.pid}-${Date.now()}`)
 const vault = join(base, 'cofre')
 mkdirSync(join(vault, 'Pasta'), { recursive: true })
 mkdirSync(join(vault, '.obsidian'))
@@ -80,6 +80,9 @@ const editorFiles = {
   'Escrita.md': '',
   'Forma.md': '',
   'Anexo.md': '',
+  'Capa.md': 'texto\n',
+  'Capa antiga.md': '---\nBanner: [[x.png]]\nano: 2020 # nota\n---\ntexto\n',
+  'Blocos.md': 'primeira\nsegunda\n\n- item um\n  - filho\n- item dois\n\n```\nconst x = 1\ny = 2\n```\nfim\n',
   'Água.md': '# Rio\n\n## Mar aberto\n#natureza\n',
   'Água parada.md': '',
   'Igual.md': '',
@@ -111,6 +114,8 @@ const canvasFiles = {
     edges: []
   }),
   'Errado.canvas': '{"nodes":[{"id":"a"}]}',
+  'Ficha.canvas': JSON.stringify({ nodes: [{ id: 'f', type: 'file', file: 'Ficha.md', x: 0, y: 0, width: 400, height: 500 }], edges: [] }),
+  'Ficha.md': '\uFEFF---\r\nnascimento: 1907-06-17\r\nviva: true\r\nlivro: "[[Outra nota|Livro]]"\r\nvazia:\r\nestilos:\r\n  - Um\r\n  - Dois\r\ntags: [design]\r\ncover: "[[Ponto.png]]"\r\n---\r\n# ficha\r\ncorpo\r\n',
   'Pasta/Nota.md': 'conteúdo da nota\n',
   'Outra nota.md': 'outra\n'
 }
@@ -119,6 +124,46 @@ writeFileSync(
   join(canvasVault, 'Ponto.png'),
   Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 )
+
+// Cofre dos testes de grupos.
+const groupVault = join(base, 'cofre-grupo')
+mkdirSync(groupVault)
+const small = (id, x, y) => ({ id, type: 'text', text: id, x, y, width: 100, height: 60 })
+writeFileSync(
+  join(groupVault, 'Quadro.canvas'),
+  JSON.stringify({
+    nodes: [{ id: 'g', type: 'group', label: 'Quadro', x: 0, y: 0, width: 400, height: 300 }, small('a', 40, 60), small('b', 200, 100), small('c', 60, 200), small('solto', 500, 40)],
+    edges: []
+  })
+)
+copyFileSync(join(canvasVault, 'Ponto.png'), join(groupVault, 'Ponto.png'))
+
+// Cofre dos testes de timeline.
+const timeVault = join(base, 'cofre-timeline')
+mkdirSync(join(timeVault, 'Pasta'), { recursive: true })
+const timeFiles = {
+  'Linha.timeline': JSON.stringify({
+    nodes: [
+      { id: '1', type: 'file', file: 'Barra.md', guardado: 1 },
+      { id: '2', type: 'file', file: 'Dia.md' },
+      { id: '3', type: 'file', file: 'Ano.md' },
+      { id: '4', type: 'file', file: 'Romano.md' },
+      { id: '5', type: 'file', file: 'Inválida.md' }
+    ],
+    outro: 'x'
+  }),
+  'Errada.timeline': '{"nodes":[{"file":1}]}',
+  'Barra.md': '---\ndata: 07/1901\n---\n',
+  'Dia.md': '---\nnascimento: 1902-05-21\nmorte: 1981-07-01\n---\n',
+  'Ano.md': '---\nano: 1900\n---\ntexto\n',
+  'Romano.md': '---\ndata: 44 a.C.\n---\n',
+  'Inválida.md': '---\ndata: 1999-02-31\n---\n',
+  'Solta.md': 'sem propriedades\n',
+  'Pasta/P1.md': '---\ninicio: 1950\n---\n',
+  'Pasta/P2.md': 'nada\n',
+  'Pasta/P3.md': '---\ndate: 1960\n---\n'
+}
+for (const [name, content] of Object.entries(timeFiles)) writeFileSync(join(timeVault, name), content)
 
 // Cofre dos testes de configurações.
 const configVault = join(base, 'cofre-config')
@@ -147,6 +192,8 @@ const suites = {
   arquivos: () => play('testar-arquivos.cjs', { MYNOTION_COFRE: organize, MYNOTION_DADOS: data('arquivos') }),
   editor: () => play('testar-editor.cjs', { MYNOTION_COFRE: editorVault, MYNOTION_DADOS: data('editor') }),
   canvas: () => play('testar-canvas.cjs', { MYNOTION_COFRE: canvasVault, MYNOTION_DADOS: data('canvas') }),
+  grupo: () => play('testar-grupo.cjs', { MYNOTION_COFRE: groupVault, MYNOTION_DADOS: data('grupo') }),
+  timeline: () => play('testar-timeline.cjs', { MYNOTION_COFRE: timeVault, MYNOTION_DADOS: data('timeline') }),
   async config() {
     const env = { MYNOTION_COFRE: configVault, MYNOTION_DADOS: data('config') }
     const first = await play('testar-config.cjs', env)

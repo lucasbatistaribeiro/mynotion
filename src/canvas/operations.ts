@@ -98,14 +98,35 @@ export const ALIGNMENTS = {
 }
 export type Alignment = keyof typeof ALIGNMENTS
 
+/** Os itens que se movem por conta própria: o que está dentro de um grupo escolhido vai junto com ele. */
+export function outermost(data: CanvasData, ids: Ids): CanvasNode[] {
+  const groups = data.nodes.filter((node) => node.type === 'group' && ids.has(node.id))
+  return data.nodes.filter((node) => ids.has(node.id) && !groups.some((group) => group !== node && inside(node, group)))
+}
+
+/** O que está dentro de um grupo, sem ele. */
+export function contentsOf(data: CanvasData, id: string): Set<string> {
+  const all = withContents(data, new Set([id]))
+  all.delete(id)
+  return all
+}
+
+/** Leva cada item, com o conteúdo dele, para um lugar. */
+function place(data: CanvasData, nodes: CanvasNode[], to: (node: CanvasNode) => Partial<Point>): CanvasData {
+  // Os conteúdos são vistos antes de mover, para um item não entrar em outro grupo no caminho.
+  const steps = nodes.map((node) => {
+    const { x = node.x, y = node.y } = to(node)
+    return { ids: withContents(data, new Set([node.id])), by: { x: x - node.x, y: y - node.y } }
+  })
+  return steps.reduce((next, step) => moveBy(next, step.ids, step.by), data)
+}
+
 /** Alinha os itens entre si. O conteúdo de um grupo vai junto com ele. */
 export function align(data: CanvasData, ids: Ids, how: Alignment): CanvasData {
-  // O que já está dentro de um grupo escolhido não é alinhado por conta própria.
-  const groups = data.nodes.filter((node) => node.type === 'group' && ids.has(node.id))
-  const chosen = data.nodes.filter((node) => ids.has(node.id) && !groups.some((group) => group !== node && inside(node, group)))
+  const chosen = outermost(data, ids)
   if (chosen.length < 2) return data
   const all = boundsOf(chosen)
-  const place: Record<Alignment, (box: Box) => Partial<Point>> = {
+  const places: Record<Alignment, (box: Box) => Partial<Point>> = {
     left: () => ({ x: all.x }),
     center: (box) => ({ x: all.x + (all.width - box.width) / 2 }),
     right: (box) => ({ x: all.x + all.width - box.width }),
@@ -113,12 +134,41 @@ export function align(data: CanvasData, ids: Ids, how: Alignment): CanvasData {
     middle: (box) => ({ y: all.y + (all.height - box.height) / 2 }),
     bottom: (box) => ({ y: all.y + all.height - box.height })
   }
-  // Os conteúdos são vistos antes de mover, para um item não entrar em outro grupo no caminho.
-  const steps = chosen.map((node) => {
-    const to = place[how](node)
-    return { ids: withContents(data, new Set([node.id])), by: { x: (to.x ?? node.x) - node.x, y: (to.y ?? node.y) - node.y } }
+  return place(data, chosen, places[how])
+}
+
+export const ARRANGEMENTS = { row: 'Organizar em linha', column: 'Organizar em coluna', grid: 'Organizar em grade' }
+export type Arrangement = keyof typeof ARRANGEMENTS
+/** Cabe o nome que aparece acima de um cartão de nota. */
+const ARRANGE_GAP = 40
+
+/** Põe os itens lado a lado, na ordem em que já estão, a partir do canto de cima à esquerda. */
+export function arrange(data: CanvasData, ids: Ids, how: Arrangement): CanvasData {
+  const nodes = outermost(data, ids)
+  if (nodes.length < 2) return data
+  const start = boundsOf(nodes)
+  nodes.sort(how === 'row' ? (a, b) => a.x - b.x || a.y - b.y : (a, b) => a.y - b.y || a.x - b.x)
+  const columns = how === 'row' ? nodes.length : how === 'column' ? 1 : Math.ceil(Math.sqrt(nodes.length))
+  const widths: number[] = []
+  const heights: number[] = []
+  nodes.forEach(({ width, height }, i) => {
+    const [row, column] = [Math.floor(i / columns), i % columns]
+    widths[column] = Math.max(widths[column] ?? 0, width)
+    heights[row] = Math.max(heights[row] ?? 0, height)
   })
-  return steps.reduce((next, step) => moveBy(next, step.ids, step.by), data)
+  const before = (sizes: number[], count: number) => sizes.slice(0, count).reduce((sum, size) => sum + size + ARRANGE_GAP, 0)
+  const spots = new Map(nodes.map(({ id }, i) => [id, { x: start.x + before(widths, i % columns), y: start.y + before(heights, Math.floor(i / columns)) }]))
+  return place(data, nodes, ({ id }) => spots.get(id)!)
+}
+
+/** Aumenta um grupo, se for preciso, para os itens caberem nele. */
+export function growAround(data: CanvasData, id: string, ids: Ids): CanvasData {
+  const items = data.nodes.filter((node) => ids.has(node.id))
+  if (!items.length) return data
+  const { x, y, width, height } = boundsOf(items)
+  return patchNodes(data, (node) =>
+    node.id === id ? { width: Math.max(node.width, x + width + GROUP_MARGIN - node.x), height: Math.max(node.height, y + height + GROUP_MARGIN - node.y) } : undefined
+  )
 }
 
 /** Os itens, o conteúdo dos grupos e as setas entre eles. */
@@ -150,6 +200,14 @@ export function nearestSide(box: Box, { x, y }: Point): Side {
     ['left', Math.abs(x - box.x)]
   ]
   return distances.sort((a, b) => a[1] - b[1])[0][0]
+}
+
+/** O lado de um cartão que está virado para o outro. */
+export function facingSide(from: Box, to: Box): Side {
+  const x = (to.x + to.width / 2 - from.x - from.width / 2) / (from.width + to.width)
+  const y = (to.y + to.height / 2 - from.y - from.height / 2) / (from.height + to.height)
+  if (Math.abs(x) >= Math.abs(y)) return x < 0 ? 'left' : 'right'
+  return y < 0 ? 'top' : 'bottom'
 }
 
 /** Onde pôr um cartão para que o meio de um dos lados fique no ponto. */

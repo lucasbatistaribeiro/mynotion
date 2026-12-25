@@ -237,6 +237,103 @@ async function main() {
   const refused = await run(`Promise.all(['../fora.png', 'a/b.png', '..', ''].map((n) => window.mynotion.attach(n, new ArrayBuffer(1)).then(() => n, () => null))).then((r) => r.filter((x) => x !== null).join('|'))`)
   check('anexos não saem da pasta', refused === '' && !existsSync(join(vault, '../fora.png')), refused)
 
+  // Capa da página
+  const chooseImage = async (name, action) => {
+    // No lugar da janela do sistema.
+    await run(`(() => { const old = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () {
+      HTMLInputElement.prototype.click = old
+      const data = new DataTransfer(); data.items.add(new File([Uint8Array.from(atob(${q(png)}), (c) => c.charCodeAt(0))], ${q(name)}))
+      this.files = data.files; this.onchange() } })()`)
+    await action()
+  }
+  const cover = (code) => soon(() => run(`(() => { const c = document.querySelector('.cover'); return ${code} })()`))
+  await open('Capa')
+  await body()
+  await chooseImage('praia.png', () => slash('/capa'))
+  await fileIs('a capa vira uma propriedade da nota', 'Capa.md', '---\ncapa: "[[praia.png]]"\n---\ntexto\n')
+  check('e aparece no topo, na largura toda', await cover(`c?.querySelector('img')?.naturalWidth === 1 && Math.abs(c.getBoundingClientRect().width - document.querySelector('.cm-scroller').clientWidth) < 2 && document.querySelector('.cm-scroller').scrollWidth <= document.querySelector('.cm-scroller').clientWidth`))
+  await chooseImage('serra.png', () => click('Trocar capa'))
+  await fileIs('dá para trocar', 'Capa.md', '---\ncapa: "[[serra.png]]"\n---\ntexto\n')
+  await run(`window.mynotion.move('Anexos/serra.png', 'Anexos/monte.png')`)
+  await fileIs('renomear a imagem corrige a capa', 'Capa.md', '---\ncapa: "[[monte.png]]"\n---\ntexto\n')
+  check('e ela continua na tela', await cover(`c?.querySelector('img')?.src.endsWith('monte.png')`))
+  await click('Remover capa')
+  await fileIs('e remover', 'Capa.md', 'texto\n')
+  check('a capa some da página', await cover(`!c`))
+  await run(`document.querySelector('[aria-label="Mais opções"]').click()`)
+  await chooseImage('lago.png', () => click('Adicionar ou trocar a capa'))
+  await fileIs('também pelo menu da nota', 'Capa.md', '---\ncapa: "[[lago.png]]"\n---\ntexto\n')
+  await open('Capa antiga')
+  await run(`document.querySelector('[aria-label="Mais opções"]').click()`)
+  await chooseImage('rio.png', () => click('Adicionar ou trocar a capa'))
+  check('uma nota com banner continua com o nome dela', await soon(() => read('Capa antiga.md').includes('Banner: "[[rio.png]]"') && read('Capa antiga.md').includes('ano: 2020 # nota')), q(read('Capa antiga.md')))
+
+  // Botão + ao lado da linha
+  const plus = () => run(`(() => { const b = document.querySelector('.add-block'); if (!b || b.hidden) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, right: r.right } })()`)
+  const lineBox = (text) => run(`(() => { const l = [...document.querySelectorAll('.cm-line')].find((l) => l.textContent.includes(${q(text)})); if (!l) return null; const r = l.getBoundingClientRect(); return { x: r.x + 60, y: r.y + r.height / 2, left: r.x, top: r.top, bottom: r.bottom } })()`)
+  const point = (type, at, more = {}) => t.page.sendInputEvent({ type, x: Math.round(at.x), y: Math.round(at.y), ...more })
+  const hover = async (text) => {
+    const at = await lineBox(text)
+    // Mover para o mesmo ponto não gera evento.
+    point('mouseMove', { x: at.x + 9, y: at.y })
+    point('mouseMove', at)
+    await soon(async () => { const b = await plus(); return b && b.y > at.top && b.y < at.bottom })
+    return { button: await plus(), line: await lineBox(text) }
+  }
+  const press = async (text, modifiers = []) => {
+    const { button } = await hover(text)
+    point('mouseMove', button)
+    await sleep(60)
+    point('mouseDown', button, { button: 'left', clickCount: 1, modifiers })
+    point('mouseUp', button, { button: 'left', clickCount: 1, modifiers })
+    await waitFor(`document.querySelector('.cm-tooltip-autocomplete li')`, 'lista do +')
+  }
+  const pick = async (label) => {
+    await write(label)
+    await accept()
+  }
+  const reset = async () => {
+    key('Escape')
+    await waitFor(`!document.querySelector('.cm-tooltip-autocomplete')`, 'fechar lista')
+    await sleep(80)
+  }
+  const blocks = read('Blocos.md')
+  await open('Blocos')
+  const { button, line } = await hover('primeira')
+  check('o + aparece ao lado da linha, fora do texto', button && button.right <= line.left + 24 && Math.abs(button.y - line.y) < 6, q({ button, line }))
+  const second = await hover('segunda')
+  check('e acompanha o mouse', second.button.y > button.y, q(second))
+  await press('primeira')
+  check('o + abre a lista de blocos', (await options()).startsWith('Título 1#'), await options())
+  await pick('h2')
+  await write('Novo')
+  check('o + some enquanto se escreve', !(await plus()))
+  await fileIs('escolher cria o bloco abaixo', 'Blocos.md', blocks.replace('primeira\n', 'primeira\n\n## Novo\n\n'))
+  await body()
+  await run(`document.querySelector('.cm-content').focus()`)
+  for (let n = 0; n < 10 && read('Blocos.md') !== blocks; n++) {
+    key('z', ['control'])
+    await sleep(500)
+  }
+  check('desfazer volta ao que era', read('Blocos.md') === blocks, q(read('Blocos.md')))
+  await press('primeira', ['alt'])
+  await pick('cita')
+  await write('Antes')
+  await fileIs('Alt e clique cria acima', 'Blocos.md', `> Antes\n\n${blocks}`)
+  const now = `> Antes\n\n${blocks}`
+  await press('item um')
+  await reset()
+  const gave = now.replace('  - filho\n', '  - filho\n\n\n\n')
+  await fileIs('desistir com Esc tira a barra', 'Blocos.md', gave)
+  check('a linha vazia mostra a dica', await run(`(() => { const l = document.querySelector('.cm-line[data-hint]'); return !!l && getComputedStyle(l, '::before').content.includes('Pressione /') && l.textContent === '' })()`), await run(`'página em foco: ' + document.hasFocus() + ', editor em foco: ' + !!document.querySelector('.cm-focused') + ', dica: ' + !!document.querySelector('.cm-line[data-hint]')`))
+  await press('const x')
+  await pick('separador')
+  await fileIs('o código não é cortado ao meio', 'Blocos.md', gave.replace('y = 2\n```\n', 'y = 2\n```\n\n---\n\n\n\n'))
+  await open('Props')
+  const panel = await run(`(() => { const r = document.querySelector('.props').getBoundingClientRect(); return { x: r.x + 60, y: r.y + r.height / 2 } })()`)
+  point('mouseMove', panel)
+  check('nas propriedades não há +', await soon(async () => !(await plus())))
+
   await open('Forma')
   check('rodapé com palavras e caracteres', await soon(async () => (await t.text('.size')) === '2 palavras, 13 caracteres'), await t.text('.size'))
   check('sem erros no console', t.errors.length === 0, t.errors.join(' | '))

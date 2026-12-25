@@ -29,7 +29,10 @@ function save(changes: Preferences) {
 }
 
 export const currentTheme = (): Theme => nativeTheme.themeSource
-export const windowColor = () => (nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#ffffff')
+/** A cor da moldura (--frame), que aparece antes da interface. */
+export const windowColor = () => (nativeTheme.shouldUseDarkColors ? '#161616' : '#ebebeb')
+/** Minimizar, maximizar e fechar, desenhados pelo Windows sobre a linha das abas. Um a menos que ela, para a borda aparecer. */
+export const windowButtons = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#f0f0f0' : '#1a1a1a', height: 39 })
 
 export function loadTheme() {
   const { theme } = read()

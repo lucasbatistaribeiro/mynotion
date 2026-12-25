@@ -39,10 +39,11 @@ O tempo maior aparece quando o índice ainda está ocupado com a mudança anteri
 
 ## Interface
 
-- **Abas:** um clique abre na aba atual. `Ctrl`+clique ou o botão do meio abrem em outra. Dá para arrastar para mudar a ordem e reabrir a última fechada com `Ctrl+Shift+T`.
+- **Abas:** um clique abre na aba atual. `Ctrl`+clique ou o botão do meio abrem em outra. Se o arquivo já estiver em uma aba, o app vai para ela, sem repetir. Dá para arrastar para mudar a ordem e reabrir a última fechada com `Ctrl+Shift+T`.
 - **Histórico:** cada aba tem o seu, com `Alt+←`, `Alt+→` ou os botões laterais do mouse.
 - **Ao voltar para uma aba,** o cursor, a rolagem e o desfazer continuam como estavam. No canvas, a posição do quadro também.
 - **Texto não salvo:** a aba não fecha se a nota ainda tiver um conflito ou um erro ao gravar.
+- **Tema:** o botão ao lado do painel direito alterna entre claro e escuro. Para seguir o Windows, use as configurações.
 - **Painel direito:** links inversos, sumário e tags. Clicar numa tag busca as notas dela.
 - **Busca rápida** (`Ctrl+O`): procura pelo nome, sem acentos nem maiúsculas. Sem texto, mostra as últimas notas abertas. Se nada tiver o nome digitado, oferece criar a nota.
 - **Paleta de comandos** (`Ctrl+P`): todas as ações do app, com os atalhos.
@@ -59,6 +60,8 @@ Para criar um cofre, por enquanto, crie uma pasta vazia na janela de "Abrir past
 - **Menu `/`:** títulos, listas, tarefas, citação, tabela, código, linha divisória, link, imagem ou arquivo, propriedade e data de hoje.
 - **Links:** `[[` sugere notas e canvas, e `![[` também sugere imagens. `[[Nota#` sugere os títulos dela. Clicar nesse link leva ao título.
 - **Tags:** `#` e uma letra sugerem as tags do cofre.
+- **Botão `+`:** aparece à esquerda da linha com o mouse ou o cursor. Clique para adicionar um bloco abaixo, ou `Alt`+clique para adicionar acima. Abre a mesma lista do menu `/`. Se você desistir com `Esc`, sobra só a linha vazia. Tabelas, códigos, citações e itens de lista não são cortados ao meio. Nos cartões do canvas, use o `/`.
+- **Capa da página:** adicione pelo menu `⋮` da nota, pelo menu `/` ou ao passar o mouse em Propriedades. A imagem vai para a pasta de anexos e o link fica na propriedade `capa`. Notas que já usam `cover` ou `banner` também funcionam. Imagens da internet não são carregadas.
 - **Imagens e arquivos:** cole, arraste ou escolha pelo menu `/`. Uma cópia vai para a pasta de anexos e o link entra no texto. Nomes repetidos ganham um número. O limite é de 200 MB por arquivo.
 - **Formatação:** `Ctrl+B` para negrito e `Ctrl+I` para itálico.
 - **Rodapé:** palavras, caracteres e links inversos.
@@ -74,11 +77,14 @@ A pasta de anexos começa como `Anexos/` e muda nas [configurações](#configura
 
 ## Canvas
 
-- **Cartões de texto:** dois cliques no quadro, ou pela barra de baixo. O texto usa o mesmo editor das notas, com menu `/` e sugestões.
-- **Cartões de nota:** pela barra, pelo botão direito ou arrastando da árvore. Dois cliques editam o próprio arquivo da nota. Dois cliques no título abrem a nota.
+- **Cartões de nota:** mostram a capa, o nome, as propriedades e o começo do texto. O nome também fica acima do cartão.
+- **Configurações do canvas:** pela barra da direita. Cada canvas tem as suas, guardadas no campo `mynotion` do próprio arquivo. **Editar páginas nos cartões** começa desligada. Ligada, `Enter` ou Editar no botão direito editam a nota ali mesmo, e dois cliques continuam abrindo a página. **Barra de status** também começa desligada, e nas páginas de texto ela sempre aparece.
+- **Barra de ferramentas:** embaixo, no jeito do Figma. Grupo (`F`), texto livre (`T`), post-it (`S`), seta (`L`), página (`P`) e imagem ou arquivo (`I`). Grupo, texto e post-it aceitam um clique ou o desenho do tamanho. O texto livre fica sem fundo, com o tamanho do que foi escrito. Puxar a lateral fixa a largura, e o botão direito a devolve ao texto. Ele some se ficar vazio. Ao escrever ou escolher um deles, uma barra acima muda cor, fonte, tamanho e peso. O post-it tem doze cores, mais apagadas no tema escuro, e cresce se o texto não couber. No arquivo, os dois são cartões de texto com o campo `mynotion`, e em outros programas aparecem como cartões comuns. A seta vai de um cartão a outro, ou ao vazio, onde cria um cartão já ligado. Depois de usar, a ferramenta é solta. `Esc`, ou clicar nela de novo, também solta.
+- **Cartões de texto:** dois cliques no quadro. Dois cliques no cartão, ou `Enter`, editam o texto, que usa o mesmo editor das notas, com menu `/` e sugestões.
+- **Cartões de nota:** pela barra, pelo botão direito ou arrastando da árvore. Dois cliques abrem a nota em outra aba, ou vão para a aba em que ela já está. `Enter` faz o mesmo. O cartão só mostra a nota. Com o cartão escolhido, a roda do mouse rola o conteúdo.
 - **Imagens e arquivos:** arraste do computador, cole ou escolha pela barra. Uma cópia vai para a pasta de anexos.
 - **Setas:** arraste da borda de um cartão até outro. Se soltar no vazio, nasce um cartão já ligado. Com o botão direito, mude o texto, a cor e as pontas. Arraste uma ponta para religar.
-- **Grupos:** `Ctrl+G` agrupa os escolhidos. Mover um grupo leva o que está inteiro dentro dele. Remover um grupo mantém os cartões.
+- **Grupos:** `Ctrl+G` agrupa os escolhidos. Mover um grupo leva o que está inteiro dentro dele. Remover um grupo mantém os cartões. Com um grupo escolhido, uma barra acima dele muda a cor, com as mesmas doze do post-it, e o nome, alinha ou organiza o conteúdo em linha, coluna ou grade, põe uma imagem de fundo, aproxima e remove. Os mesmos comandos estão no botão direito. A imagem de fundo usa os campos `background` e `backgroundStyle` do formato.
 - **Vários de uma vez:** arraste no vazio ou use `Shift`+clique. Dá para alinhar, colorir, duplicar, copiar e colar, também entre canvas.
 - **Transformar em nota:** cria a nota na pasta do canvas, com a primeira linha como nome.
 - **Arquivo que não existe mais:** o cartão mostra o caminho e deixa escolher outro.
@@ -102,6 +108,19 @@ Com 500 cartões:
 
 Um cartão de link mostra só o endereço.
 
+## Timeline
+
+Um arquivo `.timeline` põe páginas do cofre em ordem de data, numa pista em perspectiva. Crie pela barra da esquerda, pelos menus ou pela paleta de comandos.
+
+- **Andar no tempo:** a roda do mouse para cima avança e para baixo volta. As setas, `Home` e `End` também. A faixa de baixo mostra todas as páginas, e clicar ou arrastar nela leva até o ponto.
+- **Espaço:** as páginas ficam à mesma distância umas das outras, e o ano aparece ao lado. Séculos vazios não ocupam a tela.
+- **Data:** vem das propriedades da página. O app procura nomes como `data`, `início`, `nascimento` e `ano`, e, para o fim, `fim` e `morte`. As configurações da timeline escolhem outras. Valem `1796`, `07/1796`, `02/07/1796`, `1796-07-02` e `44 a.C.`.
+- **Data à mão:** pelo botão direito. Fica só na timeline e vale mais que a da página.
+- **Adicionar:** uma página, uma página nova, ou todas as páginas com data de uma pasta. Também dá para arrastar da árvore. As que ficam sem data aparecem num botão, no alto.
+- **Cartões:** um clique traz para a frente, e dois abrem a página em outra aba. `Delete` tira da timeline, sem apagar a página. `Ctrl+Z` desfaz.
+
+O arquivo é um JSON com a lista `nodes`, como num canvas, sem posições. Renomear uma página atualiza a timeline. O Obsidian não abre esse tipo de arquivo.
+
 ## Configurações
 
 Abrem com `Ctrl+,`, pelo rodapé do painel esquerdo ou pela paleta. Tudo vale na hora.
@@ -122,7 +141,7 @@ Abrem com `Ctrl+,`, pelo rodapé do painel esquerdo ou pela paleta. Tudo vale na
 - **Ortografia:** o botão direito na palavra mostra as sugestões. O dicionário pode ser baixado da internet, do servidor do Chromium. Com os dois idiomas ligados, as sugestões vêm só em inglês.
 - **Tamanho do texto:** muda com o zoom do app, `Ctrl` `+` e `Ctrl` `-`.
 
-O app também lembra o tamanho e a posição da janela. Abrir o app de novo traz a janela que já existe, para dois programas não gravarem no mesmo cofre.
+A janela não tem a barra do Windows. Minimizar, maximizar e fechar ficam na linha das abas, e a parte vazia dessa linha arrasta a janela. O app também lembra o tamanho e a posição dela. Abrir o app de novo traz a janela que já existe, para dois programas não gravarem no mesmo cofre.
 
 ## Instalador
 

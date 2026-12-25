@@ -7,11 +7,12 @@ import { EditorState, type Extension, Prec, type StateEffect } from '@codemirror
 import { drawSelection, EditorView, keymap, tooltips } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import type { Editable } from '../vault/open-file'
+import { addBlock } from './add-block'
 import { type Attach, attachments, chooseFiles } from './attachments'
 import { type Suggestions, suggestions } from './complete'
 import { toggleBold, toggleItalic } from './format'
 import { livePreview, type PreviewOptions, refresh } from './live-preview'
-import { propertiesPanel, startAdding, withBody } from './properties-panel'
+import { chooseCover, propertiesPanel, startAdding, withBody } from './properties-panel'
 import { wikiLink } from './wiki-link'
 
 const style = HighlightStyle.define([
@@ -28,6 +29,8 @@ export interface EditorHandle {
   /** Leva o cursor para uma posição e a põe no alto da tela. */
   goTo(pos: number): void
   addProperty(): void
+  /** Escolhe a imagem da capa. */
+  addCover(): void
 }
 
 interface Memory {
@@ -88,7 +91,7 @@ export function Editor({ file, preview, suggest, attach, onReady, onEdit, onLeav
               ])
             )
           ]
-        : [],
+        : addBlock,
       // Antes dos atalhos padrão, que usam Tab e Ctrl+I para outras coisas.
       suggestions(
         {
@@ -97,7 +100,7 @@ export function Editor({ file, preview, suggest, attach, onReady, onEdit, onLeav
           headings: (target) => latest.current.suggest.headings(target),
           tags: () => latest.current.suggest.tags()
         },
-        { attach: (view) => chooseFiles(view, attachFile), addProperty: startAdding }
+        { attach: (view) => chooseFiles(view, attachFile), addProperty: startAdding, addCover: chooseCover }
       ),
       keymap.of([
         { key: 'Mod-b', run: toggleBold },
@@ -106,7 +109,7 @@ export function Editor({ file, preview, suggest, attach, onReady, onEdit, onLeav
       keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
       markdown({ base: markdownLanguage, extensions: wikiLink }),
       syntaxHighlighting(style),
-      propertiesPanel(() => latest.current.suggest.tags()),
+      propertiesPanel({ tags: () => latest.current.suggest.tags(), imageUrl: (target) => latest.current.imageUrl(target), attach: attachFile }),
       attachments(attachFile),
       livePreview({
         imageUrl: (target) => latest.current.imageUrl(target),
@@ -134,7 +137,8 @@ export function Editor({ file, preview, suggest, attach, onReady, onEdit, onLeav
         view.dispatch({ selection: { anchor }, effects: EditorView.scrollIntoView(anchor, { y: 'start' }) })
         view.focus()
       },
-      addProperty: () => startAdding(view)
+      addProperty: () => startAdding(view),
+      addCover: () => chooseCover(view)
     })
     // Numa nota nova, o título é escrito primeiro.
     if (!document.activeElement?.closest('.name-input')) view.focus()

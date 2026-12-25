@@ -93,10 +93,10 @@ O status da sincronização só aparece em cofres na nuvem.
 | Área | Itens |
 |---|---|
 | **Quadro** | Fundo pontilhado, cartões, setas e grupos |
-| **Barra inferior** | Novo cartão de texto, nota do cofre, imagem ou arquivo |
+| **Barra inferior** | Grupo, texto livre, post-it, seta, página do cofre ou nova, imagem ou arquivo |
 | **Barra direita** | Aproximar, afastar, voltar a 100%, ver tudo, desfazer, refazer e ajuda |
 | **Menu do quadro** | Novo cartão, nota do cofre, imagem ou arquivo, novo grupo, ver tudo |
-| **Menu do cartão** | Editar, transformar em nota, abrir, abrir em outra aba, mostrar na pasta, trocar o arquivo, cor, agrupar, duplicar, remover do canvas |
+| **Menu do cartão** | Editar (textos, e notas se o canvas permitir), transformar em nota, abrir, abrir em outra aba, mostrar na pasta, trocar o arquivo, cor, agrupar, duplicar, remover do canvas |
 | **Menu da seta** | Texto, cor, pontas e remover |
 | **Menu da seleção** | Alinhar, cor, agrupar, duplicar e remover |
 

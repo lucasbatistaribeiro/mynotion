@@ -25,8 +25,8 @@ export const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, 
 export const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 export const baseOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 export const joinPath = (folder: string, name: string) => (folder ? `${folder}/${name}` : name)
-/** Só notas e canvas escondem a extensão. */
-export const titleOf = (path: string) => baseOf(path).replace(/\.(md|canvas)$/i, '')
+/** Só notas, canvas e timelines escondem a extensão. */
+export const titleOf = (path: string) => baseOf(path).replace(/\.(md|canvas|timeline)$/i, '')
 /** O caminho depois que from virou to, também para o que está dentro de uma pasta movida. */
 export const movedPath = (path: string, from: string, to: string) =>
   path === from ? to : path.startsWith(`${from}/`) ? to + path.slice(from.length) : path

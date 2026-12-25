@@ -40,7 +40,7 @@ Ter um app de notas próprio, para uma única pessoa, que:
 - Árvore de pastas com criar, renomear, mover e excluir
 - Histórico de voltar e avançar em cada aba
 - Paleta de comandos e atalhos de teclado no Windows
-- Tema claro, escuro ou do sistema
+- Tema claro, escuro ou do sistema, só com pretos, cinzas neutros e brancos. O destaque é branco no escuro e preto no claro
 
 ### Notas
 - Editor Markdown que mostra a formatação enquanto você escreve

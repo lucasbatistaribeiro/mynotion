@@ -41,7 +41,8 @@ let queue: Promise<unknown> = Promise.resolve()
 const send = (message: IndexerMessage) => process.parentPort.postMessage(message)
 const emit = (event: VaultEvent) => send({ event })
 const isNote = (path: string) => /\.md$/i.test(path)
-const isCanvas = (path: string) => /\.canvas$/i.test(path)
+/** Uma timeline lista as páginas do mesmo jeito que um canvas. */
+const isCanvas = (path: string) => /\.(canvas|timeline)$/i.test(path)
 const linkName = (path: string) => baseOf(path).replace(/\.md$/i, '').toLowerCase()
 
 function openDatabase(file: string) {

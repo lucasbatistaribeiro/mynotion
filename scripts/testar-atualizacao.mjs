@@ -105,6 +105,7 @@ try {
   await until(() => existsSync(exe) && version() === VERSIONS[0], 'instalar')
   mkdirSync(data, { recursive: true })
   writeFileSync(join(data, 'cofres.json'), JSON.stringify([vault]))
+  writeFileSync(join(data, 'janela-oculta'), '')
   writeFileSync(join(data, 'preferencias.json'), JSON.stringify({ theme: 'light' }))
 
   let page = await open()

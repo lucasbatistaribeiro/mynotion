@@ -2,7 +2,7 @@
 
 Um app pessoal de notas para **Windows** que funciona como o Obsidian: notas em arquivos Markdown, dentro de cofres **locais ou na nuvem**, com links entre notas e **canvas**.
 
-> **Status:** [fase 1](docs/fase-1.md) concluída. O app funciona no Windows com cofres locais: organiza arquivos, edita notas, busca e monta canvas. A nuvem entra na fase 2.
+> **Status:** [fase 1](docs/fase-1.md) concluída. O app funciona no Windows com cofres locais: organiza arquivos, edita notas, busca, monta canvas e timelines. A nuvem entra na fase 2.
 
 ## Funcionalidades planejadas (MVP)
 
@@ -10,7 +10,8 @@ Um app pessoal de notas para **Windows** que funciona como o Obsidian: notas em 
 - 📝 **Notas em Markdown**, com a formatação aparecendo enquanto você escreve
 - 🏷️ **Propriedades e tags** no topo da nota
 - 🔗 **Links `[[ ]]`** entre notas e links inversos
-- 🧩 **Canvas:** quadro infinito com textos, notas, imagens, setas e grupos
+- 🧩 **Canvas:** quadro infinito com textos, notas, post-its, imagens, setas e grupos
+- 🕰️ **Timeline:** páginas em ordem de data, numa pista em perspectiva
 - 🗂️ **Abas, árvore de pastas** e paleta de comandos
 - 🔍 **Busca** por nome e no texto
 - 📴 **Funciona sem internet**, inclusive nos cofres na nuvem

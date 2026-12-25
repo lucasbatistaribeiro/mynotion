@@ -1,4 +1,4 @@
-/** Abas de um cofre. Cada função devolve um estado novo, ou o mesmo se nada mudou. */
+/** Abas de um cofre, no máximo uma por arquivo. Cada função devolve um estado novo, ou o mesmo se nada mudou. */
 import { movedPath } from '../vault/names'
 
 export interface Tab {
@@ -28,10 +28,18 @@ export function openTab(ws: Workspace, path: string | null = null): Workspace {
   return { ...ws, tabs: ws.tabs.toSpliced(index, 0, newTab(ws.nextId, path)), active: ws.nextId, nextId: ws.nextId + 1 }
 }
 
+/** Vai para a aba que já mostra o arquivo, ou null se nenhuma outra mostra. */
+function goToOpen(ws: Workspace, path: string): Workspace | null {
+  const open = ws.tabs.find((tab) => tab.path === path && tab.id !== ws.active)
+  return open ? { ...ws, active: open.id } : null
+}
+
 export function openPath(ws: Workspace, path: string, inNewTab = false): Workspace {
   const current = activeTab(ws)
+  const open = current.path === path ? ws : goToOpen(ws, path)
+  // Uma aba nova, ainda vazia, não fica para trás.
+  if (open) return current.path ? open : { ...open, tabs: open.tabs.filter((tab) => tab !== current) }
   if (inNewTab && current.path) return openTab(ws, path)
-  if (current.path === path) return ws
   const back = current.path ? [...current.back, current.path].slice(-HISTORY) : current.back
   return update(ws, (tab) => (tab === current ? { ...tab, path, back, forward: [] } : tab))
 }
@@ -39,6 +47,8 @@ export function openPath(ws: Workspace, path: string, inNewTab = false): Workspa
 export function goBack(ws: Workspace): Workspace {
   const { path, back, forward } = activeTab(ws)
   if (!back.length) return ws
+  const open = goToOpen(ws, back.at(-1)!)
+  if (open) return open
   const next = { path: back.at(-1)!, back: back.slice(0, -1), forward: path ? [path, ...forward] : forward }
   return update(ws, (tab) => (tab.id === ws.active ? { ...tab, ...next } : tab))
 }
@@ -46,6 +56,8 @@ export function goBack(ws: Workspace): Workspace {
 export function goForward(ws: Workspace): Workspace {
   const { path, back, forward } = activeTab(ws)
   if (!forward.length) return ws
+  const open = goToOpen(ws, forward[0])
+  if (open) return open
   const next = { path: forward[0], back: path ? [...back, path] : back, forward: forward.slice(1) }
   return update(ws, (tab) => (tab.id === ws.active ? { ...tab, ...next } : tab))
 }
@@ -78,6 +90,7 @@ export function closeTabs(ws: Workspace, closes: (tab: Tab) => boolean): Workspa
 export function reopenTab(ws: Workspace): Workspace {
   const last = ws.closed.at(-1)
   if (!last) return ws
+  if (ws.tabs.some((tab) => tab.path === last.tab.path)) return openPath({ ...ws, closed: ws.closed.slice(0, -1) }, last.tab.path!)
   const tab = { ...last.tab, id: ws.nextId }
   const tabs = ws.tabs.length === 1 && !ws.tabs[0].path ? [tab] : ws.tabs.toSpliced(last.index, 0, tab)
   return { tabs, active: tab.id, closed: ws.closed.slice(0, -1), nextId: ws.nextId + 1 }
@@ -131,6 +144,8 @@ export function readWorkspace(saved: unknown): Workspace {
     back: texts(tab?.back),
     forward: texts(tab?.forward)
   }))
-  const index = tabs.findIndex((tab) => tab?.id === active)
-  return { tabs: list, active: Math.max(0, index) + 1, closed: [], nextId: list.length + 1 }
+  const chosen = list[Math.max(0, tabs.findIndex((tab) => tab?.id === active))]
+  // Versões antigas podiam ter o mesmo arquivo em duas abas. Fica a escolhida ou a primeira.
+  const once = list.filter((tab, i) => !tab.path || tab === chosen || (tab.path !== chosen.path && list.findIndex((other) => other.path === tab.path) === i))
+  return { tabs: once, active: chosen.id, closed: [], nextId: list.length + 1 }
 }

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { type FSWatcher, mkdirSync, watch } from 'node:fs'
+import { existsSync, type FSWatcher, mkdirSync, watch } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, shell, utilityProcess, type UtilityProcess } from 'electron'
@@ -10,7 +10,7 @@ import { readText, resolveInVault, writeText } from './files'
 import type { IndexerMessage, IndexerRequest, Linking } from './indexer'
 import type { SyncMessage, SyncRequest } from './sync'
 import { forgetVault, isFolder, knownVaults, listVaults, rememberVault } from './vaults'
-import { autoUpdate, currentTheme, loadTheme, rememberWindow, setAutoUpdate, setTheme, windowColor, windowPlace } from './preferences'
+import { autoUpdate, currentTheme, loadTheme, rememberWindow, setAutoUpdate, setTheme, windowButtons, windowColor, windowPlace } from './preferences'
 import { setSpelling, textMenu } from './spelling'
 import { checkUpdates, installUpdate, startUpdates, updateState } from './updates'
 import { loadSettings, saveSettings } from './vault-settings'
@@ -27,6 +27,9 @@ const IMAGES: Record<string, string> = {
 
 // Usados nos testes. O app instalado ignora.
 const testVault = app.isPackaged ? undefined : process.env.MYNOTION_COFRE
+// Nos testes a janela não aparece, para não atrapalhar quem está usando o computador.
+// No app instalado, quem diz é um arquivo na pasta de dados do teste, que continua valendo quando a atualização reabre o app.
+const hidden = app.isPackaged ? existsSync(join(app.getPath('userData'), 'janela-oculta')) : process.env.MYNOTION_OCULTA === '1'
 // Cofre na nuvem do protótipo: {"url", "user", "password"}. As telas de conexão são da fase 2.
 const testSync = app.isPackaged ? undefined : process.env.MYNOTION_SYNC
 if (!app.isPackaged && process.env.MYNOTION_DADOS) app.setPath('userData', process.env.MYNOTION_DADOS)
@@ -203,7 +206,7 @@ async function updateLinks(root: string, path: string, updater: LinkUpdater): Pr
   const file = await resolveInVault(root, path)
   for (let attempt = 0; attempt < 5; attempt++) {
     const { text, hash } = await readText(file)
-    const next = /\.canvas$/i.test(path) ? updater.canvas(text) : updater.note(text)
+    const next = /\.(canvas|timeline)$/i.test(path) ? updater.canvas(text) : updater.note(text)
     if (next === text) return false
     // Se outro programa gravou enquanto isso, lê de novo.
     if ((await writeText(file, next, hash)).ok) return true
@@ -234,7 +237,7 @@ function registerHandlers() {
   ipcMain.handle('file:write', (_, path: unknown, text: string, hash: string) =>
     change(async (root) => {
       const file = await resolveInVault(root, path)
-      if (!/\.(md|canvas)$/i.test(file)) throw new Error('Só notas e canvas podem ser editados')
+      if (!/\.(md|canvas|timeline)$/i.test(file)) throw new Error('Este tipo de arquivo não pode ser editado')
       const result = await writeText(file, text, hash)
       // Sem esperar o aviso do sistema, para os links novos já contarem se algo for renomeado agora.
       vault?.indexer.postMessage({ type: 'paths', paths: [path as string] } satisfies IndexerRequest)
@@ -305,19 +308,25 @@ function createWindow() {
   const place = windowPlace()
   win = new BrowserWindow({
     ...place.bounds,
+    show: !hidden,
     minWidth: 500,
     minHeight: 400,
     backgroundColor: windowColor(),
     autoHideMenuBar: true,
+    // O nome só aparece na barra de tarefas.
     title: 'mynotion',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: windowButtons(),
     webPreferences: {
       preload: join(__dirname, '../preload/preload.js'),
       contextIsolation: true,
       sandbox: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      // Sem isto, uma janela oculta desenha um quadro por segundo depois do primeiro arrasto.
+      offscreen: hidden
     }
   })
-  if (place.maximized) win.maximize()
+  if (place.maximized && !hidden) win.maximize()
   win.on('close', () => rememberWindow(win!))
   textMenu(win)
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -353,14 +362,18 @@ function createMenu() {
 if (app.requestSingleInstanceLock()) void app.whenReady().then(startApp)
 else app.quit()
 app.on('second-instance', () => {
-  if (!win || win.isDestroyed()) return
+  if (!win || win.isDestroyed() || hidden) return
   if (win.isMinimized()) win.restore()
   win.focus()
 })
 
 function startApp() {
   loadTheme()
-  nativeTheme.on('updated', () => win && !win.isDestroyed() && win.setBackgroundColor(windowColor()))
+  nativeTheme.on('updated', () => {
+    if (!win || win.isDestroyed()) return
+    win.setBackgroundColor(windowColor())
+    win.setTitleBarOverlay(windowButtons())
+  })
   setSpelling('off')
   createMenu()
   registerHandlers()
