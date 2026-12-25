@@ -35,6 +35,7 @@ import { type Command, CommandPalette, QuickOpen } from './Picker'
 import { RIGHT_VIEWS, RightPanel, type RightView } from './RightPanel'
 import { SearchPanel } from './SearchPanel'
 import { readSetting, saveSetting, useSetting } from './settings'
+import { ThemeButton } from './ThemeButton'
 import { SettingsDialog } from './SettingsDialog'
 import { Splitter } from './Splitter'
 import { TabBar } from './TabBar'
@@ -713,6 +714,7 @@ export function App() {
               })
             }}
           />
+          <ThemeButton onError={showError} />
           <button className="icon" title="Painel direito" aria-label="Painel direito" aria-pressed={rightOpen} onClick={() => setRightOpen(!rightOpen)}>
             <RightPanelIcon />
           </button>
