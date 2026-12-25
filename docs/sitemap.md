@@ -118,11 +118,12 @@ O app para Android fica para depois do MVP. Este é o plano.
 | Seção | Itens | Onde vale |
 |---|---|---|
 | Aparência | Tema | Neste aparelho |
+| App | Atualizar sozinho | Neste aparelho |
 | Editor | Fonte, largura da linha, verificação ortográfica | No cofre |
 | Arquivos | Pasta de anexos, pasta das notas novas, atualizar links ao renomear | No cofre |
 | Cofre | Nome, pasta, tipo, colocar na nuvem, desconectar, excluir da nuvem | No cofre |
 | Servidor | Endereço, usuário, trocar senha, testar conexão | Neste aparelho |
-| Sobre | Versão e licenças | — |
+| Sobre | Versão, procurar atualização, novidades e licenças | — |
 
 ## Atalhos no Windows
 

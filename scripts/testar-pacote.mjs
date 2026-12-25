@@ -14,6 +14,8 @@ writeFileSync(join(vault, 'Primeira.md'), '# Olá\numa jabuticaba e [[Segunda]] 
 writeFileSync(join(vault, 'Segunda.md'), 'segunda\n')
 writeFileSync(join(vault, 'ponto.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'))
 writeFileSync(join(data, 'cofres.json'), JSON.stringify([vault]))
+// Sem isto, um pacote antigo baixaria a versão publicada e a instalaria neste computador.
+writeFileSync(join(data, 'preferencias.json'), '{"autoUpdate": false}')
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 async function until(test, what, timeout = 20_000) {

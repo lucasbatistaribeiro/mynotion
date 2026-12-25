@@ -64,6 +64,13 @@ export interface TrashItem {
 
 export type Theme = 'system' | 'light' | 'dark'
 
+export type UpdateState =
+  /** off: o app não está instalado. current: já é a versão mais nova. */
+  | { step: 'off' | 'idle' | 'checking' | 'current' }
+  | { step: 'downloading'; version: string; percent: number }
+  | { step: 'ready'; version: string }
+  | { step: 'error'; message: string }
+
 export interface Platform {
   pickVault(): Promise<string | null>
   /** Abre o último cofre, se ele ainda estiver acessível. */
@@ -104,6 +111,13 @@ export interface Platform {
   theme(): Promise<Theme>
   setTheme(theme: Theme): Promise<Theme>
   version(): Promise<string>
+  updateState(): Promise<UpdateState>
+  onUpdate(listener: (state: UpdateState) => void): () => void
+  checkUpdates(): Promise<void>
+  /** Fecha o app, instala e abre de novo. Grave tudo antes. */
+  installUpdate(): Promise<void>
+  autoUpdate(): Promise<boolean>
+  setAutoUpdate(on: boolean): Promise<boolean>
   /** As licenças dos componentes usados no app. */
   licenses(): Promise<string>
   onVaultEvent(listener: (event: VaultEvent) => void): () => void

@@ -9,6 +9,8 @@ const csp =
 export default defineConfig({
   main: {
     build: {
+      // Vai dentro do código do app, para o instalador não levar mais uma pasta de módulos.
+      externalizeDeps: { exclude: ['electron-updater'] },
       rollupOptions: {
         input: { main: resolve('electron/main.ts'), indexer: resolve('electron/indexer.ts'), sync: resolve('electron/sync.ts'), engine: resolve('electron/sync/index.ts') },
         output: { format: 'cjs', entryFileNames: '[name].js' }

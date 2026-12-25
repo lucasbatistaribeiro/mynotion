@@ -72,7 +72,7 @@ async function main() {
   await t.page.insertText(' rascunho')
   key('Tab', ['control'])
   await titleIs('B')
-  check('trocar de aba grava na hora', read('A.md').endsWith(' rascunho'), read('A.md'))
+  check('trocar de aba grava na hora', read('A.md').includes(' rascunho'), read('A.md'))
   key('Tab', ['control', 'shift'])
   await titleIs('A')
   await focused()

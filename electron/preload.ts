@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Theme, VaultEvent } from '../src/platform/types'
+import type { Theme, UpdateState, VaultEvent } from '../src/platform/types'
 import type { VaultSettings } from '../src/vault/vault-settings'
 
 contextBridge.exposeInMainWorld('mynotion', {
@@ -30,6 +30,16 @@ contextBridge.exposeInMainWorld('mynotion', {
   theme: () => ipcRenderer.invoke('theme:read'),
   setTheme: (theme: Theme) => ipcRenderer.invoke('theme:save', theme),
   version: () => ipcRenderer.invoke('app:version'),
+  updateState: () => ipcRenderer.invoke('update:state'),
+  onUpdate: (listener: (state: UpdateState) => void) => {
+    const handler = (_: unknown, state: UpdateState) => listener(state)
+    ipcRenderer.on('update:event', handler)
+    return () => ipcRenderer.off('update:event', handler)
+  },
+  checkUpdates: () => ipcRenderer.invoke('update:check'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  autoUpdate: () => ipcRenderer.invoke('update:auto'),
+  setAutoUpdate: (on: boolean) => ipcRenderer.invoke('update:set-auto', on),
   licenses: () => ipcRenderer.invoke('app:licenses'),
   onVaultEvent: (listener: (event: VaultEvent) => void) => {
     const handler = (_: unknown, event: VaultEvent) => listener(event)

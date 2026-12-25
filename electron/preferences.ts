@@ -6,6 +6,7 @@ import type { Theme } from '../src/platform/types'
 
 interface Preferences {
   theme?: Theme
+  autoUpdate?: boolean
   window?: Rectangle & { maximized: boolean }
 }
 
@@ -40,6 +41,13 @@ export function setTheme(theme: unknown): Theme {
   nativeTheme.themeSource = theme as Theme
   save({ theme: theme as Theme })
   return theme as Theme
+}
+
+export const autoUpdate = () => read().autoUpdate !== false
+
+export function setAutoUpdate(on: unknown): boolean {
+  save({ autoUpdate: on === true })
+  return on === true
 }
 
 /** Onde a janela estava. Se o monitor não existe mais, só o tamanho. */
