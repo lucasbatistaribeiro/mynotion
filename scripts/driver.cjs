@@ -49,9 +49,9 @@ async function start() {
   }
   const open = async (name) => {
     await click(name)
-    await waitFor(`document.querySelector('header')?.textContent.startsWith(${JSON.stringify(name)})`, `abrir ${name}`)
+    await waitFor(`document.querySelector('header .title')?.textContent === ${JSON.stringify(name)}`, `abrir ${name}`)
   }
-  const ready = () => waitFor(`/lidos em/.test(document.querySelector('.index-status')?.textContent)`, 'índice', 120_000)
+  const ready = () => waitFor(`/lidos em/.test(document.querySelector('.index-status')?.textContent)`, 'índice', 60_000)
   // Seleciona o conteúdo do campo e escreve por cima.
   const fill = async (value, enter = true) => {
     await waitFor(`document.activeElement?.tagName === 'INPUT'`, 'campo aberto')

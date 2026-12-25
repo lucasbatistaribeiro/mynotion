@@ -18,6 +18,17 @@ export interface SearchHit {
   snippet: string
 }
 
+export interface TagCount {
+  tag: string
+  count: number
+}
+
+export interface RecentVault {
+  path: string
+  /** Falso se a pasta sumiu. */
+  available: boolean
+}
+
 export interface SearchResult {
   hits: SearchHit[]
   ms: number
@@ -51,8 +62,14 @@ export interface TrashItem {
 
 export interface Platform {
   pickVault(): Promise<string | null>
-  /** Abre o cofre passado ao iniciar o app, se houver. */
+  /** Abre o último cofre, se ele ainda estiver acessível. */
   openInitialVault(): Promise<string | null>
+  /** Cofres já abertos neste aparelho, do mais recente para o mais antigo. */
+  listVaults(): Promise<RecentVault[]>
+  /** Só abre um cofre da lista. */
+  openVault(path: string): Promise<string>
+  /** Tira da lista. Não apaga nada. */
+  forgetVault(path: string): Promise<RecentVault[]>
   readFile(path: string): Promise<FileContent>
   /** Só grava se o arquivo ainda tiver o hash esperado. */
   writeFile(path: string, text: string, expectedHash: string): Promise<WriteResult>
@@ -69,8 +86,10 @@ export interface Platform {
   /** Apaga de vez. */
   purge(ids: string[]): Promise<void>
   showInFolder(path: string): Promise<void>
+  /** Palavras e #tags. */
   search(query: string): Promise<SearchResult>
   backlinks(path: string): Promise<string[]>
+  tags(): Promise<TagCount[]>
   onVaultEvent(listener: (event: VaultEvent) => void): () => void
   assetUrl(path: string): string
 }

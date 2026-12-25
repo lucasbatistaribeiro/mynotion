@@ -1,5 +1,5 @@
-// Testes do app inteiro, num cofre temporário. Uso: npm test. Para rodar só um: node scripts/testar.mjs arquivos
-import { spawnSync } from 'node:child_process'
+// Testes do app inteiro, num cofre temporário. Uso: npm test. Para rodar só um: node scripts/testar.mjs interface
+import { spawn } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -48,16 +48,58 @@ const linked = {
 }
 for (const [name, text] of Object.entries(linked)) writeFileSync(join(organize, name), text)
 
-let failed = 0
-for (const [script, root] of [['testar-app.cjs', vault], ['testar-arquivos.cjs', organize]]) {
-  if (process.argv[2] && script !== `testar-${process.argv[2]}.cjs`) continue
-  const result = spawnSync(electron, [join(here, script)], {
-    stdio: ['ignore', 'inherit', 'ignore'],
-    timeout: 90_000,
-    env: { ...process.env, MYNOTION_COFRE: root, MYNOTION_DADOS: join(base, `dados-${script}`) }
-  })
-  if (result.status !== 0) failed++
+// Cofres dos testes de interface.
+const tabsVault = join(base, 'cofre-interface')
+const otherVault = join(base, 'cofre-outro')
+mkdirSync(join(tabsVault, 'Pasta'), { recursive: true })
+mkdirSync(otherVault)
+const interfaceFiles = {
+  'A.md': 'nota a',
+  'B.md': 'nota b',
+  'C.md': 'nota c',
+  'Longa.md': Array.from({ length: 400 }, (_, i) => `linha ${i}\n`).join(''),
+  'Alvo.md': '---\ntags: [projeto]\n---\n[[Pasta/Igual]]\n',
+  'Origem.md': '---\n# comentário\n---\n# Um\n[[Alvo]] [[Igual]] #projeto/casa\n\n```\n# código\n```\n\n## Dois **forte**\n### Três [[Alvo|link]] ##\n',
+  'Igual.md': 'raiz',
+  'Pasta/Igual.md': 'dentro',
+  'Pasta/Memória da água.md': 'rio #projeto',
+  'Quadro.canvas': '{"nodes":[{"id":"a","type":"text","text":"oi","x":0,"y":0,"width":300,"height":200}],"edges":[]}'
 }
+for (const [name, text] of Object.entries(interfaceFiles)) writeFileSync(join(tabsVault, name), text)
+writeFileSync(join(otherVault, 'Do outro.md'), 'outro cofre')
+
+/** Roda um teste no app e devolve o que ele escreveu. */
+const play = (script, env) =>
+  new Promise((done) => {
+    const child = spawn(electron, [join(here, script)], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 90_000, env: { ...process.env, ...env } })
+    let text = ''
+    child.stdout.setEncoding('utf8').on('data', (part) => (text += part))
+    child.on('close', (code) => done({ text, ok: code === 0 }))
+  })
+const data = (name) => join(base, `dados-${name}`)
+
+const suites = {
+  app: () => play('testar-app.cjs', { MYNOTION_COFRE: vault, MYNOTION_DADOS: data('app') }),
+  arquivos: () => play('testar-arquivos.cjs', { MYNOTION_COFRE: organize, MYNOTION_DADOS: data('arquivos') }),
+  async interface() {
+    const env = { MYNOTION_OUTRO: otherVault, MYNOTION_DADOS: data('interface') }
+    const first = await play('testar-interface.cjs', { ...env, MYNOTION_COFRE: tabsVault })
+    if (!first.ok) return first
+    // De novo, sem dizer qual é o cofre: o app precisa lembrar.
+    const second = await play('testar-interface.cjs', { ...env, MYNOTION_COFRE: '', MYNOTION_ETAPA: '2' })
+    return { text: first.text + second.text, ok: second.ok }
+  }
+}
+// Cada bateria tem cofre e dados próprios, então rodam ao mesmo tempo.
+const chosen = Object.entries(suites).filter(([name]) => !process.argv[2] || name === process.argv[2])
+const results = await Promise.all(
+  chosen.map(async ([name, suite]) => {
+    const result = await suite()
+    console.log(`\n${name}\n${result.text.trim()}`)
+    return result.ok
+  })
+)
+const failed = results.includes(false)
 // A pasta foi criada por este script. Se algo falhou, ela fica para investigar.
 if (!failed) rmSync(base, { recursive: true, force: true, maxRetries: 5 })
 else console.log(`Arquivos do teste em ${base}`)

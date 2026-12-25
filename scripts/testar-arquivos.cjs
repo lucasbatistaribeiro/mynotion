@@ -8,6 +8,7 @@ const at = (name) => join(vault, name)
 const read = (name) => (existsSync(at(name)) ? readFileSync(at(name), 'utf8') : null)
 const listing = (folder = '') => readdirSync(at(folder)).filter((name) => !name.startsWith('.')).sort().join()
 let failed = 0
+let shownErrors = []
 const check = (name, ok, detail = '') => {
   if (!ok) failed++
   console.log(`${ok ? 'ok   ' : 'FALHA'} ${name}${ok ? '' : `\n      ${detail}`}`)
@@ -15,6 +16,7 @@ const check = (name, ok, detail = '') => {
 
 async function main() {
   const t = await start()
+  shownErrors = t.errors
   const { run, open, key, waitFor, click, fill, menuOf, press, type } = t
   const soon = (test, what = '') => until(async () => test(), what).then(() => true, () => false)
   const rows = () => run(`[...document.querySelectorAll('.row')].map((r) => r.querySelector('input')?.value ?? r.textContent).join()`)
@@ -167,6 +169,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.log(error.stack)
+  console.log(error.stack, shownErrors.join('\n'))
   process.exit(1)
 })

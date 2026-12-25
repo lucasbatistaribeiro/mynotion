@@ -9,8 +9,14 @@ const Snippet = ({ text }: { text: string }) => (
   </span>
 )
 
-export function SearchPanel({ indexing, onOpen }: { indexing: boolean; onOpen(path: string): void }) {
-  const [query, setQuery] = useState('')
+interface Props {
+  query: string
+  onQuery(query: string): void
+  indexing: boolean
+  onOpen(path: string, newTab: boolean): void
+}
+
+export function SearchPanel({ query, onQuery, indexing, onOpen }: Props) {
   const [result, setResult] = useState<SearchResult | null>(null)
 
   useEffect(() => {
@@ -32,10 +38,10 @@ export function SearchPanel({ indexing, onOpen }: { indexing: boolean; onOpen(pa
       <input
         autoFocus
         type="search"
-        placeholder="Buscar no cofre"
+        placeholder="Buscar texto ou #tag"
         aria-label="Buscar no cofre"
         value={query}
-        onChange={(event) => setQuery(event.target.value)}
+        onChange={(event) => onQuery(event.target.value)}
       />
       {indexing && <p className="hint">O cofre ainda está sendo indexado. A busca pode estar incompleta.</p>}
       {query && result && (
@@ -45,7 +51,9 @@ export function SearchPanel({ indexing, onOpen }: { indexing: boolean; onOpen(pa
       )}
       <div className="results">
         {result?.hits.map((hit) => (
-          <button key={hit.path} className="result" onClick={() => onOpen(hit.path)}>
+          <button key={hit.path} className="result" onClick={(event) => onOpen(hit.path, event.ctrlKey)}
+            onAuxClick={(event) => event.button === 1 && onOpen(hit.path, true)}
+          >
             <strong>{hit.path.replace(/^.*\//, '').replace(/\.md$/i, '')}</strong>
             <Snippet text={hit.snippet} />
           </button>

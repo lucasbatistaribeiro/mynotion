@@ -61,7 +61,7 @@ interface Props {
   renaming: string | null
   onToggle(path: string): void
   onSelect(item: TreeItem): void
-  onOpen(path: string): void
+  onOpen(path: string, newTab: boolean): void
   onMenu(event: React.MouseEvent, item: TreeItem | null): void
   onRename(item: TreeItem | null): void
   onSubmitName(item: TreeItem, name: string): Promise<string | null>
@@ -162,11 +162,13 @@ export function FileTree(props: Props) {
               }}
               onDragEnd={() => setDropOn(null)}
               {...dropTarget(target)}
-              onClick={() => {
+              onClick={(event) => {
                 props.onSelect(row)
                 if (row.folder) props.onToggle(row.path)
-                else props.onOpen(row.path)
+                else props.onOpen(row.path, event.ctrlKey)
               }}
+              onMouseDown={(event) => event.button === 1 && event.preventDefault()}
+              onAuxClick={(event) => event.button === 1 && !row.folder && props.onOpen(row.path, true)}
               onContextMenu={(event) => props.onMenu(event, row)}
               onKeyDown={(event) => onKeyDown(event, row)}
             >

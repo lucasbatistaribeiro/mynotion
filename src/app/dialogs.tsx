@@ -1,9 +1,9 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { platform, type TrashItem } from '../platform'
-import { baseOf, folderOf, titleOf } from '../vault/names'
+import { baseOf, folderOf, plain, titleOf } from '../vault/names'
 import type { TreeItem } from './FileTree'
 
-function Dialog({ title, onClose, children }: { title: string; onClose(): void; children: ReactNode }) {
+export function Dialog({ title, onClose, children }: { title: string; onClose(): void; children: ReactNode }) {
   const box = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     box.current!.showModal()
@@ -22,8 +22,6 @@ function Dialog({ title, onClose, children }: { title: string; onClose(): void; 
     </dialog>
   )
 }
-
-const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 export function MoveDialog({ item, folders, onMove, onClose }: { item: TreeItem; folders: string[]; onMove(folder: string): void; onClose(): void }) {
   const [filter, setFilter] = useState('')
