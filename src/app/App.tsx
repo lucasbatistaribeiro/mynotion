@@ -8,6 +8,7 @@ import { LinkResolver } from '../vault/links'
 import { baseOf, folderOf, joinPath, movedPath, plain, titleOf } from '../vault/names'
 import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
+import { DEFAULTS, FONTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
 import { findPaths, toEntries } from '../vault/find'
 import { countWords, type Heading, outline } from '../vault/outline'
 import { Dialog, MoveDialog, TrashDialog } from './dialogs'
@@ -24,6 +25,7 @@ import {
   NewNoteIcon,
   QuickIcon,
   RightPanelIcon,
+  SettingsIcon,
   SortIcon,
   TrashIcon
 } from './icons'
@@ -33,6 +35,7 @@ import { type Command, CommandPalette, QuickOpen } from './Picker'
 import { RIGHT_VIEWS, RightPanel, type RightView } from './RightPanel'
 import { SearchPanel } from './SearchPanel'
 import { readSetting, saveSetting, useSetting } from './settings'
+import { SettingsDialog } from './SettingsDialog'
 import { Splitter } from './Splitter'
 import { TabBar } from './TabBar'
 import * as tabs from './tabs'
@@ -78,7 +81,8 @@ export function App() {
   const [rightWidth, setRightWidth] = useSetting<number>('largura-direita', 280)
   const [savedView, setRightView] = useSetting<string>('vista-direita', 'links')
   const rightView: RightView = savedView in RIGHT_VIEWS ? (savedView as RightView) : 'links'
-  const [picker, setPicker] = useState<'quick' | 'commands' | 'vaults' | null>(null)
+  const [picker, setPicker] = useState<'quick' | 'commands' | 'vaults' | 'settings' | null>(null)
+  const [settings, setSettings] = useState<VaultSettings>(DEFAULTS)
   const [recent, setRecent] = useState<string[]>([])
   const [headings, setHeadings] = useState<Heading[]>([])
   const [size, setSize] = useState<{ words: number; characters: number } | null>(null)
@@ -122,9 +126,11 @@ export function App() {
       setQuery('')
       setPicker(null)
       setSync(null)
+      setSettings(DEFAULTS)
+      platform.vaultSettings().then(setSettings, showError)
       void restart(tabs.readWorkspace(saved.workspace))
     },
-    [restart]
+    [restart, showError]
   )
   useEffect(() => {
     if (vault) saveSetting(`cofre:${vault}`, { workspace: tabs.saveWorkspace(ws), recent })
@@ -146,6 +152,7 @@ export function App() {
         setRecent((list) => list.map((path) => movedPath(path, from, to)))
         setOpenFolders((open) => new Set([...open].map((path) => movedPath(path, from, to))))
         setSelected((item) => item && { ...item, path: movedPath(item.path, from, to) })
+        platform.vaultSettings().then(setSettings, () => {})
       }
       else if (event.type === 'progress') setIndex({ busy: true, text: `Indexando ${event.done} de ${event.total}` })
       else if (event.type === 'ready')
@@ -269,6 +276,7 @@ export function App() {
     [run, reveal, go, editTitle]
   )
   const folderHere = selected ? (selected.folder ? selected.path : folderOf(selected.path)) : folderOf(path ?? '')
+  const newNotes = settings.newNotesFolder ?? folderHere
   const createNote = (folder: string) => void create(joinPath(folder, 'Sem título.md'))
   const createCanvas = (folder: string) => void create(joinPath(folder, 'Sem título.canvas'))
   const showLeft = (view: 'files' | 'search') => {
@@ -362,7 +370,7 @@ export function App() {
   }
   const openItem: TreeItem | null = file && path ? { path, folder: false } : null
   const commands: Command[] = [
-    { label: 'Nova nota', shortcut: 'Ctrl+N', run: () => createNote(folderHere) },
+    { label: 'Nova nota', shortcut: 'Ctrl+N', run: () => createNote(newNotes) },
     { label: 'Novo canvas', run: () => createCanvas(folderHere) },
     { label: 'Nova pasta', run: () => createFolder(folderHere) },
     { label: 'Abrir nota', shortcut: 'Ctrl+O', run: () => setPicker('quick') },
@@ -402,7 +410,8 @@ export function App() {
     { label: 'Mostrar sumário', run: () => showRight('outline') },
     { label: 'Mostrar tags', run: () => showRight('tags') },
     { label: 'Abrir a lixeira', run: () => setShowTrash(true) },
-    { label: 'Trocar de cofre', run: () => setPicker('vaults') }
+    { label: 'Trocar de cofre', run: () => setPicker('vaults') },
+    { label: 'Configurações', shortcut: 'Ctrl+,', run: () => setPicker('settings') }
   ]
 
   const onShortcut = (event: KeyboardEvent) => {
@@ -455,11 +464,11 @@ export function App() {
         else {
           const note = name.trim().replace(/\.md$/i, '')
           if (/\.(png|jpe?g|gif|webp|svg|pdf|canvas)$/i.test(note)) setError(`${note} não está no cofre.`)
-          else if (note) void create(`${note}.md`, false, newTab)
+          else if (note) void create(joinPath(note.includes('/') ? '' : (settings.newNotesFolder ?? ''), `${note}.md`), false, newTab)
         }
       }
     }),
-    [links, openPath, create, shown, goToHeading]
+    [links, openPath, create, shown, goToHeading, settings.newNotesFolder]
   )
 
   const notes = useMemo(() => toEntries(files.filter(({ path }) => /\.(md|canvas)$/i.test(path))), [files])
@@ -544,7 +553,14 @@ export function App() {
   return (
     <div
       className="shell"
-      style={{ gridTemplateColumns: `44px ${leftOpen ? `${leftWidth}px` : ''} minmax(0, 1fr) ${rightOpen ? `${rightWidth}px` : ''}` }}
+      spellCheck={false}
+      style={
+        {
+          gridTemplateColumns: `44px ${leftOpen ? `${leftWidth}px` : ''} minmax(0, 1fr) ${rightOpen ? `${rightWidth}px` : ''}`,
+          '--note-font': FONTS[settings.font].css,
+          '--note-width': WIDTHS[settings.lineWidth].css
+        } as React.CSSProperties
+      }
     >
       <div className="ribbon" role="toolbar" aria-label="Ações" aria-orientation="vertical">
         <button className="icon" title="Painel esquerdo" aria-label="Painel esquerdo" aria-pressed={leftOpen} onClick={() => setLeftOpen(!leftOpen)}>
@@ -574,7 +590,7 @@ export function App() {
           {panel === 'files' ? (
             <>
               <div className="toolbar">
-                <button className="icon" title="Nova nota (Ctrl+N)" aria-label="Nova nota" onClick={() => createNote(folderHere)}>
+                <button className="icon" title="Nova nota (Ctrl+N)" aria-label="Nova nota" onClick={() => createNote(newNotes)}>
                   <NewNoteIcon />
                 </button>
                 <button className="icon" title="Novo canvas" aria-label="Novo canvas" onClick={() => createCanvas(folderHere)}>
@@ -641,6 +657,9 @@ export function App() {
           </button>
           <button className="icon" title="Lixeira" aria-label="Lixeira" onClick={() => setShowTrash(true)}>
             <TrashIcon />
+          </button>
+          <button className="icon" title="Configurações (Ctrl+,)" aria-label="Configurações" onClick={() => setPicker('settings')}>
+            <SettingsIcon />
           </button>
           </div>
         </aside>
@@ -729,7 +748,7 @@ export function App() {
           {!file ? (
             <div className="empty">
               <p>Abra uma nota ou um canvas.</p>
-              <button onClick={() => createNote(folderHere)}>
+              <button onClick={() => createNote(newNotes)}>
                 Criar uma nota <kbd>Ctrl+N</kbd>
               </button>
               <button onClick={() => setPicker('quick')}>
@@ -799,7 +818,7 @@ export function App() {
           files={files}
           recent={recent}
           onOpen={openPath}
-          onCreate={(name) => void create(joinPath(folderHere, `${name}.md`), false)}
+          onCreate={(name) => void create(joinPath(newNotes, `${name}.md`), false)}
           onClose={closePicker}
         />
       )}
@@ -808,6 +827,9 @@ export function App() {
         <Dialog title="Cofres" onClose={closePicker}>
           {vaultList}
         </Dialog>
+      )}
+      {picker === 'settings' && (
+        <SettingsDialog vault={vault} folders={folders} settings={settings} onSettings={setSettings} onVaults={() => setPicker('vaults')} onClose={closePicker} />
       )}
       {menu && <Menu {...menu} onClose={closeMenu} />}
       {moving && (

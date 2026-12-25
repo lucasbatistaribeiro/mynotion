@@ -2,7 +2,7 @@
 
 Um app pessoal de notas para **Windows** que funciona como o Obsidian: notas em arquivos Markdown, dentro de cofres **locais ou na nuvem**, com links entre notas e **canvas**.
 
-> **Status:** [fase 1](docs/fase-1.md) em andamento. O app no Windows abre um cofre, organiza arquivos, edita notas, busca e monta canvas. Ainda não é para uso no dia a dia.
+> **Status:** [fase 1](docs/fase-1.md) concluída. O app funciona no Windows com cofres locais: organiza arquivos, edita notas, busca e monta canvas. A nuvem entra na fase 2.
 
 ## Funcionalidades planejadas (MVP)
 
@@ -68,10 +68,11 @@ npm install
 npm run dev
 ```
 
-O app pede a pasta de um cofre. Por ser um protótipo, use uma cópia do seu cofre.
+O app pede a pasta de um cofre. O app é novo: tenha um backup das suas notas.
 
 | Comando | O que faz |
 |---|---|
+| `npm run instalador` | Cria o [instalador do Windows](docs/fase-1.md#instalador) em `dist/` |
 | `npm test` | Compila e testa o app num cofre temporário |
 | `npm run gerar-cofre` | Cria um cofre fictício de 10 mil notas em `.tmp/cofre-teste` |
 | `npm run medir` | Compila e mede o app com esse cofre |

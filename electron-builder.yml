@@ -1,0 +1,33 @@
+appId: app.mynotion
+productName: mynotion
+electronLanguages: [pt-BR, en-US]
+# O mesmo Electron dos testes, sem baixar outro.
+electronDist: node_modules/electron/dist
+# O módulo do SQLite já vem compilado.
+npmRebuild: false
+directories:
+  output: dist
+files:
+  - out/**
+  - package.json
+  # O resto das dependências já está dentro de out/.
+  - '!node_modules/**'
+  - node_modules/better-sqlite3/package.json
+  - node_modules/better-sqlite3/lib/**
+  - node_modules/better-sqlite3/prebuilds/win32-x64.node
+  - node_modules/node-diff3/**
+  - node_modules/yaml/**
+asarUnpack:
+  - '**/*.node'
+win:
+  target:
+    - target: nsis
+      arch: x64
+nsis:
+  # Só para este usuário do Windows, sem pedir senha de administrador.
+  oneClick: true
+  perMachine: false
+  artifactName: mynotion-${version}-instalador.${ext}
+  # Desinstalar não apaga os cofres nem as preferências.
+  deleteAppDataOnUninstall: false
+publish: null

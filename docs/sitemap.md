@@ -117,10 +117,9 @@ O app para Android fica para depois do MVP. Este é o plano.
 
 | Seção | Itens | Onde vale |
 |---|---|---|
-| Aparência | Tema e tamanho da fonte | Neste aparelho |
+| Aparência | Tema | Neste aparelho |
 | Editor | Fonte, largura da linha, verificação ortográfica | No cofre |
 | Arquivos | Pasta de anexos, pasta das notas novas, atualizar links ao renomear | No cofre |
-| Atalhos | Lista de atalhos do Windows | Neste aparelho |
 | Cofre | Nome, pasta, tipo, colocar na nuvem, desconectar, excluir da nuvem | No cofre |
 | Servidor | Endereço, usuário, trocar senha, testar conexão | Neste aparelho |
 | Sobre | Versão e licenças | — |
@@ -132,6 +131,7 @@ O app para Android fica para depois do MVP. Este é o plano.
 | `Ctrl+O` | Busca rápida |
 | `Ctrl+P` | Paleta de comandos |
 | `Ctrl+Shift+F` | Busca no cofre |
+| `Ctrl+,` | Configurações |
 | `Ctrl+N` | Nova nota |
 | `Ctrl+T` / `Ctrl+W` | Nova aba / fechar aba |
 | `Ctrl+Shift+T` | Reabrir aba fechada |

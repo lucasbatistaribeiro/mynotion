@@ -1,20 +1,21 @@
 {
   "name": "mynotion",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "description": "App pessoal de notas em Markdown, com cofres e canvas",
   "license": "Unlicense",
   "main": "out/main/main.js",
   "scripts": {
     "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "build": "electron-vite build && node scripts/licencas.mjs",
     "start": "electron-vite preview",
+    "instalador": "npm run build && electron-builder --win",
     "typecheck": "tsc --noEmit",
     "gerar-cofre": "node scripts/gerar-cofre.mjs",
-    "test": "electron-vite build && node scripts/testar.mjs",
-    "test:sync": "electron-vite build && node scripts/testar-sync.mjs",
-    "medir": "electron-vite build && node scripts/medir.mjs",
-    "medir:sync": "electron-vite build && node scripts/medir-sync.mjs"
+    "test": "npm run build && node scripts/testar.mjs",
+    "test:sync": "npm run build && node scripts/testar-sync.mjs",
+    "medir": "npm run build && node scripts/medir.mjs",
+    "medir:sync": "npm run build && node scripts/medir-sync.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
@@ -42,6 +43,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"

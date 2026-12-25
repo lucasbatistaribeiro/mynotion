@@ -69,7 +69,8 @@ export function Editor({ file, preview, suggest, attach, onReady, onEdit, onLeav
       history(),
       drawSelection(),
       EditorView.lineWrapping,
-      EditorView.contentAttributes.of({ spellcheck: 'false', 'aria-label': 'Texto da nota' }),
+      // Só vale se a verificação estiver ligada nas configurações.
+      EditorView.contentAttributes.of({ spellcheck: 'true', 'aria-label': 'Texto da nota' }),
       onLeave
         ? [
             tooltips({ parent: document.body }),
