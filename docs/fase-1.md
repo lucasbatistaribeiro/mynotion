@@ -39,7 +39,7 @@ O tempo maior aparece quando o índice ainda está ocupado com a mudança anteri
 
 ## Interface
 
-- **Abas:** um clique abre na aba atual. `Ctrl`+clique ou o botão do meio abrem em outra. Dá para arrastar para mudar a ordem e reabrir a última fechada com `Ctrl+Shift+T`.
+- **Abas:** um clique abre na aba atual. `Ctrl`+clique ou o botão do meio abrem em outra. Se o arquivo já estiver em uma aba, o app vai para ela, sem repetir. Dá para arrastar para mudar a ordem e reabrir a última fechada com `Ctrl+Shift+T`.
 - **Histórico:** cada aba tem o seu, com `Alt+←`, `Alt+→` ou os botões laterais do mouse.
 - **Ao voltar para uma aba,** o cursor, a rolagem e o desfazer continuam como estavam. No canvas, a posição do quadro também.
 - **Texto não salvo:** a aba não fecha se a nota ainda tiver um conflito ou um erro ao gravar.
@@ -78,7 +78,7 @@ A pasta de anexos começa como `Anexos/` e muda nas [configurações](#configura
 
 - **Cartões de nota:** mostram a capa, o nome, as propriedades e o começo do texto. O nome também fica acima do cartão.
 - **Cartões de texto:** dois cliques no quadro, ou pela barra de baixo. O texto usa o mesmo editor das notas, com menu `/` e sugestões.
-- **Cartões de nota:** pela barra, pelo botão direito ou arrastando da árvore. Dois cliques abrem a nota em outra aba. `Enter`, ou Editar no botão direito, edita o próprio arquivo da nota no cartão.
+- **Cartões de nota:** pela barra, pelo botão direito ou arrastando da árvore. Dois cliques abrem a nota em outra aba, ou vão para a aba em que ela já está. `Enter`, ou Editar no botão direito, edita o próprio arquivo da nota no cartão.
 - **Imagens e arquivos:** arraste do computador, cole ou escolha pela barra. Uma cópia vai para a pasta de anexos.
 - **Setas:** arraste da borda de um cartão até outro. Se soltar no vazio, nasce um cartão já ligado. Com o botão direito, mude o texto, a cor e as pontas. Arraste uma ponta para religar.
 - **Grupos:** `Ctrl+G` agrupa os escolhidos. Mover um grupo leva o que está inteiro dentro dele. Remover um grupo mantém os cartões.

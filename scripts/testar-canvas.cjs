@@ -290,8 +290,15 @@ async function main() {
   const tabsBefore = await tabCount()
   await doubleTap(await at('n', 0.3, 0.6))
   check('dois cliques abrem a nota em outra aba', await soon(async () => (await t.text('header .title')) === 'Nota' && (await tabCount()) === tabsBefore + 1 && (await run(`!document.querySelector('.board')`))))
-  key('Tab', ['control', 'shift'])
-  await waitFor(`document.querySelector('.board') && document.querySelector('header .title')?.textContent === 'Notas'`, 'voltar ao canvas')
+  const backToBoard = async () => {
+    key('Tab', ['control', 'shift'])
+    await waitFor(`document.querySelector('.board') && document.querySelector('header .title')?.textContent === 'Notas'`, 'voltar ao canvas')
+  }
+  await backToBoard()
+  await sleep(300)
+  await doubleTap(await at('n2', 0.3, 0.6))
+  check('de novo, vai para a aba que já está aberta', await soon(async () => (await t.text('header .title')) === 'Nota' && (await tabCount()) === tabsBefore + 1))
+  await backToBoard()
   check('e o canvas continua na aba dele, sem editar', (await tabCount()) === tabsBefore + 1 && (await run(`!document.querySelector('.card-editor')`)))
   await sleep(300)
   await tap(await at('n', 0.3, 0.6))

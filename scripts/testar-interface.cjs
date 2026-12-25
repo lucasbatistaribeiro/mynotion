@@ -66,6 +66,16 @@ async function main() {
     fire(last, 'dragstart', 0); fire(first, 'dragover', r.x + 5); fire(first, 'drop', r.x + 5) })()`)
   await tabsAre('arrastar muda a ordem', '*A,B,C')
 
+  // Um arquivo por aba
+  await open('B')
+  await tabsAre('abrir o que já está em uma aba vai para ela', 'A,*B,C')
+  await ctrlClick('.row', 'C')
+  await tabsAre('com Ctrl+clique também, sem repetir', 'A,B,*C')
+  key('t', ['control'])
+  await tabsAre('uma aba nova', 'A,B,C,*Nova aba')
+  await open('A')
+  await tabsAre('não fica para trás ao abrir o que já está aberto', '*A,B,C')
+
   // Texto ao trocar de aba
   await focused()
   key('End', ['control'])
