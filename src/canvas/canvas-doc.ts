@@ -1,5 +1,5 @@
 import type { Editable, OpenFile } from '../vault/open-file'
-import { type CanvasData, parseCanvas, serializeCanvas } from './json-canvas'
+import { type CanvasData, type CanvasSettings, parseCanvas, serializeCanvas, settingsOf, withSettings } from './json-canvas'
 import { type Ids, patchNodes } from './operations'
 
 const STEPS = 200
@@ -63,6 +63,18 @@ export class CanvasDoc {
     this.past.push(this.data)
     this.last = { time: 0 }
     this.show(data)
+  }
+
+  get settings() {
+    return settingsOf(this.data)
+  }
+
+  /** Fica fora do histórico: desfazer um cartão não muda as configurações. */
+  setSettings(settings: CanvasSettings) {
+    const change = (data: CanvasData) => withSettings(data, settings)
+    this.past = this.past.map(change)
+    this.future = this.future.map(change)
+    this.show(change(this.data))
   }
 
   private show(data: CanvasData, select?: Ids) {

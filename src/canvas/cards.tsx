@@ -46,6 +46,8 @@ export interface Actions {
   setLabel(id: string, label: string): void
   resize(id: string, box: ResizeParams): void
   textOf(id: string): Editable
+  borrow(path: string): Promise<Editable>
+  giveBack(path: string): void
   readNote(path: string): Promise<string>
   /** Avisa quando um arquivo muda no disco. Devolve como parar. */
   watch(path: string, listener: () => void): () => void
@@ -53,6 +55,7 @@ export interface Actions {
   /** Escolhe outro arquivo para um cartão. */
   replaceFile(id: string): void
   edgeMenu(event: React.MouseEvent, id: string): void
+  fail(error: unknown): void
 }
 export const ActionsContext = createContext<Actions | null>(null)
 
@@ -176,6 +179,29 @@ function TextEditor({ id }: { id: string }) {
   return <CardEditor file={file} />
 }
 
+/** Edita o próprio arquivo da nota, se as configurações do canvas permitirem. */
+function NoteEditor({ path }: { path: string }) {
+  const { borrow, giveBack, edit, fail } = useContext(ActionsContext)!
+  const version = useVersion(path)
+  const [file, setFile] = useState<Editable | null>(null)
+  useEffect(() => () => giveBack(path), [giveBack, path])
+  useEffect(() => {
+    let active = true
+    borrow(path).then(
+      (file) => active && setFile(file),
+      (error) => {
+        if (!active) return
+        fail(error)
+        edit(null)
+      }
+    )
+    return () => {
+      active = false
+    }
+  }, [borrow, fail, edit, path, version])
+  return file && <CardEditor file={file} />
+}
+
 function TextContent({ text }: { text: string }) {
   const html = useMemo(() => renderMarkdown(text), [text])
   return <div className="card-body" dangerouslySetInnerHTML={{ __html: html }} />
@@ -199,8 +225,7 @@ function Content({ card, editing, missing }: { card: CanvasNode; editing: boolea
     return <img className="card-image" src={platform.assetUrl(card.file!)} alt={titleOf(card)} draggable={false} />
   if (!detailed && !editing) return <div className="card-far">{titleOf(card)}</div>
   if (card.type === 'file') {
-    // Só para ver. A edição é na aba da nota.
-    if (isNote(card.file)) return <NoteContent path={card.file!} />
+    if (isNote(card.file)) return editing ? <NoteEditor path={card.file!} /> : <NoteContent path={card.file!} />
     return (
       <div className="card-title card-file ellipsis" title="Dois cliques abrem o arquivo em outra aba">
         {titleOf(card)}

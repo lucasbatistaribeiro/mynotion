@@ -50,6 +50,26 @@ export function parseCanvas(text: string): CanvasData {
   return { ...data, nodes, edges }
 }
 
+/** Configurações deste canvas, guardadas no campo mynotion do arquivo. Outros programas ignoram o campo. */
+export interface CanvasSettings {
+  /** Permite editar as páginas dentro dos cartões. */
+  editNotes: boolean
+}
+
+const saved = (data: CanvasData): Record<string, unknown> => {
+  const value = data.mynotion
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
+}
+export const settingsOf = (data: CanvasData): CanvasSettings => ({ editNotes: saved(data).editNotes === true })
+
+/** Só o que está ligado vai para o arquivo. */
+export function withSettings(data: CanvasData, { editNotes }: CanvasSettings): CanvasData {
+  const { editNotes: _, ...others } = saved(data)
+  const next = editNotes ? { ...others, editNotes } : others
+  const { mynotion: __, ...rest } = data
+  return (Object.keys(next).length ? { ...rest, mynotion: next } : rest) as CanvasData
+}
+
 export const serializeCanvas = (data: CanvasData) => JSON.stringify(data, null, '\t')
 
 /** As seis cores do formato. O arquivo guarda só o número. */

@@ -17,6 +17,8 @@ export function useWorkspace(onError: (message: string) => void) {
   const latest = useRef(ws)
   const shown = useRef<OpenFile | null>(null)
   const files = useRef(new Map<string, OpenFile>())
+  /** Notas em edição dentro de um canvas. */
+  const borrowed = useRef(new Set<string>())
   const queue = useRef<Promise<unknown>>(Promise.resolve())
 
   const actions = useMemo(() => {
@@ -42,7 +44,7 @@ export function useWorkspace(onError: (message: string) => void) {
     }
     const prune = () => {
       const open = new Set(latest.current.tabs.map((tab) => tab.path))
-      for (const [path, item] of files.current) if (!open.has(path) && !item.dirty) files.current.delete(path)
+      for (const [path, item] of files.current) if (!open.has(path) && !item.dirty && !borrowed.current.has(path)) files.current.delete(path)
     }
     /** Reaproveita o arquivo já aberto, com cursor e desfazer, se ele não mudou no disco. */
     const take = async (path: string) => {
@@ -124,6 +126,23 @@ export function useWorkspace(onError: (message: string) => void) {
     return {
       go,
       reload,
+      /** Abre uma nota para editar num cartão. É o mesmo arquivo das abas, com o mesmo histórico. */
+      borrow(path: string): Promise<OpenFile> {
+        borrowed.current.add(path)
+        return enqueue(async () => {
+          const item = await take(path)
+          files.current.set(path, item)
+          if (item.dirty) void item.flush()
+          if (item !== shown.current) {
+            item.onStatus = (state) => {
+              if (state === 'conflict') onError(`${titleOf(path)} mudou fora do app enquanto você editava. Abra a nota numa aba para escolher a versão.`)
+              else if (typeof state === 'object') onError(`${titleOf(path)} não foi salva: ${state.error}`)
+            }
+          }
+          return item
+        })
+      },
+      giveBack: (path: string) => void borrowed.current.delete(path),
       /** O texto de uma nota, já com o que acabou de ser escrito nela. */
       async readNote(path: string) {
         await files.current.get(path)?.flush()
@@ -149,6 +168,7 @@ export function useWorkspace(onError: (message: string) => void) {
       /** Começa de novo, em outro cofre. */
       restart(next: Workspace) {
         files.current.clear()
+        borrowed.current.clear()
         show(null)
         commit(next)
         return go((ws) => ws)

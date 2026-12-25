@@ -29,7 +29,7 @@ function updateText(update: UpdateState) {
 
 const order = new Intl.Collator('pt-BR', { numeric: true })
 
-function Setting({ label, hint, children }: { label: string; hint?: string; children(id: string): ReactNode }) {
+export function Setting({ label, hint, children }: { label: string; hint?: string; children(id: string): ReactNode }) {
   const id = useId()
   return (
     <div className="setting">

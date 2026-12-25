@@ -16,9 +16,10 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dialog } from '../app/dialogs'
 import { DRAG } from '../app/FileTree'
-import { FitIcon, HelpIcon, ImageIcon, MinusIcon, NewNoteIcon, PlusIcon, RedoIcon, TextCardIcon, UndoIcon } from '../app/icons'
+import { FitIcon, HelpIcon, ImageIcon, MinusIcon, NewNoteIcon, PlusIcon, RedoIcon, SettingsIcon, TextCardIcon, UndoIcon } from '../app/icons'
 import type { MenuItem, MenuState } from '../app/Menu'
 import { FilePicker } from '../app/Picker'
+import { Setting } from '../app/SettingsDialog'
 import { pickFiles } from '../editor/attachments'
 import { type FileEntry, platform } from '../platform'
 import { folderOf, joinPath, nameProblem } from '../vault/names'
@@ -139,7 +140,8 @@ async function sizeOf(path: string) {
 
 const HELP: [string, string][] = [
   ['Criar um cartão de texto', 'Dois cliques no quadro'],
-  ['Abrir uma nota em outra aba', 'Dois cliques no cartão, ou Enter'],
+  ['Abrir uma página em outra aba', 'Dois cliques no cartão'],
+  ['Editar uma página no cartão', 'Enter, se estiver ligado nas configurações do canvas'],
   ['Editar um texto, um grupo ou uma seta', 'Dois cliques, ou Enter'],
   ['Terminar de editar', 'Esc, ou clique fora'],
   ['Ligar cartões', 'Arraste da borda de um cartão até outro, ou até o vazio'],
@@ -160,6 +162,8 @@ export interface CanvasProps extends EditorTools {
   files: FileEntry[]
   recent: string[]
   openFile(path: string, newTab?: boolean): void
+  borrow: Actions['borrow']
+  giveBack: Actions['giveBack']
   readNote: Actions['readNote']
   /** Guarda um arquivo na pasta de anexos e devolve o caminho, ou null se não deu certo. */
   store(file: File): Promise<string | null>
@@ -184,7 +188,7 @@ function ZoomLabel() {
   return `${useViewportStore((state) => Math.round(state.transform[2] * 100))}%`
 }
 
-function Board({ file, files, recent, openFile, readNote, store, showMenu, onError, preview, suggest, attach }: CanvasProps) {
+function Board({ file, files, recent, openFile, borrow, giveBack, readNote, store, showMenu, onError, preview, suggest, attach }: CanvasProps) {
   const [memory] = useState<Memory>(() => {
     const before = file.memory.view as Memory | undefined
     // Ao voltar para a aba, o quadro e o histórico ficam como estavam.
@@ -198,14 +202,15 @@ function Board({ file, files, recent, openFile, readNote, store, showMenu, onErr
   const [edges, setEdges] = useState(() => toEdges(doc.data, []))
   const [editing, setEditing] = useState<string | null>(null)
   const [help, setHelp] = useState(false)
+  const [settings, setSettings] = useState(false)
   /** O que fazer com o arquivo escolhido na lista. */
   const [picking, setPicking] = useState<{ label: string; run(path: string): void } | null>(null)
   const flow = useReactFlow<CardNode, CardEdge>()
   const box = useRef<HTMLDivElement>(null)
   /** O mouse, se estiver sobre o quadro. */
   const pointer = useRef<Point | null>(null)
-  const latest = useRef({ nodes, edges, editing, openFile })
-  latest.current = { nodes, edges, editing, openFile }
+  const latest = useRef({ nodes, edges, editing, openFile, onError })
+  latest.current = { nodes, edges, editing, openFile, onError }
 
   useEffect(() => {
     doc.onChange = (select) => {
@@ -297,6 +302,8 @@ function Board({ file, files, recent, openFile, readNote, store, showMenu, onErr
           )
         ),
       textOf: (id) => doc.textOf(id),
+      borrow,
+      giveBack,
       readNote,
       watch(path, listener) {
         const all = watchers.current
@@ -308,9 +315,10 @@ function Board({ file, files, recent, openFile, readNote, store, showMenu, onErr
       },
       openFile: (path, newTab) => latest.current.openFile(path, newTab),
       replaceFile,
-      edgeMenu: (event, id) => showEdgeMenu.current(event, id)
+      edgeMenu: (event, id) => showEdgeMenu.current(event, id),
+      fail: (error) => latest.current.onError(error)
     }),
-    [doc, edit, readNote, replaceFile]
+    [doc, edit, borrow, giveBack, readNote, replaceFile]
   )
 
   // Só muda quando um cartão perde ou reencontra o arquivo, e não a cada gravação no cofre.
@@ -413,6 +421,7 @@ function Board({ file, files, recent, openFile, readNote, store, showMenu, onErr
       if (type === 'group') own.push({ label: 'Mudar o nome', run: () => edit(id) })
       if (type === 'link' && /^https?:\/\//i.test(url)) own.push({ label: 'Abrir no navegador', run: () => void window.open(url) })
       if (type === 'file') {
+        if (exists && isNote(path) && doc.settings.editNotes) own.push({ label: 'Editar', run: () => edit(id) })
         if (exists && /\.(md|canvas)$/i.test(path))
           own.push({ label: 'Abrir', run: () => openFile(path) }, { label: 'Abrir em outra aba', run: () => openFile(path, true) })
         if (exists) own.push({ label: 'Mostrar na pasta', run: () => void platform.showInFolder(path).catch(onError) })
@@ -529,14 +538,17 @@ function Board({ file, files, recent, openFile, readNote, store, showMenu, onErr
     } else if (card.type === 'group') {
       if (target.closest('.group > span')) edit(card.id)
       else addText(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }))
-    } else openOrEdit(card)
+    } else openOrEdit(card, true)
   }
-  /** Um arquivo abre em outra aba. Um texto é editado no cartão. */
-  const openOrEdit = (card: CanvasNode) => {
+  /** Uma nota abre em outra aba. Com Enter, é editada no cartão se este canvas permitir. */
+  const openOrEdit = (card: CanvasNode, open = false) => {
     const path = card.file ?? ''
     if (card.type === 'text') edit(card.id)
     else if (card.type === 'link') /^https?:\/\//i.test(card.url ?? '') && window.open(card.url)
-    else if (card.type === 'file' && !live.missing.has(path) && /\.(md|canvas)$/i.test(path)) openFile(path, true)
+    else if (card.type === 'file' && !live.missing.has(path)) {
+      if (isNote(path) && !open && doc.settings.editNotes) edit(card.id)
+      else if (/\.(md|canvas)$/i.test(path)) openFile(path, true)
+    }
   }
 
   const onKey = (event: KeyboardEvent) => {
@@ -740,6 +752,7 @@ function Board({ file, files, recent, openFile, readNote, store, showMenu, onErr
                 {button('Desfazer (Ctrl+Z)', <UndoIcon />, () => doc.undo(), !doc.canUndo)}
                 {button('Refazer (Ctrl+Y)', <RedoIcon />, () => doc.redo(), !doc.canRedo)}
                 <hr />
+                {button('Configurações do canvas', <SettingsIcon />, () => setSettings(true))}
                 {button('Ajuda do canvas', <HelpIcon />, () => setHelp(true))}
               </Panel>
               {!nodes.length && <Panel position="top-center" className="canvas-hint">Dê dois cliques no quadro para criar um cartão.</Panel>}
@@ -747,6 +760,26 @@ function Board({ file, files, recent, openFile, readNote, store, showMenu, onErr
           </div>
           {picking && (
             <FilePicker label={picking.label} files={files} recent={recent} onPick={picking.run} onClose={() => setPicking(null)} />
+          )}
+          {settings && (
+            <Dialog title="Configurações do canvas" onClose={() => setSettings(false)}>
+              <div className="settings">
+                <Setting
+                  label="Editar páginas nos cartões"
+                  hint="Selecione o cartão e aperte Enter, ou use Editar no botão direito. Dois cliques continuam abrindo a página."
+                >
+                  {(id) => (
+                    <input
+                      id={id}
+                      type="checkbox"
+                      checked={doc.settings.editNotes}
+                      onChange={(event) => doc.setSettings({ ...doc.settings, editNotes: event.target.checked })}
+                    />
+                  )}
+                </Setting>
+                <p className="hint">Vale só para este canvas.</p>
+              </div>
+            </Dialog>
           )}
           {help && (
             <Dialog title="Como usar o canvas" onClose={() => setHelp(false)}>
