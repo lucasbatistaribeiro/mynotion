@@ -2,6 +2,7 @@
 export interface FileEntry {
   path: string
   size: number
+  mtime: number
 }
 
 export interface FileContent {
@@ -23,12 +24,30 @@ export interface SearchResult {
 }
 
 export type VaultEvent =
-  | { type: 'files'; files: FileEntry[] }
+  | { type: 'files'; files: FileEntry[]; folders: string[] }
+  /** Enviado antes de qualquer aviso de mudança, para a nota aberta acompanhar o arquivo. */
+  | { type: 'moved'; from: string; to: string }
   | { type: 'progress'; done: number; total: number }
   | { type: 'ready'; indexed: number; removed: number; total: number; ms: number }
   | { type: 'changed'; paths: string[] }
   | { type: 'sync'; state: 'syncing' | 'synced' | 'offline' | 'error'; message?: string; copies?: string[] }
   | { type: 'error'; message: string }
+
+export interface MoveResult {
+  path: string
+  /** Arquivos que tinham links para o que foi movido. */
+  updated: number
+  /** Arquivos cujos links não puderam ser atualizados. */
+  failed: string[]
+}
+
+export interface TrashItem {
+  id: string
+  /** Caminho de origem. */
+  path: string
+  folder: boolean
+  deletedAt: number
+}
 
 export interface Platform {
   pickVault(): Promise<string | null>
@@ -37,6 +56,19 @@ export interface Platform {
   readFile(path: string): Promise<FileContent>
   /** Só grava se o arquivo ainda tiver o hash esperado. */
   writeFile(path: string, text: string, expectedHash: string): Promise<WriteResult>
+  /** Cria uma nota ou um canvas. Se o nome estiver em uso, ganha um número. Devolve o caminho criado. */
+  createFile(path: string): Promise<string>
+  createFolder(parent: string): Promise<string>
+  duplicate(path: string): Promise<string>
+  /** Renomeia ou move um arquivo ou uma pasta e atualiza os links. */
+  move(from: string, to: string): Promise<MoveResult>
+  /** Devolve o identificador do item na lixeira. */
+  trash(path: string): Promise<string>
+  listTrash(): Promise<TrashItem[]>
+  restore(id: string): Promise<string>
+  /** Apaga de vez. */
+  purge(ids: string[]): Promise<void>
+  showInFolder(path: string): Promise<void>
   search(query: string): Promise<SearchResult>
   backlinks(path: string): Promise<string[]>
   onVaultEvent(listener: (event: VaultEvent) => void): () => void

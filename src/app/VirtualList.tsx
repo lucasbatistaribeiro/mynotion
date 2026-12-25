@@ -2,8 +2,16 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 
 const MARGIN = 10
 
+interface Props<T> {
+  items: T[]
+  rowHeight: number
+  render(item: T): ReactNode
+  /** Traz esta linha para a tela quando ela muda. */
+  show?: number
+}
+
 /** Lista que monta só as linhas visíveis. */
-export function VirtualList<T>({ items, rowHeight, render }: { items: T[]; rowHeight: number; render(item: T): ReactNode }) {
+export function VirtualList<T>({ items, rowHeight, render, show = -1 }: Props<T>) {
   const box = useRef<HTMLDivElement>(null)
   const [top, setTop] = useState(0)
   const [height, setHeight] = useState(600)
@@ -12,6 +20,12 @@ export function VirtualList<T>({ items, rowHeight, render }: { items: T[]; rowHe
     observer.observe(box.current!)
     return () => observer.disconnect()
   }, [])
+  useLayoutEffect(() => {
+    if (show < 0) return
+    const list = box.current!
+    const y = show * rowHeight
+    if (y < list.scrollTop || y + rowHeight > list.scrollTop + list.clientHeight) list.scrollTop = y - list.clientHeight / 2
+  }, [show, rowHeight])
   const first = Math.max(0, Math.floor(top / rowHeight) - MARGIN)
   const last = Math.min(items.length, Math.ceil((top + height) / rowHeight) + MARGIN)
   return (

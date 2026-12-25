@@ -1,0 +1,65 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+
+export type MenuItem = { label: string; run(): void; danger?: boolean; checked?: boolean } | 'line'
+export interface MenuState {
+  x: number
+  y: number
+  items: MenuItem[]
+}
+
+export function Menu({ x, y, items, onClose }: MenuState & { onClose(): void }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [place, setPlace] = useState({ left: x, top: y })
+
+  useLayoutEffect(() => {
+    const { width, height } = box.current!.getBoundingClientRect()
+    setPlace({ left: Math.max(4, Math.min(x, innerWidth - width - 4)), top: Math.max(4, Math.min(y, innerHeight - height - 4)) })
+    box.current!.querySelector('button')?.focus()
+  }, [x, y])
+
+  useEffect(() => {
+    const outside = (event: PointerEvent) => !box.current?.contains(event.target as Node) && onClose()
+    window.addEventListener('pointerdown', outside, true)
+    window.addEventListener('blur', onClose)
+    return () => {
+      window.removeEventListener('pointerdown', outside, true)
+      window.removeEventListener('blur', onClose)
+    }
+  }, [onClose])
+
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      event.preventDefault()
+      return onClose()
+    }
+    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
+    if (!step) return
+    event.preventDefault()
+    const buttons = [...box.current!.querySelectorAll('button')]
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    buttons[(at + step + buttons.length) % buttons.length].focus()
+  }
+
+  return (
+    <div className="menu" role="menu" ref={box} style={place} onKeyDown={onKeyDown}>
+      {items.map((item, i) =>
+        item === 'line' ? (
+          <hr key={i} />
+        ) : (
+          <button
+            key={item.label}
+            role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+            aria-checked={item.checked}
+            className={item.danger ? 'danger' : undefined}
+            onClick={() => {
+              onClose()
+              item.run()
+            }}
+          >
+            {item.label}
+          </button>
+        )
+      )}
+    </div>
+  )
+}

@@ -10,7 +10,9 @@ import { mkdir, readdir, rm, stat } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
 import { ATTACHMENT, type Couch, type FileKind, type RemoteFile, SyncError } from '../../src/sync/couch'
 import { mergeCanvas, mergeText } from '../../src/sync/merge'
+import { invalidPath } from '../../src/vault/names'
 import { isTemp, readIfExists, renameWithRetry, replaceFile, resolveInVault, sha } from '../files'
+import { moveToTrash } from '../vault-files'
 import { keyOf, type Row, SyncState } from './state'
 
 export interface SyncReport {
@@ -53,16 +55,6 @@ export const MAX_SIZE = 20 * 1024 * 1024
 
 const kindOf = (path: string): FileKind => (/\.md$/i.test(path) ? 'text' : /\.canvas$/i.test(path) ? 'canvas' : 'binary')
 const isUtf8 = (data: Buffer) => Buffer.from(data.toString('utf8'), 'utf8').equals(data)
-const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i
-
-/** Nomes que o Windows não aceita. No Android valem as mesmas regras, para o cofre funcionar nos dois. */
-export function invalidPath(path: unknown): boolean {
-  return (
-    typeof path !== 'string' ||
-    path.split('/').some((part) => !part || /^\.|[\\:*?"<>|\0-\x1f]|[. ]$/.test(part) || RESERVED.test(part) || part.length > 200)
-  )
-}
-
 /** Espera todas terminarem, mesmo se uma falhar, para nada continuar gravando depois do erro. */
 async function inParallel<T>(items: T[], task: (item: T) => Promise<void>) {
   const queue = [...items]
@@ -393,10 +385,7 @@ export class SyncEngine {
     const local = await this.read(row.path)
     if (!local) return this.state.remove(row.id)
     if (local.hash === row.hash || (row.sentHash && local.hash === row.sentHash)) {
-      const folder = `${new Date().toISOString().replace(/[:.]/g, '-')} ${randomUUID().slice(0, 8)}`
-      const trash = join(this.root, '.mynotion/trash', folder, row.path)
-      await mkdir(dirname(trash), { recursive: true })
-      await renameWithRetry(await resolveInVault(this.root, row.path), trash)
+      await moveToTrash(this.root, row.path)
       this.state.remove(row.id)
       this.report.received++
       return

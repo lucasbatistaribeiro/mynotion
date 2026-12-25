@@ -46,7 +46,8 @@ export function Editor({ file, preview }: { file: OpenFile; preview: PreviewOpti
         ]
       })
     })
-    view.focus()
+    // Numa nota nova, o título é escrito primeiro.
+    if (!document.activeElement?.closest('.name-input')) view.focus()
     return () => {
       void file.flush()
       view.destroy()

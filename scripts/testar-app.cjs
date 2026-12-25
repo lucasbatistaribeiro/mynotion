@@ -80,6 +80,10 @@ async function main() {
   await sleep(300)
   check('HTML de uma nota não executa código', (await run(`window.invadido === undefined && !document.querySelector('.card [onerror], .card script')`)))
   check('abrir um canvas não altera o arquivo', read('Quadro.canvas') === before.canvas)
+  // O quadro se ajusta à tela ao abrir. Antes disso, os movimentos do mouse chegam juntos e não viram arraste.
+  await waitFor(`!document.querySelector('.react-flow__viewport').style.transform.startsWith('translate(0px, 0px)')`, 'canvas ajustado')
+  const frame = () => run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))')
+  await frame()
   const point = JSON.parse(
     await run(`JSON.stringify((() => { const r = [...document.querySelectorAll('.card')].find((c) => c.textContent.includes('Olá')).getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) } })())`)
   )
@@ -87,7 +91,7 @@ async function main() {
   mouse('mouseDown', point.x, point.y)
   for (let i = 1; i <= 10; i++) {
     mouse('mouseMove', point.x + i * 5, point.y + i * 3)
-    await sleep(16)
+    await frame()
   }
   mouse('mouseUp', point.x + 50, point.y + 30)
   await until(() => read('Quadro.canvas') !== before.canvas, 'gravar canvas').catch(() => {})

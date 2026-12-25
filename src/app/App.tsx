@@ -4,18 +4,40 @@ import { Editor } from '../editor/Editor'
 import { type FileEntry, platform } from '../platform'
 import { LinkResolver } from '../vault/links'
 import { OpenFile, type SaveStatus } from '../vault/open-file'
-import { FileTree } from './FileTree'
+import { baseOf, folderOf, joinPath, movedPath, titleOf } from '../vault/names'
+import { MoveDialog, TrashDialog } from './dialogs'
+import { FileTree, type Sort, SORTS, type TreeItem } from './FileTree'
+import { CollapseIcon, MoreIcon, NewCanvasIcon, NewFolderIcon, NewNoteIcon, SortIcon, TrashIcon } from './icons'
+import { Menu, type MenuState } from './Menu'
+import { NameInput } from './NameInput'
 import { SearchPanel } from './SearchPanel'
 
-const nameOf = (path: string) => path.replace(/^.*[\\/]/, '').replace(/\.md$/i, '')
+const vaultName = (path: string) => path.replace(/^.*[\\/]/, '')
 const messageOf = (error: unknown) =>
   (error instanceof Error ? error.message : String(error)).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
+const TOAST_TIME = 8000
 
 const SYNC_TEXT = { syncing: 'Sincronizando…', synced: 'Sincronizado', offline: 'Sem internet', error: 'Erro ao sincronizar' }
 
 export function App() {
   const [vault, setVault] = useState<string | null>(null)
   const [files, setFiles] = useState<FileEntry[]>([])
+  const [folders, setFolders] = useState<string[]>([])
+  const [openFolders, setOpenFolders] = useState<ReadonlySet<string>>(new Set())
+  const [selected, setSelected] = useState<TreeItem | null>(null)
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [editingTitle, setEditingTitle] = useState(false)
+  const [sort, setSort] = useState<Sort>(() => {
+    const saved = localStorage.getItem('ordem')
+    return saved && saved in SORTS ? (saved as Sort) : 'name'
+  })
+  const [menu, setMenu] = useState<MenuState | null>(null)
+  const [moving, setMoving] = useState<TreeItem | null>(null)
+  const [showTrash, setShowTrash] = useState(false)
+  const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
+  const [openPathNow, setOpenPathNow] = useState<string | null>(null)
   const [panel, setPanel] = useState<'files' | 'search'>('files')
   const [index, setIndex] = useState<{ busy: boolean; text: string }>({ busy: true, text: '' })
   const [open, setOpen] = useState<OpenFile | null>(null)
@@ -31,7 +53,9 @@ export function App() {
     current.current = file
     if (file) file.onStatus = setStatus
     setStatus('saved')
+    setEditingTitle(false)
     setOpen(file)
+    setOpenPathNow(file?.path ?? null)
   }, [])
 
   const load = useCallback(
@@ -55,7 +79,7 @@ export function App() {
     (path: string) => {
       if (path === current.current?.path) return
       if (/\.(md|canvas)$/i.test(path)) void load(path)
-      else setError(`Ainda não dá para abrir ${nameOf(path)} no app.`)
+      else setError(`Ainda não dá para abrir ${titleOf(path)} no app.`)
     },
     [load]
   )
@@ -69,13 +93,25 @@ export function App() {
 
   useEffect(() => {
     const stop = platform.onVaultEvent((event) => {
-      if (event.type === 'files') setFiles(event.files)
+      if (event.type === 'files') {
+        setFiles(event.files)
+        setFolders(event.folders)
+      } else if (event.type === 'moved') {
+        const { from, to } = event
+        const file = current.current
+        if (file) {
+          file.path = movedPath(file.path, from, to)
+          setOpenPathNow(file.path)
+        }
+        setOpenFolders((open) => new Set([...open].map((path) => movedPath(path, from, to))))
+        setSelected((item) => item && { ...item, path: movedPath(item.path, from, to) })
+      }
       else if (event.type === 'progress') setIndex({ busy: true, text: `Indexando ${event.done} de ${event.total}` })
       else if (event.type === 'ready')
         setIndex({ busy: false, text: `${event.total} arquivos, ${event.indexed} lidos em ${event.ms} ms` })
       else if (event.type === 'sync') {
         setSync({ text: SYNC_TEXT[event.state], detail: event.message })
-        if (event.copies?.length) setError(`Duas versões mudaram o mesmo trecho. A outra foi salva em ${event.copies.map(nameOf).join(', ')}.`)
+        if (event.copies?.length) setError(`Duas versões mudaram o mesmo trecho. A outra foi salva em ${event.copies.map(titleOf).join(', ')}.`)
       } else if (event.type === 'error') setError(event.message)
       else if (event.type === 'changed') {
         const file = current.current
@@ -87,7 +123,7 @@ export function App() {
             if (file.dirty) void file.flush()
             else void reload()
           },
-          () => current.current === file && setError(`${nameOf(file.path)} foi apagado ou movido fora do app.`)
+          () => current.current === file && setError(`${titleOf(file.path)} foi apagado ou movido fora do app.`)
         )
       }
     })
@@ -107,15 +143,154 @@ export function App() {
 
   useEffect(() => {
     setBacklinks([])
-    if (!open || index.busy) return
+    if (!openPathNow || index.busy) return
     let active = true
-    platform.backlinks(open.path).then((paths) => active && setBacklinks(paths), () => {})
+    platform.backlinks(openPathNow).then((paths) => active && setBacklinks(paths), () => {})
     return () => {
       active = false
     }
-  }, [open, index.busy])
+  }, [openPathNow, index.busy, files])
 
-  const links = useMemo(() => new LinkResolver(files), [files])
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(null), TOAST_TIME)
+    return () => clearTimeout(timer)
+  }, [toast])
+
+  /** Grava a nota aberta e então altera a pasta. Devolve o motivo se não deu certo. */
+  const act = useCallback(async (task: () => Promise<void>): Promise<string | null> => {
+    await current.current?.flush()
+    if (current.current?.dirty) return 'A nota aberta ainda tem texto não salvo. Resolva isso antes.'
+    try {
+      await task()
+      return null
+    } catch (e) {
+      return messageOf(e)
+    }
+  }, [])
+  const run = useCallback(
+    async (task: () => Promise<void>) => {
+      setError('')
+      const problem = await act(task)
+      if (problem) setError(problem)
+    },
+    [act]
+  )
+
+  const reveal = useCallback((folder: string) => {
+    setOpenFolders((open) => {
+      const next = new Set(open)
+      for (let path = folder; path; path = folderOf(path)) next.add(path)
+      return next
+    })
+  }, [])
+
+  /** Cria e abre, com o título pronto para ser escrito. */
+  const create = useCallback(
+    (path: string, nameIt = true) =>
+      run(async () => {
+        const created = await platform.createFile(path)
+        reveal(folderOf(created))
+        await load(created)
+        setSelected({ path: created, folder: false })
+        if (nameIt && current.current?.path === created) setEditingTitle(true)
+      }),
+    [run, reveal, load]
+  )
+  const folderHere = selected ? (selected.folder ? selected.path : folderOf(selected.path)) : folderOf(openPathNow ?? '')
+  const createNote = (folder: string) => void create(joinPath(folder, 'Sem título.md'))
+  const createCanvas = (folder: string) => void create(joinPath(folder, 'Sem título.canvas'))
+  const createFolder = (folder: string) =>
+    void run(async () => {
+      const created = await platform.createFolder(folder)
+      reveal(folder)
+      setPanel('files')
+      setSelected({ path: created, folder: true })
+      setRenaming(created)
+    })
+
+  const moveTo = async (from: string, to: string) => {
+    if (from === to) return
+    const { updated, failed } = await platform.move(from, to)
+    if (failed.length) setError(`Os links não puderam ser atualizados em: ${failed.map(titleOf).join(', ')}.`)
+    if (updated) setToast({ text: `Links atualizados em ${plural(updated, 'arquivo', 'arquivos')}.` })
+  }
+  const rename = (item: TreeItem, name: string) => {
+    // A extensão não aparece e não muda. Em arquivos que não são nota nem canvas, ela faz parte do nome.
+    const extension = item.folder ? '' : baseOf(item.path).slice(titleOf(item.path).length)
+    return act(() => moveTo(item.path, joinPath(folderOf(item.path), name + extension)))
+  }
+  const moveInto = (from: string, folder: string) =>
+    void run(async () => {
+      await moveTo(from, joinPath(folder, baseOf(from)))
+      reveal(folder)
+    })
+
+  const restore = async (id: string) => {
+    const path = await platform.restore(id)
+    reveal(folderOf(path))
+    setToast({ text: `${titleOf(path)} voltou para ${folderOf(path) || 'a raiz do cofre'}.` })
+  }
+  const trash = (item: TreeItem) =>
+    void run(async () => {
+      const id = await platform.trash(item.path)
+      const file = current.current
+      if (file && movedPath(file.path, item.path, '') !== file.path) show(null)
+      setSelected(null)
+      setToast({ text: `${titleOf(item.path)} foi para a lixeira.`, undo: () => void run(() => restore(id)) })
+    })
+
+  const itemMenu = (item: TreeItem, renameIt: () => void): MenuState['items'] => [
+    ...(item.folder
+      ? ([
+          { label: 'Nova nota', run: () => createNote(item.path) },
+          { label: 'Novo canvas', run: () => createCanvas(item.path) },
+          { label: 'Nova pasta', run: () => createFolder(item.path) },
+          'line'
+        ] as const)
+      : []),
+    { label: 'Renomear', run: renameIt },
+    { label: 'Mover para…', run: () => setMoving(item) },
+    ...(item.folder ? [] : [{ label: 'Duplicar', run: () => void run(async () => void (await platform.duplicate(item.path))) }]),
+    { label: 'Mostrar na pasta', run: () => void run(() => platform.showInFolder(item.path)) },
+    'line',
+    { label: 'Excluir', run: () => trash(item), danger: true }
+  ]
+  const treeMenu = (event: React.MouseEvent, item: TreeItem | null) => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (item) setSelected(item)
+    const items = item
+      ? itemMenu(item, () => setRenaming(item.path))
+      : [
+          { label: 'Nova nota', run: () => createNote('') },
+          { label: 'Novo canvas', run: () => createCanvas('') },
+          { label: 'Nova pasta', run: () => createFolder('') }
+        ]
+    setMenu({ x: event.clientX, y: event.clientY, items })
+  }
+  const below = (event: React.MouseEvent) => {
+    const { left, bottom } = event.currentTarget.getBoundingClientRect()
+    return { x: left, y: bottom + 4 }
+  }
+  const closeMenu = useCallback(() => setMenu(null), [])
+
+  const onShortcut = (event: KeyboardEvent) => {
+    if (event.ctrlKey && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'n') createNote(folderHere)
+    else if (event.key === 'F2' && open) setEditingTitle(true)
+    else return
+    event.preventDefault()
+  }
+  const shortcut = useRef(onShortcut)
+  shortcut.current = onShortcut
+  useEffect(() => {
+    if (!vault) return
+    const listener = (event: KeyboardEvent) => shortcut.current(event)
+    window.addEventListener('keydown', listener)
+    return () => window.removeEventListener('keydown', listener)
+  }, [vault])
+
+  const links = useMemo(() => new LinkResolver(files.map((file) => file.path)), [files])
   const preview = useMemo(
     () => ({
       imageUrl: (target: string) => {
@@ -127,10 +302,14 @@ export function App() {
         if (/^https?:\/\//i.test(target)) return void window.open(target)
         const path = links.resolve(target)
         if (path) openPath(path)
-        else setError(`A nota "${target}" ainda não existe.`)
+        else {
+          const name = target.split('#')[0].trim().replace(/\.md$/i, '')
+          if (/\.(png|jpe?g|gif|webp|svg|pdf|canvas)$/i.test(name)) setError(`${name} não está no cofre.`)
+          else if (name) void create(`${name}.md`, false)
+        }
       }
     }),
-    [links, openPath]
+    [links, openPath, create]
   )
 
   const pick = async () => {
@@ -141,6 +320,9 @@ export function App() {
       if (!path) return
       show(null)
       setError('')
+      setOpenFolders(new Set())
+      setSelected(null)
+      setToast(null)
       setVault(path)
     } catch (e) {
       setError(messageOf(e))
@@ -175,18 +357,112 @@ export function App() {
           </button>
         </nav>
         {panel === 'files' ? (
-          <FileTree files={files} current={open?.path} onOpen={openPath} />
+          <>
+            <div className="toolbar">
+              <button className="icon" title="Nova nota (Ctrl+N)" aria-label="Nova nota" onClick={() => createNote(folderHere)}>
+                <NewNoteIcon />
+              </button>
+              <button className="icon" title="Novo canvas" aria-label="Novo canvas" onClick={() => createCanvas(folderHere)}>
+                <NewCanvasIcon />
+              </button>
+              <button className="icon" title="Nova pasta" aria-label="Nova pasta" onClick={() => createFolder(folderHere)}>
+                <NewFolderIcon />
+              </button>
+              <button
+                className="icon"
+                title="Ordenar"
+                aria-label="Ordenar"
+                aria-haspopup="menu"
+                onClick={(event) =>
+                  setMenu({
+                    ...below(event),
+                    items: (Object.keys(SORTS) as Sort[]).map((key) => ({
+                      label: SORTS[key],
+                      checked: key === sort,
+                      run: () => {
+                        localStorage.setItem('ordem', key)
+                        setSort(key)
+                      }
+                    }))
+                  })
+                }
+              >
+                <SortIcon />
+              </button>
+              <button className="icon" title="Recolher tudo" aria-label="Recolher tudo" onClick={() => setOpenFolders(new Set())}>
+                <CollapseIcon />
+              </button>
+            </div>
+            <FileTree
+              files={files}
+              folders={folders}
+              sort={sort}
+              open={openFolders}
+              current={openPathNow ?? undefined}
+              selected={selected?.path}
+              renaming={renaming}
+              onToggle={(path) =>
+                setOpenFolders((open) => {
+                  const next = new Set(open)
+                  if (!next.delete(path)) next.add(path)
+                  return next
+                })
+              }
+              onSelect={setSelected}
+              onOpen={openPath}
+              onMenu={treeMenu}
+              onRename={(item) => setRenaming(item?.path ?? null)}
+              onSubmitName={rename}
+              onTrash={trash}
+              onMove={moveInto}
+            />
+          </>
         ) : (
           <SearchPanel indexing={index.busy} onOpen={openPath} />
         )}
-        <button className="vault" onClick={pick} title={`${vault}\nTrocar de cofre`}>
-          {nameOf(vault)}
+        <div className="side-foot">
+        <button className="vault ellipsis" onClick={pick} title={`${vault}\nTrocar de cofre`}>
+          {vaultName(vault)}
         </button>
+        <button className="icon" title="Lixeira" aria-label="Lixeira" onClick={() => setShowTrash(true)}>
+          <TrashIcon />
+        </button>
+        </div>
       </aside>
       <main>
         <header>
-          <span className="ellipsis">{open ? nameOf(open.path) : ''}</span>
-          {open && <span className="save-status">{statusText}</span>}
+          {open && openPathNow && editingTitle ? (
+            <NameInput
+              name={titleOf(openPathNow)}
+              label="Título"
+              onSubmit={(name) => rename({ path: openPathNow, folder: false }, name)}
+              onClose={() => {
+                setEditingTitle(false)
+                document.querySelector<HTMLElement>('.cm-content')?.focus()
+              }}
+            />
+          ) : (
+            open &&
+            openPathNow && (
+              <button className="title ellipsis" title={`${openPathNow}\nRenomear (F2)`} onClick={() => setEditingTitle(true)}>
+                {titleOf(openPathNow)}
+              </button>
+            )
+          )}
+          {open && openPathNow && (
+            <span className="header-end">
+              <span className="save-status">{statusText}</span>
+              <button
+                className="icon"
+                title="Mais opções"
+                aria-label="Mais opções"
+                aria-haspopup="menu"
+                onClick={(event) => setMenu({ ...below(event), items: itemMenu({ path: openPathNow, folder: false }, () => setEditingTitle(true)) })}
+              >
+                <MoreIcon />
+              </button>
+            </span>
+          )}
         </header>
         {error && (
           <div className="notice" role="alert">
@@ -217,9 +493,38 @@ export function App() {
               {sync.text}
             </span>
           )}
-          {open && <span title={backlinks.map(nameOf).join('\n')}>{backlinks.length} links inversos</span>}
+          {open && <span title={backlinks.map(titleOf).join('\n')}>{backlinks.length} links inversos</span>}
         </footer>
       </main>
+      {menu && <Menu {...menu} onClose={closeMenu} />}
+      {moving && (
+        <MoveDialog
+          item={moving}
+          folders={folders}
+          onClose={() => setMoving(null)}
+          onMove={(folder) => {
+            setMoving(null)
+            moveInto(moving.path, folder)
+          }}
+        />
+      )}
+      {showTrash && <TrashDialog onClose={() => setShowTrash(false)} onRestore={(item) => act(() => restore(item.id))} />}
+      {toast && (
+        <div className="toast" role="status">
+          <span>{toast.text}</span>
+          {toast.undo && (
+            <button
+              onClick={() => {
+                setToast(null)
+                toast.undo?.()
+              }}
+            >
+              Desfazer
+            </button>
+          )}
+          <button onClick={() => setToast(null)}>Fechar</button>
+        </div>
+      )}
     </div>
   )
 }

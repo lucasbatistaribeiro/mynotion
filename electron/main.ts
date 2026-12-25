@@ -3,10 +3,13 @@ import { type FSWatcher, mkdirSync, watch } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, protocol, shell, utilityProcess, type UtilityProcess } from 'electron'
-import type { VaultEvent } from '../src/platform/types'
+import type { MoveResult, VaultEvent } from '../src/platform/types'
+import { LinkUpdater } from '../src/vault/links'
+import { movedPath } from '../src/vault/names'
 import { readText, resolveInVault, writeText } from './files'
-import type { IndexerMessage, IndexerRequest } from './indexer'
+import type { IndexerMessage, IndexerRequest, Linking } from './indexer'
 import type { SyncMessage, SyncRequest } from './sync'
+import { createFile, createFolder, duplicate, listTrash, moveItem, moveToTrash, purge, restore } from './vault-files'
 
 const IMAGES: Record<string, string> = {
   '.png': 'image/png',
@@ -119,13 +122,76 @@ function currentVault() {
   return vault
 }
 
-function ask(request: { type: 'search'; query: string } | { type: 'backlinks'; path: string }) {
+type Question =
+  | { type: 'search'; query: string }
+  | { type: 'backlinks'; path: string }
+  | { type: 'linking'; from: string; to: string }
+
+function ask(request: Question) {
   const { indexer } = currentVault()
   const id = ++nextId
   return new Promise((resolve, reject) => {
     waiting.set(id, { resolve, reject })
     indexer.postMessage({ ...request, id })
   })
+}
+
+let changes: Promise<unknown> = Promise.resolve()
+
+/** Uma alteração na pasta por vez. O app espera por elas antes de fechar. */
+function change<T>(task: (root: string) => Promise<T>): Promise<T> {
+  const { root } = currentVault()
+  const result = changes.then(() => {
+    if (vault?.root !== root) throw new Error('Cofre fechado')
+    return task(root)
+  })
+  const done = result.catch(() => {}).finally(() => writes.delete(done))
+  changes = done
+  writes.add(done)
+  return result
+}
+
+async function move(root: string, from: string, to: string): Promise<MoveResult> {
+  await resolveInVault(root, from)
+  await resolveInVault(root, to)
+  if (from === to) return { path: to, updated: 0, failed: [] }
+  const { indexer } = currentVault()
+  const { paths, sources } = (await ask({ type: 'linking', from, to })) as Linking
+  await moveItem(root, from, to)
+  emit({ type: 'moved', from, to })
+  indexer.postMessage({ type: 'move', from, to } satisfies IndexerRequest)
+
+  const updater = new LinkUpdater(paths, from, to)
+  const updated: string[] = []
+  const failed: string[] = []
+  const queue = sources.map((source) => movedPath(source, from, to))
+  await Promise.all(
+    Array.from({ length: 16 }, async () => {
+      for (let path; (path = queue.pop()) !== undefined; ) {
+        try {
+          if (await updateLinks(root, path, updater)) updated.push(path)
+        } catch {
+          failed.push(path)
+        }
+      }
+    })
+  )
+  indexer.postMessage({ type: 'paths', paths: updated } satisfies IndexerRequest)
+  // O aviso do sistema demora e pode chegar com um caminho que já mudou de novo.
+  if (updated.length) emit({ type: 'changed', paths: updated })
+  return { path: to, updated: updated.length, failed }
+}
+
+async function updateLinks(root: string, path: string, updater: LinkUpdater): Promise<boolean> {
+  const file = await resolveInVault(root, path)
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { text, hash } = await readText(file)
+    const next = /\.canvas$/i.test(path) ? updater.canvas(text) : updater.note(text)
+    if (next === text) return false
+    // Se outro programa gravou enquanto isso, lê de novo.
+    if ((await writeText(file, next, hash)).ok) return true
+  }
+  throw new Error('O arquivo não para de mudar')
 }
 
 function registerHandlers() {
@@ -135,16 +201,25 @@ function registerHandlers() {
     return result.canceled ? null : openVault(result.filePaths[0])
   })
   ipcMain.handle('file:read', async (_, path: unknown) => readText(await resolveInVault(currentVault().root, path)))
-  ipcMain.handle('file:write', (_, path: unknown, text: string, hash: string) => {
-    const { root } = currentVault()
-    const write = resolveInVault(root, path).then((file) => {
+  ipcMain.handle('file:write', (_, path: unknown, text: string, hash: string) =>
+    change(async (root) => {
+      const file = await resolveInVault(root, path)
       if (!/\.(md|canvas)$/i.test(file)) throw new Error('Só notas e canvas podem ser editados')
-      return writeText(file, text, hash)
+      const result = await writeText(file, text, hash)
+      // Sem esperar o aviso do sistema, para os links novos já contarem se algo for renomeado agora.
+      vault?.indexer.postMessage({ type: 'paths', paths: [path as string] } satisfies IndexerRequest)
+      return result
     })
-    const done = write.catch(() => {}).finally(() => writes.delete(done))
-    writes.add(done)
-    return write
-  })
+  )
+  ipcMain.handle('file:create', (_, path: unknown) => change((root) => createFile(root, String(path))))
+  ipcMain.handle('folder:create', (_, parent: unknown) => change((root) => createFolder(root, String(parent))))
+  ipcMain.handle('file:duplicate', (_, path: unknown) => change((root) => duplicate(root, String(path))))
+  ipcMain.handle('item:move', (_, from: unknown, to: unknown) => change((root) => move(root, String(from), String(to))))
+  ipcMain.handle('item:trash', (_, path: unknown) => change((root) => moveToTrash(root, String(path))))
+  ipcMain.handle('trash:list', () => listTrash(currentVault().root))
+  ipcMain.handle('trash:restore', (_, id: unknown) => change((root) => restore(root, id)))
+  ipcMain.handle('trash:purge', (_, ids: unknown) => change((root) => purge(root, ids)))
+  ipcMain.handle('item:show', async (_, path: unknown) => shell.showItemInFolder(await resolveInVault(currentVault().root, path)))
   ipcMain.handle('index:search', (_, query: unknown) => ask({ type: 'search', query: String(query) }))
   ipcMain.handle('index:backlinks', (_, path: unknown) => ask({ type: 'backlinks', path: String(path) }))
 
