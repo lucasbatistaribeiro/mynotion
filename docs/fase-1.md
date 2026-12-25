@@ -8,7 +8,7 @@ A meta é usar o app no dia a dia, só com cofres locais. Cada parte entra num P
 | 2. Interface | Abas, painel direito, busca rápida, paleta de comandos e cofres recentes | Pronta |
 | 3. Editor | Propriedades, menu `/`, sugestões ao digitar `[[` e colar imagens | Pronta |
 | 4. Canvas | Criar cartões, setas e grupos, desfazer e refazer | Pronta |
-| 5. Acabamento | Tema claro, configurações e instalador | A fazer |
+| 5. Acabamento | Tema claro, configurações e instalador | Pronta |
 
 ## Arquivos
 
@@ -59,7 +59,7 @@ Para criar um cofre, por enquanto, crie uma pasta vazia na janela de "Abrir past
 - **Menu `/`:** títulos, listas, tarefas, citação, tabela, código, linha divisória, link, imagem ou arquivo, propriedade e data de hoje.
 - **Links:** `[[` sugere notas e canvas, e `![[` também sugere imagens. `[[Nota#` sugere os títulos dela. Clicar nesse link leva ao título.
 - **Tags:** `#` e uma letra sugerem as tags do cofre.
-- **Imagens e arquivos:** cole, arraste ou escolha pelo menu `/`. Uma cópia vai para `Anexos/` e o link entra no texto. Nomes repetidos ganham um número. O limite é de 200 MB por arquivo.
+- **Imagens e arquivos:** cole, arraste ou escolha pelo menu `/`. Uma cópia vai para a pasta de anexos e o link entra no texto. Nomes repetidos ganham um número. O limite é de 200 MB por arquivo.
 - **Formatação:** `Ctrl+B` para negrito e `Ctrl+I` para itálico.
 - **Rodapé:** palavras, caracteres e links inversos.
 
@@ -70,13 +70,13 @@ Para criar um cofre, por enquanto, crie uma pasta vazia na janela de "Abrir past
 - Se o YAML tiver um erro, ele aparece como texto, com um aviso, e o app não o altera.
 - Com o painel na tela, apagar todo o texto da nota não apaga as propriedades.
 
-A pasta de anexos ainda é sempre `Anexos/`. A escolha dela entra na parte 5, com as configurações.
+A pasta de anexos começa como `Anexos/` e muda nas [configurações](#configurações).
 
 ## Canvas
 
 - **Cartões de texto:** dois cliques no quadro, ou pela barra de baixo. O texto usa o mesmo editor das notas, com menu `/` e sugestões.
 - **Cartões de nota:** pela barra, pelo botão direito ou arrastando da árvore. Dois cliques editam o próprio arquivo da nota. Dois cliques no título abrem a nota.
-- **Imagens e arquivos:** arraste do computador, cole ou escolha pela barra. Uma cópia vai para `Anexos/`.
+- **Imagens e arquivos:** arraste do computador, cole ou escolha pela barra. Uma cópia vai para a pasta de anexos.
 - **Setas:** arraste da borda de um cartão até outro. Se soltar no vazio, nasce um cartão já ligado. Com o botão direito, mude o texto, a cor e as pontas. Arraste uma ponta para religar.
 - **Grupos:** `Ctrl+G` agrupa os escolhidos. Mover um grupo leva o que está inteiro dentro dele. Remover um grupo mantém os cartões.
 - **Vários de uma vez:** arraste no vazio ou use `Shift`+clique. Dá para alinhar, colorir, duplicar, copiar e colar, também entre canvas.
@@ -101,3 +101,35 @@ Com 500 cartões:
 | Digitar num cartão | 7 ms por tecla; pior caso, 38 ms |
 
 Um cartão de link mostra só o endereço.
+
+## Configurações
+
+Abrem com `Ctrl+,`, pelo rodapé do painel esquerdo ou pela paleta. Tudo vale na hora.
+
+| Configuração | Opções | Onde fica |
+|---|---|---|
+| **Tema** | Escuro, claro ou igual ao Windows | Neste computador |
+| **Fonte das notas** | Padrão, com serifa ou monoespaçada | No cofre |
+| **Largura do texto** | Estreita, normal, larga ou toda a janela | No cofre |
+| **Pasta de anexos** | Qualquer pasta do cofre | No cofre |
+| **Criar notas novas** | Na pasta em uso ou numa pasta fixa | No cofre |
+| **Atualizar links** | Corrigir ou não os links ao renomear | No cofre |
+| **Verificar a ortografia** | Desligada, português, inglês ou os dois | No cofre |
+
+- As do cofre ficam em `.mynotion/settings.json`. Se esse arquivo tiver um erro, valem os valores padrão e o app não grava por cima.
+- Se a pasta de anexos ou a de notas novas for renomeada no app, a configuração acompanha.
+- **Ortografia:** o botão direito na palavra mostra as sugestões. O dicionário pode ser baixado da internet, do servidor do Chromium. Com os dois idiomas ligados, as sugestões vêm só em inglês.
+- **Tamanho do texto:** muda com o zoom do app, `Ctrl` `+` e `Ctrl` `-`.
+
+O app também lembra o tamanho e a posição da janela. Abrir o app de novo traz a janela que já existe, para dois programas não gravarem no mesmo cofre.
+
+## Instalador
+
+`npm run instalador` cria `dist/mynotion-<versão>-instalador.exe`, com cerca de 115 MB.
+
+- Instala só para o seu usuário do Windows, sem pedir senha de administrador, e cria os atalhos.
+- **Aviso do Windows:** o instalador não tem assinatura digital, que é paga. Por isso o SmartScreen pode avisar na primeira vez. Clique em "Mais informações" e em "Executar assim mesmo".
+- **Atualizar:** gere e rode o instalador da versão nova. O app não se atualiza sozinho.
+- **Desinstalar:** não apaga os cofres nem as preferências.
+
+`node scripts/testar-pacote.mjs` confere o programa empacotado.

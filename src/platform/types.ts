@@ -1,3 +1,5 @@
+import type { VaultSettings } from '../vault/vault-settings'
+
 /** Interface única entre o front-end e o aparelho. O Android terá outra implementação. */
 export interface FileEntry {
   path: string
@@ -60,6 +62,8 @@ export interface TrashItem {
   deletedAt: number
 }
 
+export type Theme = 'system' | 'light' | 'dark'
+
 export interface Platform {
   pickVault(): Promise<string | null>
   /** Abre o último cofre, se ele ainda estiver acessível. */
@@ -92,6 +96,16 @@ export interface Platform {
   search(query: string): Promise<SearchResult>
   backlinks(path: string): Promise<string[]>
   tags(): Promise<TagCount[]>
+  vaultSettings(): Promise<VaultSettings>
+  /** Muda só os campos dados. Devolve todos. */
+  saveVaultSettings(changes: Partial<VaultSettings>): Promise<VaultSettings>
+  /** Abre a pasta do cofre no Explorador de Arquivos. */
+  showVault(): Promise<void>
+  theme(): Promise<Theme>
+  setTheme(theme: Theme): Promise<Theme>
+  version(): Promise<string>
+  /** As licenças dos componentes usados no app. */
+  licenses(): Promise<string>
   onVaultEvent(listener: (event: VaultEvent) => void): () => void
   assetUrl(path: string): string
 }

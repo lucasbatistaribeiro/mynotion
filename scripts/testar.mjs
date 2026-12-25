@@ -120,6 +120,18 @@ writeFileSync(
   Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 )
 
+// Cofre dos testes de configurações.
+const configVault = join(base, 'cofre-config')
+for (const folder of ['Pasta/Entrada', 'Vazia', '.mynotion']) mkdirSync(join(configVault, folder), { recursive: true })
+const configFiles = {
+  'Nota.md': '# Título\n[[Pasta/Alvo]] e `código`\n',
+  'Pasta/Alvo.md': 'alvo\n',
+  'Alvo.md': 'outro com o mesmo nome\n',
+  'Quadro.canvas': interfaceFiles['Quadro.canvas'],
+  '.mynotion/settings.json': '{"doFuturo": {"x": 1}, "font": "não existe"}'
+}
+for (const [name, content] of Object.entries(configFiles)) writeFileSync(join(configVault, name), content)
+
 /** Roda um teste no app e devolve o que ele escreveu. */
 const play = (script, env) =>
   new Promise((done) => {
@@ -135,6 +147,13 @@ const suites = {
   arquivos: () => play('testar-arquivos.cjs', { MYNOTION_COFRE: organize, MYNOTION_DADOS: data('arquivos') }),
   editor: () => play('testar-editor.cjs', { MYNOTION_COFRE: editorVault, MYNOTION_DADOS: data('editor') }),
   canvas: () => play('testar-canvas.cjs', { MYNOTION_COFRE: canvasVault, MYNOTION_DADOS: data('canvas') }),
+  async config() {
+    const env = { MYNOTION_COFRE: configVault, MYNOTION_DADOS: data('config') }
+    const first = await play('testar-config.cjs', env)
+    if (!first.ok) return first
+    const second = await play('testar-config.cjs', { ...env, MYNOTION_ETAPA: '2' })
+    return { text: first.text + second.text, ok: second.ok }
+  },
   async interface() {
     const env = { MYNOTION_OUTRO: otherVault, MYNOTION_DADOS: data('interface') }
     const first = await play('testar-interface.cjs', { ...env, MYNOTION_COFRE: tabsVault })

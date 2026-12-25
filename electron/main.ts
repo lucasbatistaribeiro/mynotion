@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { type FSWatcher, mkdirSync, watch } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, shell, utilityProcess, type UtilityProcess } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, shell, utilityProcess, type UtilityProcess } from 'electron'
 import type { MoveResult, VaultEvent } from '../src/platform/types'
 import { LinkUpdater } from '../src/vault/links'
 import { movedPath } from '../src/vault/names'
@@ -10,6 +10,9 @@ import { readText, resolveInVault, writeText } from './files'
 import type { IndexerMessage, IndexerRequest, Linking } from './indexer'
 import type { SyncMessage, SyncRequest } from './sync'
 import { forgetVault, isFolder, knownVaults, listVaults, rememberVault } from './vaults'
+import { currentTheme, loadTheme, rememberWindow, setTheme, windowColor, windowPlace } from './preferences'
+import { setSpelling, textMenu } from './spelling'
+import { loadSettings, saveSettings } from './vault-settings'
 import { attach, createFile, createFolder, duplicate, listTrash, moveItem, moveToTrash, purge, restore } from './vault-files'
 
 const IMAGES: Record<string, string> = {
@@ -103,6 +106,7 @@ async function openVault(root: string) {
   await rememberVault(root).catch(() => {})
   // Por último: a tela precisa saber que o cofre abriu antes de receber os avisos do índice.
   post({ type: 'open', root, db })
+  setSpelling((await loadSettings(root)).spelling)
   return root
 }
 
@@ -164,8 +168,14 @@ async function move(root: string, from: string, to: string): Promise<MoveResult>
   const { indexer } = currentVault()
   const { paths, sources } = (await ask({ type: 'linking', from, to })) as Linking
   await moveItem(root, from, to)
+  const settings = await loadSettings(root)
+  // As pastas escolhidas nas configurações acompanham a mudança.
+  const { attachmentsFolder, newNotesFolder } = settings
+  const folders = { attachmentsFolder: movedPath(attachmentsFolder, from, to), newNotesFolder: newNotesFolder && movedPath(newNotesFolder, from, to) }
+  if (folders.attachmentsFolder !== attachmentsFolder || folders.newNotesFolder !== newNotesFolder) await saveSettings(root, folders).catch(() => {})
   emit({ type: 'moved', from, to })
   indexer.postMessage({ type: 'move', from, to } satisfies IndexerRequest)
+  if (!settings.updateLinks) return { path: to, updated: 0, failed: [] }
 
   const updater = new LinkUpdater(paths, from, to)
   const updated: string[] = []
@@ -233,7 +243,7 @@ function registerHandlers() {
   ipcMain.handle('file:create', (_, path: unknown) => change((root) => createFile(root, String(path))))
   ipcMain.handle('file:attach', (_, name: unknown, data: unknown) =>
     change(async (root) => {
-      const path = await attach(root, String(name), data)
+      const path = await attach(root, (await loadSettings(root)).attachmentsFolder, String(name), data)
       vault?.indexer.postMessage({ type: 'paths', paths: [path] } satisfies IndexerRequest)
       return path
     })
@@ -250,6 +260,24 @@ function registerHandlers() {
   ipcMain.handle('index:backlinks', (_, path: unknown) => ask({ type: 'backlinks', path: String(path) }))
 
   ipcMain.handle('index:tags', () => ask({ type: 'tags' }))
+  ipcMain.handle('settings:read', () => loadSettings(currentVault().root))
+  ipcMain.handle('settings:save', (_, changes: unknown) =>
+    change(async (root) => {
+      const settings = await saveSettings(root, changes)
+      setSpelling(settings.spelling)
+      return settings
+    })
+  )
+  ipcMain.handle('vault:show', async () => {
+    const problem = await shell.openPath(currentVault().root)
+    if (problem) throw new Error(problem)
+  })
+  ipcMain.handle('theme:read', () => currentTheme())
+  ipcMain.handle('theme:save', (_, theme: unknown) => setTheme(theme))
+  ipcMain.handle('app:version', () => app.getVersion())
+  ipcMain.handle('app:licenses', () =>
+    readFile(join(__dirname, '../licencas.txt'), 'utf8').catch(() => 'A lista é gerada ao compilar o app com npm run build.')
+  )
 
   // Imagens do cofre. O front-end não lê o disco diretamente.
   protocol.handle('cofre', async (request) => {
@@ -265,10 +293,12 @@ function registerHandlers() {
 }
 
 function createWindow() {
+  const place = windowPlace()
   win = new BrowserWindow({
-    width: 1280,
-    height: 820,
-    backgroundColor: '#1e1e1e',
+    ...place.bounds,
+    minWidth: 500,
+    minHeight: 400,
+    backgroundColor: windowColor(),
     autoHideMenuBar: true,
     title: 'mynotion',
     webPreferences: {
@@ -278,6 +308,9 @@ function createWindow() {
       nodeIntegration: false
     }
   })
+  if (place.maximized) win.maximize()
+  win.on('close', () => rememberWindow(win!))
+  textMenu(win)
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
     return { action: 'deny' }
@@ -307,11 +340,23 @@ function createMenu() {
   )
 }
 
-void app.whenReady().then(() => {
+// Duas janelas gravariam no mesmo cofre e no mesmo índice. A segunda só traz a primeira para a frente.
+if (app.requestSingleInstanceLock()) void app.whenReady().then(startApp)
+else app.quit()
+app.on('second-instance', () => {
+  if (!win || win.isDestroyed()) return
+  if (win.isMinimized()) win.restore()
+  win.focus()
+})
+
+function startApp() {
+  loadTheme()
+  nativeTheme.on('updated', () => win && !win.isDestroyed() && win.setBackgroundColor(windowColor()))
+  setSpelling('off')
   createMenu()
   registerHandlers()
   createWindow()
-})
+}
 
 // Espera o que ainda está sendo gravado antes de sair.
 app.on('window-all-closed', async () => {

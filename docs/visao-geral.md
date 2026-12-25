@@ -2,7 +2,7 @@
 
 **mynotion** é um app pessoal de notas para **Windows** que funciona como o Obsidian: as notas são arquivos Markdown dentro de **cofres**, que podem ficar só no aparelho ou sincronizar por um servidor próprio. Também tem **canvas**, um quadro infinito para organizar notas, textos e imagens. O app para **Android** fica para depois do MVP.
 
-> **Status:** fase 0 concluída e [fase 1](fase-1.md) em andamento. Este documento descreve o produto que vamos construir. Por enquanto existe só um [protótipo no Windows](fase-0.md).
+> **Status:** [fase 1](fase-1.md) concluída: o app funciona no Windows com cofres locais. Este documento descreve o produto completo, e a nuvem entra na fase 2.
 
 ## Objetivo
 

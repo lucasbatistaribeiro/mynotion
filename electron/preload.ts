@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { VaultEvent } from '../src/platform/types'
+import type { Theme, VaultEvent } from '../src/platform/types'
+import type { VaultSettings } from '../src/vault/vault-settings'
 
 contextBridge.exposeInMainWorld('mynotion', {
   pickVault: () => ipcRenderer.invoke('vault:pick'),
@@ -23,6 +24,13 @@ contextBridge.exposeInMainWorld('mynotion', {
   search: (query: string) => ipcRenderer.invoke('index:search', query),
   backlinks: (path: string) => ipcRenderer.invoke('index:backlinks', path),
   tags: () => ipcRenderer.invoke('index:tags'),
+  vaultSettings: () => ipcRenderer.invoke('settings:read'),
+  saveVaultSettings: (changes: Partial<VaultSettings>) => ipcRenderer.invoke('settings:save', changes),
+  showVault: () => ipcRenderer.invoke('vault:show'),
+  theme: () => ipcRenderer.invoke('theme:read'),
+  setTheme: (theme: Theme) => ipcRenderer.invoke('theme:save', theme),
+  version: () => ipcRenderer.invoke('app:version'),
+  licenses: () => ipcRenderer.invoke('app:licenses'),
   onVaultEvent: (listener: (event: VaultEvent) => void) => {
     const handler = (_: unknown, event: VaultEvent) => listener(event)
     ipcRenderer.on('vault:event', handler)
