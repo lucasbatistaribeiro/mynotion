@@ -1,6 +1,6 @@
 # Arquitetura
 
-> **Status:** proposta para o escopo de cofres e canvas, ainda sem código. Os pontos de maior risco serão testados na [fase 0](#riscos-e-testes-da-fase-0).
+> **Status:** proposta em teste. Os riscos no Windows já foram medidos num protótipo ([resultados](fase-0.md)). Faltam os de Android e de sincronização.
 
 ## Princípios
 
@@ -71,7 +71,7 @@ O front-end não chama Electron nem Capacitor diretamente. Ele usa uma interface
 | Serviço | Windows (Electron) | Android (Capacitor) |
 |---|---|---|
 | Arquivos | Módulo `fs` do Node, no processo principal | Plugin nativo, talvez próprio, em Kotlin |
-| Observar a pasta | `chokidar` | Conferência ao abrir e ao voltar para a frente |
+| Observar a pasta | `fs.watch` do Node, na pasta inteira | Conferência ao abrir e ao voltar para a frente |
 | SQLite | `better-sqlite3`, em processo separado | `@capacitor-community/sqlite` |
 | Senhas | `safeStorage`, protegido pela conta do Windows | Keystore |
 
@@ -160,7 +160,7 @@ Cada cofre tem um banco SQLite no aparelho, fora da pasta do cofre. Ele não sin
 - **Tela:** a árvore, os resultados, as notas longas e o canvas desenham só o que está visível.
 - **Anexos:** entram no índice pelo nome. O texto dentro de PDFs não é indexado no MVP.
 
-Metas iniciais no Windows, a confirmar na fase 0 com um cofre de 10 mil notas:
+Metas no Windows com um cofre de 10 mil notas, todas atingidas na [fase 0](fase-0.md):
 
 | Ação | Meta |
 |---|---|
@@ -282,6 +282,8 @@ Sincronização não substitui backup: uma exclusão também sincroniza. A lixei
 - **Nomes inválidos:** o app bloqueia caracteres e nomes que o Windows não aceita, também no Android, para o cofre funcionar nos dois.
 
 ## Riscos e testes da fase 0
+
+Os testes de editor, indexação, nota grande e canvas no Windows já passaram. Veja os [resultados](fase-0.md).
 
 | Risco | Teste | Alternativa |
 |---|---|---|

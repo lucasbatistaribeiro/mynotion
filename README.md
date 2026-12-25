@@ -2,7 +2,7 @@
 
 Um app pessoal de notas para **Windows** e **Android** que funciona como o Obsidian: notas em arquivos Markdown, dentro de cofres **locais ou na nuvem**, com links entre notas e **canvas**.
 
-> **Status:** em planejamento. A documentação do produto está pronta; o código ainda não começou.
+> **Status:** fase 0. Há um protótipo no Windows que abre um cofre, edita notas, busca e mostra canvas. Ainda não é para uso no dia a dia.
 
 ## Funcionalidades planejadas (MVP)
 
@@ -54,12 +54,27 @@ Os motivos de cada escolha estão em [docs/arquitetura.md](docs/arquitetura.md).
 |---|---|
 | [Visão geral](docs/visao-geral.md) | Conceitos, funcionalidades, roadmap e custos |
 | [Arquitetura](docs/arquitetura.md) | Stack, formato dos arquivos, sincronização, servidor e riscos |
+| [Fase 0](docs/fase-0.md) | Resultados dos testes técnicos |
 | [Sitemap](docs/sitemap.md) | Telas, painéis, abas, canvas e atalhos |
 | [Jornadas](docs/jornadas.md) | Fluxograma de cada jornada do usuário |
 
 ## Como rodar
 
-O projeto ainda não tem código. A primeira etapa é a [fase 0](docs/arquitetura.md#riscos-e-testes-da-fase-0), com os testes técnicos.
+É preciso ter o Node.js 22 ou mais novo.
+
+```bash
+npm install
+npm run dev
+```
+
+O app pede a pasta de um cofre. Por ser um protótipo, use uma cópia do seu cofre.
+
+| Comando | O que faz |
+|---|---|
+| `npm test` | Compila e testa o app num cofre temporário |
+| `npm run gerar-cofre` | Cria um cofre fictício de 10 mil notas em `.tmp/cofre-teste` |
+| `npm run medir` | Compila e mede o app com esse cofre |
+| `npm run typecheck` | Confere os tipos |
 
 ## Créditos
 
