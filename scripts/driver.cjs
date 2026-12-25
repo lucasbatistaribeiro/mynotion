@@ -15,6 +15,9 @@ async function until(check, what, timeout = 8_000) {
 }
 
 async function start() {
+  // Sem isto, a página para de desenhar quando outra janela cobre a do teste, e o mouse simulado falha.
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+  app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
   require(join(__dirname, '../out/main/main.js'))
   await app.whenReady()
   const win = await until(() => BrowserWindow.getAllWindows()[0], 'janela')
@@ -27,11 +30,13 @@ async function start() {
   const waitFor = (code, what, timeout) => until(() => run(`!!(${code})`), what ?? code, timeout)
   const click = (label) =>
     waitFor(
-      `(() => { const b = [...document.querySelectorAll('button')].find((b) => b.textContent.trim().replace(/^[▸▾]/, '').replace(/\\.canvas$/, '') === ${JSON.stringify(label)}); b?.click(); return !!b })()`,
+      `(() => { const b = [...document.querySelectorAll('button')].find((b) => b.textContent.trim().replace(/^[▸▾]/, '') === ${JSON.stringify(label)}); b?.click(); return !!b })()`,
       `botão ${label}`
     )
   const key = (keyCode, modifiers = []) => {
     page.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
+    // Um Enter de verdade também envia o caractere, que confirma formulários.
+    if (keyCode === 'Return') page.sendInputEvent({ type: 'char', keyCode, modifiers })
     page.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
   }
   const type = async (value, gap = 0) => {
@@ -47,8 +52,23 @@ async function start() {
     await waitFor(`document.querySelector('header')?.textContent.startsWith(${JSON.stringify(name)})`, `abrir ${name}`)
   }
   const ready = () => waitFor(`/lidos em/.test(document.querySelector('.index-status')?.textContent)`, 'índice', 120_000)
+  // Seleciona o conteúdo do campo e escreve por cima.
+  const fill = async (value, enter = true) => {
+    await waitFor(`document.activeElement?.tagName === 'INPUT'`, 'campo aberto')
+    key('a', ['control'])
+    await page.insertText(value)
+    if (enter) key('Return')
+  }
+  const menuOf = async (name) => {
+    await waitFor(
+      `(() => { const row = [...document.querySelectorAll('.row')].find((b) => b.textContent.replace(/^[▸▾]/, '') === ${JSON.stringify(name)}); if (!row) return false; const r = row.getBoundingClientRect(); row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 40, clientY: r.y + 10 })); return true })()`,
+      `menu de ${name}`
+    )
+    await waitFor(`document.querySelector('.menu')`, 'menu')
+  }
+  const press = (label) => waitFor(`(() => { const b = document.querySelector('button[aria-label=${JSON.stringify(label)}]'); b?.click(); return !!b })()`, label)
   page.focus()
-  return { app, win, page, errors, run, text, waitFor, click, key, type, open, ready }
+  return { app, win, page, errors, run, text, waitFor, click, key, type, open, ready, fill, menuOf, press }
 }
 
 module.exports = { start, sleep, until }

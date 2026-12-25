@@ -1,8 +1,9 @@
 /** Processo separado: lê o cofre e mantém o índice SQLite sem travar a interface. */
-import { readdir, readFile, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { readdir, readFile, realpath, stat } from 'node:fs/promises'
+import { join, relative, sep } from 'node:path'
 import Database from 'better-sqlite3'
-import { parseNote } from './parse-note'
+import { baseOf, movedPath } from '../src/vault/names'
+import { parseCanvasFile, parseNote } from './parse-note'
 import type { FileEntry, SearchResult, VaultEvent } from '../src/platform/types'
 
 export type IndexerRequest =
@@ -11,8 +12,16 @@ export type IndexerRequest =
   | { type: 'rescan' }
   | { type: 'search'; id: number; query: string }
   | { type: 'backlinks'; id: number; path: string }
+  /** Os arquivos do cofre e quais têm links que podem mudar se from virar to. */
+  | { type: 'linking'; id: number; from: string; to: string }
+  | { type: 'move'; from: string; to: string }
 
 export type IndexerMessage = { event: VaultEvent } | { id: number; result?: unknown; error?: string }
+
+export interface Linking {
+  paths: string[]
+  sources: string[]
+}
 
 interface Found {
   path: string
@@ -20,7 +29,7 @@ interface Found {
   mtime: number
 }
 
-const SCHEMA_VERSION = 1
+const SCHEMA_VERSION = 2
 const BATCH = 200
 
 let root = ''
@@ -30,8 +39,8 @@ let queue: Promise<unknown> = Promise.resolve()
 const send = (message: IndexerMessage) => process.parentPort.postMessage(message)
 const emit = (event: VaultEvent) => send({ event })
 const isNote = (path: string) => /\.md$/i.test(path)
-const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
-const linkName = (path: string) => baseName(path).replace(/\.md$/i, '').toLowerCase()
+const isCanvas = (path: string) => /\.canvas$/i.test(path)
+const linkName = (path: string) => baseOf(path).replace(/\.md$/i, '').toLowerCase()
 
 function openDatabase(file: string) {
   db = new Database(file)
@@ -41,6 +50,8 @@ function openDatabase(file: string) {
     db.exec(`
       DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS notes;
       DROP TABLE IF EXISTS links; DROP TABLE IF EXISTS tags; DROP TABLE IF EXISTS props;
+      DROP TABLE IF EXISTS folders;
+      CREATE TABLE folders (path TEXT PRIMARY KEY);
       CREATE TABLE files (id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL, size INTEGER, mtime REAL);
       CREATE VIRTUAL TABLE notes USING fts5(name, body, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
       CREATE TABLE links (file INTEGER NOT NULL, target TEXT NOT NULL);
@@ -58,15 +69,22 @@ function openDatabase(file: string) {
 }
 
 const emitFiles = () =>
-  emit({ type: 'files', files: db.prepare('SELECT path, size FROM files').all() as FileEntry[] })
+  emit({
+    type: 'files',
+    files: db.prepare('SELECT path, size, mtime FROM files').all() as FileEntry[],
+    folders: db.prepare('SELECT path FROM folders').pluck().all() as string[]
+  })
 
-async function walk(folder: string, found: Found[]) {
+async function walk(folder: string, found: Found[], folders: string[]) {
   const entries = await readdir(join(root, folder), { withFileTypes: true })
   await Promise.all(
     entries.map(async (entry) => {
       if (entry.name.startsWith('.')) return
       const path = folder ? `${folder}/${entry.name}` : entry.name
-      if (entry.isDirectory()) return walk(path, found)
+      if (entry.isDirectory()) {
+        folders.push(path)
+        return walk(path, found, folders)
+      }
       if (!entry.isFile()) return
       const info = await stat(join(root, path)).catch(() => null)
       if (info) found.push({ path, size: info.size, mtime: info.mtimeMs })
@@ -96,7 +114,7 @@ async function indexFiles(files: Found[], onProgress?: (done: number) => void) {
   for (let start = 0; start < files.length; start += BATCH) {
     const batch = files.slice(start, start + BATCH)
     const texts = await Promise.all(
-      batch.map((f) => (isNote(f.path) ? readFile(join(root, f.path), 'utf8').catch(() => null) : ''))
+      batch.map((f) => (isNote(f.path) || isCanvas(f.path) ? readFile(join(root, f.path), 'utf8').catch(() => null) : ''))
     )
     db.transaction(() => {
       batch.forEach((file, i) => {
@@ -105,8 +123,8 @@ async function indexFiles(files: Found[], onProgress?: (done: number) => void) {
         const old = findId.get(file.path) as number | undefined
         if (old !== undefined) removeIds([old])
         const id = addFile.run(file.path, file.size, file.mtime).lastInsertRowid
-        const note = isNote(file.path) ? parseNote(text) : null
-        addNote.run(id, baseName(file.path).replace(/\.md$/i, ''), note?.body ?? '')
+        const note = isNote(file.path) ? parseNote(text) : isCanvas(file.path) ? parseCanvasFile(text) : null
+        addNote.run(id, baseOf(file.path).replace(/\.md$/i, ''), note?.body ?? '')
         if (!note) return
         for (const link of note.links) addLink.run(id, linkName(link))
         for (const tag of note.tags) addTag.run(id, tag)
@@ -119,10 +137,23 @@ async function indexFiles(files: Found[], onProgress?: (done: number) => void) {
   }
 }
 
+function saveFolders(folders: string[]) {
+  const known = new Set(db.prepare('SELECT path FROM folders').pluck().all() as string[])
+  if (known.size === folders.length && folders.every((path) => known.has(path))) return false
+  db.transaction(() => {
+    db.exec('DELETE FROM folders')
+    const add = db.prepare('INSERT INTO folders VALUES (?)')
+    for (const path of folders) add.run(path)
+  })()
+  return true
+}
+
 async function rescan() {
   const start = performance.now()
   const found: Found[] = []
-  await walk('', found)
+  const folders: string[] = []
+  await walk('', found, folders)
+  const foldersChanged = saveFolders(folders)
   const known = new Map(
     (db.prepare('SELECT id, path, size, mtime FROM files').all() as (Found & { id: number })[]).map((f) => [f.path, f])
   )
@@ -134,7 +165,7 @@ async function rescan() {
   const removed = [...known.values()].filter((f) => !present.has(f.path)).map((f) => f.id)
 
   // A árvore já pode ser usada enquanto o texto é indexado.
-  if (changed.length || removed.length) emit({ type: 'files', files: found.map(({ path, size }) => ({ path, size })) })
+  if (changed.length || removed.length || foldersChanged) emit({ type: 'files', files: found, folders })
   removeIds(removed)
   await indexFiles(changed, (done) => emit({ type: 'progress', done, total: changed.length }))
   emit({
@@ -146,28 +177,66 @@ async function rescan() {
   })
 }
 
+const hasExactName = async (path: string) =>
+  relative(await realpath(root), await realpath(join(root, path)).catch(() => '')) === path.split('/').join(sep)
+
 async function updatePaths(paths: string[]) {
-  const findId = db.prepare('SELECT id FROM files WHERE path = ?').pluck()
+  const find = db.prepare('SELECT id, size, mtime FROM files WHERE path = ?')
+  const isFolder = db.prepare('SELECT 1 FROM folders WHERE path = ?').pluck()
   const files: Found[] = []
   const gone: number[] = []
   let listChanged = false
   for (const path of paths) {
-    const info = await stat(join(root, path)).catch(() => null)
-    const id = findId.get(path) as number | undefined
-    if (info?.isDirectory()) return rescan()
+    let info = await stat(join(root, path)).catch(() => null)
+    const old = find.get(path) as { id: number; size: number; mtime: number } | undefined
+    // No Windows, "Nota.md" ainda é encontrada depois de virar "nota.md". Só o nome real conta.
+    if (info && !(await hasExactName(path))) info = null
+    if (info?.isDirectory()) {
+      // Uma pasta conhecida avisa quando algo muda dentro dela. O próprio arquivo também avisa.
+      if (isFolder.get(path)) continue
+      return rescan()
+    }
     if (info) {
+      if (old?.size === info.size && old.mtime === info.mtimeMs) continue
       files.push({ path, size: info.size, mtime: info.mtimeMs })
-      listChanged ||= id === undefined
-    } else if (id !== undefined) {
-      gone.push(id)
+      listChanged ||= !old
+    } else if (old) {
+      gone.push(old.id)
       listChanged = true
-    } else if (db.prepare("SELECT 1 FROM files WHERE substr(path, 1, ?) = ? LIMIT 1").get(path.length + 1, `${path}/`)) {
+    } else if (isFolder.get(path)) {
       return rescan() // uma pasta inteira saiu do lugar
     }
   }
   removeIds(gone)
   await indexFiles(files)
   if (listChanged) emitFiles()
+}
+
+/** O app moveu um arquivo ou uma pasta. O conteúdo é o mesmo, então nada precisa ser lido de novo. */
+function applyMove(from: string, to: string) {
+  const inside = 'path = @from OR substr(path, 1, length(@from) + 1) = @from || \'/\''
+  const setPath = "path = @to || substr(path, length(@from) + 1)"
+  db.transaction(() => {
+    // Sobras de um arquivo que já não existe no destino.
+    const stale = db.prepare('SELECT id FROM files WHERE path = ?').pluck().get(to) as number | undefined
+    if (stale !== undefined && from.toLowerCase() !== to.toLowerCase()) removeIds([stale])
+    db.prepare(`UPDATE files SET ${setPath} WHERE ${inside}`).run({ from, to })
+    db.prepare(`UPDATE OR REPLACE folders SET ${setPath} WHERE ${inside}`).run({ from, to })
+    const file = db.prepare('SELECT id FROM files WHERE path = ?').pluck().get(to)
+    if (file) db.prepare('UPDATE notes SET name = ? WHERE rowid = ?').run(baseOf(to).replace(/\.md$/i, ''), file)
+  })()
+  emitFiles()
+}
+
+function linking(from: string, to: string): Linking {
+  const paths = db.prepare('SELECT path FROM files').pluck().all() as string[]
+  const names = new Set<string>()
+  for (const path of paths) {
+    const moved = movedPath(path, from, to)
+    if (moved !== path) names.add(linkName(path)).add(linkName(moved))
+  }
+  const find = db.prepare('SELECT DISTINCT f.path FROM links l JOIN files f ON f.id = l.file WHERE l.target = ?').pluck()
+  return { paths, sources: [...new Set([...names].flatMap((name) => find.all(name) as string[]))] }
 }
 
 function search(query: string): SearchResult {
@@ -207,6 +276,17 @@ process.parentPort.on('message', ({ data }: { data: IndexerRequest }) => {
     enqueue(() => updatePaths(data.paths))
   } else if (data.type === 'rescan') {
     enqueue(rescan)
+  } else if (data.type === 'move') {
+    enqueue(async () => applyMove(data.from, data.to))
+  } else if (data.type === 'linking') {
+    // Entra na fila, para responder só com o índice em dia.
+    enqueue(async () => {
+      try {
+        send({ id: data.id, result: linking(data.from, data.to) })
+      } catch (error) {
+        send({ id: data.id, error: String(error) })
+      }
+    })
   } else {
     try {
       send({ id: data.id, result: data.type === 'search' ? search(data.query) : backlinks(data.path) })

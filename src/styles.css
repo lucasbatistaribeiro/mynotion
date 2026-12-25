@@ -90,3 +90,44 @@ textarea.card-body { font: inherit; color: inherit; background: none; border: 0;
 .group span { position: absolute; top: -28px; font-weight: 600; }
 .react-flow__controls-button { background: #333 !important; border-radius: 0; color: var(--text); }
 .react-flow__handle { opacity: 0; }
+
+.icon { display: inline-grid; place-content: center; width: 28px; height: 28px; padding: 0; color: var(--muted); }
+.icon:hover { color: var(--text); }
+.toolbar { display: flex; gap: 2px; padding: 0 8px 6px; }
+.tree { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.row.selected:not(.current) { background: #ffffff0d; }
+.drop { background: #7256c933 !important; }
+.tag-canvas::after { content: 'CANVAS'; font-size: 9px; letter-spacing: 0.05em; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
+.side-foot { display: flex; align-items: center; padding-right: 8px; }
+.side-foot .vault { flex: 1; min-width: 0; }
+
+.name-input { position: relative; flex: 1; min-width: 0; }
+.name-input input { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--accent); border-radius: 4px; padding: 1px 6px; outline: none; }
+.name-input [role='alert'] { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; width: max-content; max-width: 240px; padding: 6px 10px; border-radius: 5px; background: #6b2a2a; color: #fff; font-size: 12px; white-space: normal; }
+header { align-items: center; min-height: 40px; }
+header .title { min-width: 0; padding: 2px 6px; margin-left: -6px; color: var(--text); }
+header .name-input { max-width: 480px; }
+.header-end { display: flex; align-items: center; gap: 8px; flex: none; }
+
+.menu { position: fixed; z-index: 20; min-width: 200px; padding: 5px; background: #2c2c2c; border: 1px solid #454545; border-radius: 8px; box-shadow: 0 8px 24px #0008; }
+.menu button { display: block; width: 100%; text-align: left; }
+.menu hr { border: 0; border-top: 1px solid #454545; margin: 5px 0; }
+.menu [aria-checked='true']::after { content: '✓'; float: right; margin-left: 16px; }
+.danger { color: #ff8b8b; }
+
+dialog { width: min(520px, 90vw); max-height: 70vh; padding: 0; color: inherit; background: var(--side); border: 1px solid #454545; border-radius: 10px; }
+dialog::backdrop { background: #0008; }
+.dialog { display: flex; flex-direction: column; gap: 10px; max-height: 70vh; padding: 16px; }
+.dialog-title { display: flex; align-items: center; justify-content: space-between; }
+.dialog h2 { margin: 0; font-size: 16px; }
+.dialog form input { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 6px 10px; }
+.dialog-list { overflow-y: auto; min-height: 60px; }
+.dialog-list > button { display: block; width: 100%; text-align: left; }
+.trash-item { display: flex; align-items: center; gap: 4px; padding: 4px 0; }
+.trash-item > span { flex: 1; }
+.trash-item > button { flex: none; }
+.trash-item small { display: block; color: var(--muted); }
+.confirm { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.confirm p { width: 100%; margin: 0 0 8px; }
+.toast { position: fixed; z-index: 15; bottom: 40px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: 80vw; padding: 8px 8px 8px 16px; background: #333; border: 1px solid #4a4a4a; border-radius: 8px; box-shadow: 0 8px 24px #0008; }
+.toast button { color: var(--accent); }

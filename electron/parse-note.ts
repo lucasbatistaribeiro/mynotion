@@ -1,4 +1,5 @@
 import { parse } from 'yaml'
+import { wikiLinks } from '../src/vault/links'
 
 export interface ParsedNote {
   body: string
@@ -35,7 +36,22 @@ export function parseNote(raw: string): ParsedNote {
 
   const prose = body.replace(/^(```|~~~)[\s\S]*?^\1/gm, '').replace(/`[^`\n]*`/g, '')
   for (const m of prose.matchAll(/(?:^|\s)#([\p{L}\p{N}_/-]*[\p{L}_/-][\p{L}\p{N}_/-]*)/gu)) tags.add(m[1].toLowerCase())
+  return { body, links: wikiLinks(text), tags, props }
+}
+
+/** Um canvas liga às notas dos cartões e às citadas nos textos. */
+export function parseCanvasFile(raw: string): ParsedNote {
   const links = new Set<string>()
-  for (const m of prose.matchAll(/\[\[([^\]|#\n]+)[^\]\n]*\]\]/g)) links.add(m[1].trim())
-  return { body, links, tags, props }
+  const texts: string[] = []
+  try {
+    for (const node of JSON.parse(raw).nodes ?? []) {
+      if (typeof node?.file === 'string') links.add(node.file)
+      if (typeof node?.text !== 'string') continue
+      texts.push(node.text)
+      for (const link of wikiLinks(node.text)) links.add(link)
+    }
+  } catch {
+    // Um canvas com erro entra no índice só pelo nome.
+  }
+  return { body: texts.join('\n\n'), links, tags: new Set(), props: [] }
 }

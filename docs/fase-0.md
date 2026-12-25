@@ -99,6 +99,8 @@ Cada teste inicia um servidor com senha aleatória, acessível só neste computa
 
 ## Limites do protótipo
 
+Esta era a situação no fim da fase 0. O que já mudou está em [Fase 1](fase-1.md).
+
 Ainda não há abas, criar, renomear, mover ou excluir arquivos, painel de propriedades, menu `/`, paleta de comandos, tema claro nem instalador. No canvas, dá para mover cartões e editar textos, mas não criar cartões ou setas, desfazer ou mover um grupo com o que está dentro dele. Tudo isso é da fase 1.
 
 Na sincronização, faltam as telas para conectar e confirmar uma exclusão grande, a senha protegida pelo sistema, sincronizar a lixeira e o `settings.json`, e juntar sozinho uma mudança que chega enquanto a mesma nota tem texto ainda não salvo. Hoje, nesse caso, o app pergunta qual versão manter. Tudo isso é da fase 2.

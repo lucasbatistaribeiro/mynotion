@@ -14,7 +14,8 @@ export class OpenFile {
   private conflict = false
 
   private constructor(
-    readonly path: string,
+    /** Muda quando o app renomeia ou move o arquivo aberto. */
+    public path: string,
     private raw: string,
     private hash: string
   ) {}

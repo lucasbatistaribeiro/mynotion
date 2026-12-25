@@ -340,7 +340,7 @@ const tests = {
     check('o outro aparelho continua com tudo', cel.names().length === 30)
     await pc.sync({ allowMassDelete: true })
     await cel.sync()
-    check('com confirmação, apaga e guarda na lixeira', cel.names().length === 0 && readdirSync(cel.path('.mynotion/trash')).length === 30)
+    check('com confirmação, apaga e guarda na lixeira', cel.names().length === 0 && readdirSync(cel.path('.mynotion/trash')).filter((f) => !f.endsWith('.json')).length === 30)
 
     pc.write('Fica.md', 'fica\n')
     await pc.sync()
