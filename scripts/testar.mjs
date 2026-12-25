@@ -138,6 +138,33 @@ writeFileSync(
 )
 copyFileSync(join(canvasVault, 'Ponto.png'), join(groupVault, 'Ponto.png'))
 
+// Cofre dos testes de timeline.
+const timeVault = join(base, 'cofre-timeline')
+mkdirSync(join(timeVault, 'Pasta'), { recursive: true })
+const timeFiles = {
+  'Linha.timeline': JSON.stringify({
+    nodes: [
+      { id: '1', type: 'file', file: 'Barra.md', guardado: 1 },
+      { id: '2', type: 'file', file: 'Dia.md' },
+      { id: '3', type: 'file', file: 'Ano.md' },
+      { id: '4', type: 'file', file: 'Romano.md' },
+      { id: '5', type: 'file', file: 'Inválida.md' }
+    ],
+    outro: 'x'
+  }),
+  'Errada.timeline': '{"nodes":[{"file":1}]}',
+  'Barra.md': '---\ndata: 07/1901\n---\n',
+  'Dia.md': '---\nnascimento: 1902-05-21\nmorte: 1981-07-01\n---\n',
+  'Ano.md': '---\nano: 1900\n---\ntexto\n',
+  'Romano.md': '---\ndata: 44 a.C.\n---\n',
+  'Inválida.md': '---\ndata: 1999-02-31\n---\n',
+  'Solta.md': 'sem propriedades\n',
+  'Pasta/P1.md': '---\ninicio: 1950\n---\n',
+  'Pasta/P2.md': 'nada\n',
+  'Pasta/P3.md': '---\ndate: 1960\n---\n'
+}
+for (const [name, content] of Object.entries(timeFiles)) writeFileSync(join(timeVault, name), content)
+
 // Cofre dos testes de configurações.
 const configVault = join(base, 'cofre-config')
 for (const folder of ['Pasta/Entrada', 'Vazia', '.mynotion']) mkdirSync(join(configVault, folder), { recursive: true })
@@ -166,6 +193,7 @@ const suites = {
   editor: () => play('testar-editor.cjs', { MYNOTION_COFRE: editorVault, MYNOTION_DADOS: data('editor') }),
   canvas: () => play('testar-canvas.cjs', { MYNOTION_COFRE: canvasVault, MYNOTION_DADOS: data('canvas') }),
   grupo: () => play('testar-grupo.cjs', { MYNOTION_COFRE: groupVault, MYNOTION_DADOS: data('grupo') }),
+  timeline: () => play('testar-timeline.cjs', { MYNOTION_COFRE: timeVault, MYNOTION_DADOS: data('timeline') }),
   async config() {
     const env = { MYNOTION_COFRE: configVault, MYNOTION_DADOS: data('config') }
     const first = await play('testar-config.cjs', env)

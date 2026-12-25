@@ -177,6 +177,7 @@ export function FileTree(props: Props) {
               {chevron}
               <span className="ellipsis">{row.name}</span>
               {/\.canvas$/i.test(row.path) && <span className="tag-canvas" />}
+              {/\.timeline$/i.test(row.path) && <span className="tag-timeline" />}
             </button>
           )
         }}

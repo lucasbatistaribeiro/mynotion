@@ -111,7 +111,7 @@ function PropertyValue({ item: { key, type, value } }: { item: Property }) {
 }
 
 /** A nota como no Obsidian: capa, nome, propriedades e texto. */
-function Note({ path, text }: { path: string; text: string }) {
+export function Note({ path, text }: { path: string; text: string }) {
   const { preview } = useContext(ToolsContext)!
   const name = fileTitle(path)
   const { items, cover, html } = useMemo(() => {

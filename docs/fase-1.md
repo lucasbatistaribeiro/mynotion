@@ -108,6 +108,19 @@ Com 500 cartões:
 
 Um cartão de link mostra só o endereço.
 
+## Timeline
+
+Um arquivo `.timeline` põe páginas do cofre em ordem de data, numa pista em perspectiva. Crie pela barra da esquerda, pelos menus ou pela paleta de comandos.
+
+- **Andar no tempo:** a roda do mouse para cima avança e para baixo volta. As setas, `Home` e `End` também. A faixa de baixo mostra todas as páginas, e clicar ou arrastar nela leva até o ponto.
+- **Espaço:** as páginas ficam à mesma distância umas das outras, e o ano aparece ao lado. Séculos vazios não ocupam a tela.
+- **Data:** vem das propriedades da página. O app procura nomes como `data`, `início`, `nascimento` e `ano`, e, para o fim, `fim` e `morte`. As configurações da timeline escolhem outras. Valem `1796`, `07/1796`, `02/07/1796`, `1796-07-02` e `44 a.C.`.
+- **Data à mão:** pelo botão direito. Fica só na timeline e vale mais que a da página.
+- **Adicionar:** uma página, uma página nova, ou todas as páginas com data de uma pasta. Também dá para arrastar da árvore. As que ficam sem data aparecem num botão, no alto.
+- **Cartões:** um clique traz para a frente, e dois abrem a página em outra aba. `Delete` tira da timeline, sem apagar a página. `Ctrl+Z` desfaz.
+
+O arquivo é um JSON com a lista `nodes`, como num canvas, sem posições. Renomear uma página atualiza a timeline. O Obsidian não abre esse tipo de arquivo.
+
 ## Configurações
 
 Abrem com `Ctrl+,`, pelo rodapé do painel esquerdo ou pela paleta. Tudo vale na hora.

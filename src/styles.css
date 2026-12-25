@@ -388,3 +388,41 @@ kbd { font: 12px var(--mono); color: var(--muted); margin-left: 8px; }
 .cm-tooltip-autocomplete > ul > li[aria-selected] { background: var(--strong) !important; color: var(--text) !important; }
 .cm-completionDetail { font-style: normal !important; font-size: 12px; color: var(--muted); margin: 0 !important; overflow: hidden; text-overflow: ellipsis; }
 .size { margin-left: auto; }
+
+/* Timeline */
+.timeline { position: relative; height: 100%; overflow: hidden; background: var(--board); outline: none; user-select: none; }
+.time-road { position: relative; overflow: hidden; }
+.time-road > svg { position: absolute; inset: 0; mask-image: linear-gradient(transparent, #000 22%); }
+.time-floor { fill: light-dark(#f3f3f3, #212121); }
+.time-lines, .time-ticks, .time-edges { fill: none; stroke: light-dark(#d6d6d6, #383838); }
+.time-ticks { stroke: light-dark(#a8a8a8, #7d7d7d); }
+.time-edges { stroke: light-dark(#7a7a7a, #c4c4c4); }
+.time-year { fill: light-dark(#8c8c8c, #8a8a8a); font-variant-numeric: tabular-nums; }
+/* O ponto de apoio é o chão, no meio do cartão. */
+.time-card { position: absolute; top: 0; left: 0; width: 0; height: 0; transform-origin: 0 0; cursor: pointer; }
+.time-face { position: absolute; bottom: 20px; left: -200px; width: 400px; }
+/* O reflexo pesa para desenhar, e de longe quase não aparece. */
+.mirrored .time-face { -webkit-box-reflect: below 24px linear-gradient(transparent 62%, #0000004d); }
+.time-face::after { content: ''; position: absolute; top: 100%; left: 50%; border: solid transparent; border-width: 12px 14px 0; border-top-color: var(--card); translate: -50% 0; }
+.time-card .card { height: auto; max-height: 420px; box-shadow: 0 2px 14px var(--shadow); }
+.time-card .card-body { min-height: 0; overflow: hidden; pointer-events: none; }
+.time-card.selected .card { outline: 3px solid var(--accent); }
+.time-date { flex: none; padding: 7px 16px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--on-accent); background: var(--accent); }
+.time-date:empty { display: none; }
+.time-now { position: absolute; top: 14px; left: 20px; display: flex; flex-direction: column; pointer-events: none; }
+.time-now strong { font-size: 30px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.time-now span { font-size: 12px; color: var(--muted); }
+.time-empty { position: absolute; top: 40%; width: 100%; margin: 0; text-align: center; color: var(--muted); pointer-events: none; }
+.time-bar { position: absolute; top: 14px; right: 14px; z-index: 2; align-items: center; }
+.time-add { display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
+.time-strip { position: relative; overflow: hidden; background: var(--side); border-top: 1px solid var(--line); cursor: pointer; touch-action: none; }
+.time-window { position: absolute; top: 0; bottom: 0; background: var(--hover); border: solid var(--group); border-width: 0 1px; }
+.time-mark { position: absolute; top: 0; }
+.time-mark small { position: absolute; top: 2px; translate: -50% 0; font-size: 10px; white-space: nowrap; color: var(--muted); }
+.time-mark i { position: absolute; width: 8px; height: 8px; margin: 6px 0 0 -4px; border-radius: 2px; rotate: 45deg; background: var(--group); }
+.time-mark[data-front='true'] i { background: var(--accent); }
+.time-form { display: flex; flex-direction: column; gap: 10px; }
+.time-form label { display: flex; flex-direction: column; gap: 4px; }
+.time-buttons { display: flex; justify-content: space-between; }
+.tag-timeline::after { content: 'TIMELINE'; font-size: 9px; letter-spacing: 0.05em; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
+.shell > main:has(.timeline) > footer { display: none; }

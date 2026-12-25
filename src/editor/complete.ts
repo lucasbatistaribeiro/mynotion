@@ -59,7 +59,7 @@ const linkSource =
       from: context.pos - typed.length,
       filter: false,
       options: options.paths(typed, embed).map((path) => ({
-        label: /\.canvas$/i.test(path) ? path.replace(/^.*\//, '') : titleOf(path),
+        label: /\.(canvas|timeline)$/i.test(path) ? path.replace(/^.*\//, '') : titleOf(path),
         detail: folderOf(path),
         apply: insertLink(options.linkTo(path), true)
       }))

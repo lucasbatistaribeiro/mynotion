@@ -38,9 +38,9 @@ function checkName(path: string) {
 }
 
 export function createFile(root: string, path: string): Promise<string> {
-  if (!/\.(md|canvas)$/i.test(path)) throw new Error('Só notas e canvas podem ser criados')
+  if (!/\.(md|canvas|timeline)$/i.test(path)) throw new Error('Este tipo de arquivo não pode ser criado')
   path.split('/').forEach(checkName)
-  const text = /\.canvas$/i.test(path) ? '{\n\t"nodes": [],\n\t"edges": []\n}' : ''
+  const text = /\.canvas$/i.test(path) ? '{\n\t"nodes": [],\n\t"edges": []\n}' : /\.timeline$/i.test(path) ? '{\n\t"nodes": []\n}' : ''
   return firstFree(root, candidates(path), async (file) => {
     await mkdir(dirname(file), { recursive: true })
     await writeFile(file, text, { flag: 'wx' })

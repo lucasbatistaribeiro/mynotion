@@ -205,7 +205,7 @@ async function updateLinks(root: string, path: string, updater: LinkUpdater): Pr
   const file = await resolveInVault(root, path)
   for (let attempt = 0; attempt < 5; attempt++) {
     const { text, hash } = await readText(file)
-    const next = /\.canvas$/i.test(path) ? updater.canvas(text) : updater.note(text)
+    const next = /\.(canvas|timeline)$/i.test(path) ? updater.canvas(text) : updater.note(text)
     if (next === text) return false
     // Se outro programa gravou enquanto isso, lê de novo.
     if ((await writeText(file, next, hash)).ok) return true
@@ -236,7 +236,7 @@ function registerHandlers() {
   ipcMain.handle('file:write', (_, path: unknown, text: string, hash: string) =>
     change(async (root) => {
       const file = await resolveInVault(root, path)
-      if (!/\.(md|canvas)$/i.test(file)) throw new Error('Só notas e canvas podem ser editados')
+      if (!/\.(md|canvas|timeline)$/i.test(file)) throw new Error('Este tipo de arquivo não pode ser editado')
       const result = await writeText(file, text, hash)
       // Sem esperar o aviso do sistema, para os links novos já contarem se algo for renomeado agora.
       vault?.indexer.postMessage({ type: 'paths', paths: [path as string] } satisfies IndexerRequest)
