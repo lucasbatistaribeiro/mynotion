@@ -136,6 +136,17 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('renomear a página atualiza a timeline', (await line((d) => names(d).includes('Pasta/Barrada.md') && d.nodes[0].guardado === 1)) && (await soon(async () => (await marks()).includes('Barrada, 07/1901'))), read('Linha.timeline'))
   check('a página mostra a timeline nos links inversos', (await run(`window.mynotion.backlinks('Pasta/Barrada.md').then((l) => l.join())`)).includes('Linha.timeline'))
 
+  // A barra do caminho é a mesma em todo tipo de arquivo
+  const bar = () => run(`(() => { const s = getComputedStyle(document.querySelector('.shell > main > header')); return [s.borderRadius, s.backgroundColor, s.height, s.padding].join(' ') })()`)
+  const bars = [await bar()]
+  await row('Quadro.canvas')
+  await waitFor(`document.querySelector('.canvas')`, 'canvas')
+  bars.push(await bar())
+  await row('Ano.md')
+  await waitFor(`document.querySelector('.cm-content')`, 'nota')
+  bars.push(await bar())
+  check('a barra do caminho é igual na timeline, no canvas e na nota', bars[0].startsWith('14px ') && new Set(bars).size === 1, bars.join(' | '))
+
   // Criar e erros
   await t.press('Criar timeline')
   await waitFor(`document.querySelector('.time-empty') || document.querySelector('.name-input')`, 'timeline nova')

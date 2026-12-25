@@ -125,7 +125,8 @@ header { font-size: 13px; }
 .card-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .card-tags > span { padding: 0 10px; background: var(--strong); border-radius: 12px; font-size: 13px; }
 .card-body { flex: 1; min-height: 0; padding: 4px 16px; overflow: hidden; }
-.board { height: 100%; outline: none; }
+/* A base das páginas em quadro, como o canvas e a timeline. */
+.board { position: relative; height: 100%; outline: none; background: var(--board); }
 /* Um cartão escolhido rola com a roda do mouse, sem barra. */
 .nowheel .card-body { overflow-y: auto; scrollbar-width: none; }
 .card-editor { flex: 1; min-height: 0; cursor: text; }
@@ -191,7 +192,6 @@ header { font-size: 13px; }
 .tools .more:hover { color: var(--text); }
 .tools .more svg { width: 14px; height: 14px; }
 .menu kbd { float: right; margin-left: 24px; }
-.board { position: relative; }
 .board[data-tool] .react-flow__renderer * { cursor: crosshair !important; }
 .sketch { position: absolute; z-index: 4; inset: 0; width: 100%; height: 100%; pointer-events: none; visibility: hidden; overflow: hidden; }
 .sketch[data-shape='arrow'] line, .sketch[data-shape]:not([data-shape='arrow']) rect { visibility: visible; }
@@ -279,11 +279,12 @@ aside { position: relative; min-width: 0; }
 aside.right { margin-top: 0; background: none; isolation: isolate; }
 aside.right::before, .shell > main::before { content: ''; position: absolute; z-index: -1; inset: var(--bar) 0 0; background: var(--side); border-radius: 14px; }
 .shell > main::before { background: var(--bg); }
-/* No canvas, o quadro tem a cor da moldura, e as barras de cima e de baixo ficam soltas sobre ele. */
-.shell > main:has(.canvas)::before { background: var(--board); }
-.shell > main:has(.canvas) > :is(header, footer) { background: var(--bg); border-radius: 14px; }
+/* Um quadro tem a cor da moldura, e as barras de cima e de baixo ficam soltas sobre ele. */
+.shell > main:has(.board)::before { background: var(--board); }
+/* As barras de cima e de baixo, iguais em todo tipo de arquivo. */
+.shell > main > :is(header, footer) { background: var(--bg); border-radius: 14px; }
 .shell > main:has(.board[data-status-bar='false']) > footer { display: none; }
-.canvas { border-radius: 0 0 14px 14px; }
+.board, .canvas { border-radius: 0 0 14px 14px; }
 aside.right .hint { margin: 6px 16px; }
 .splitter { position: absolute; z-index: 6; top: 0; bottom: 0; width: 6px; cursor: col-resize; touch-action: none; }
 .splitter.left { right: -7px; }
@@ -390,8 +391,9 @@ kbd { font: 12px var(--mono); color: var(--muted); margin-left: 8px; }
 .size { margin-left: auto; }
 
 /* Timeline */
-.timeline { position: relative; height: 100%; overflow: hidden; background: var(--board); outline: none; user-select: none; }
-.time-road { position: relative; overflow: hidden; }
+.timeline { overflow: hidden; user-select: none; }
+/* Os cartões têm ordem própria, sem passar por cima da barra. */
+.time-road { position: relative; isolation: isolate; overflow: hidden; }
 .time-road > svg { position: absolute; inset: 0; mask-image: linear-gradient(transparent, #000 22%); }
 .time-floor { fill: light-dark(#f3f3f3, #212121); }
 .time-lines, .time-ticks, .time-edges { fill: none; stroke: light-dark(#d6d6d6, #383838); }
@@ -425,4 +427,3 @@ kbd { font: 12px var(--mono); color: var(--muted); margin-left: 8px; }
 .time-form label { display: flex; flex-direction: column; gap: 4px; }
 .time-buttons { display: flex; justify-content: space-between; }
 .tag-timeline::after { content: 'TIMELINE'; font-size: 9px; letter-spacing: 0.05em; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
-.shell > main:has(.timeline) > footer { display: none; }

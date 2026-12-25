@@ -410,7 +410,8 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
     <ToolsContext value={tools}>
       <div
         ref={box}
-        className="timeline"
+        className="board timeline"
+        data-status-bar="false"
         tabIndex={-1}
         onWheel={(event) => goTo(at.current.target - event.deltaY / WHEEL)}
         onDragOver={(event) => {

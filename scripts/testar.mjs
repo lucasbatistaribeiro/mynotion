@@ -153,6 +153,7 @@ const timeFiles = {
     outro: 'x'
   }),
   'Errada.timeline': '{"nodes":[{"file":1}]}',
+  'Quadro.canvas': '{"nodes":[],"edges":[]}',
   'Barra.md': '---\ndata: 07/1901\n---\n',
   'Dia.md': '---\nnascimento: 1902-05-21\nmorte: 1981-07-01\n---\n',
   'Ano.md': '---\nano: 1900\n---\ntexto\n',
