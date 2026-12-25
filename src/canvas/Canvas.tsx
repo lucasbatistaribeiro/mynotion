@@ -16,7 +16,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dialog } from '../app/dialogs'
 import { DRAG } from '../app/FileTree'
-import { FitIcon, HelpIcon, ImageIcon, MinusIcon, NewNoteIcon, PlusIcon, RedoIcon, SettingsIcon, TextCardIcon, UndoIcon } from '../app/icons'
+import { FitIcon, HelpIcon, MinusIcon, PlusIcon, RedoIcon, SettingsIcon, UndoIcon } from '../app/icons'
 import type { MenuItem, MenuState } from '../app/Menu'
 import { FilePicker } from '../app/Picker'
 import { Setting } from '../app/SettingsDialog'
@@ -40,7 +40,7 @@ import {
   LiveContext,
   ToolsContext
 } from './cards'
-import { type CanvasData, type CanvasEdge, type CanvasNode, COLORS, colorOf, type Side } from './json-canvas'
+import { type CanvasData, type CanvasEdge, type CanvasNode, COLORS, colorOf, lookOf, type Side, withLook } from './json-canvas'
 import {
   addItems,
   align,
@@ -48,6 +48,7 @@ import {
   ALIGNMENTS,
   boundsOf,
   cloneItems,
+  facingSide,
   groupItems,
   type Ids,
   type Items,
@@ -63,16 +64,21 @@ import {
   removeItems,
   withContents
 } from './operations'
+import { type Tool, TOOL_KEYS, Toolbar } from './Toolbar'
 
 // A biblioteca dá um estilo próprio ao tipo "group".
 const nodeTypes = { card: Card, area: Group }
 const edgeTypes = { arrow: Arrow }
 
 const TEXT_SIZE = { width: 260, height: 120 }
+const FREE_SIZE = { width: 260, height: 40 }
+const STICKY_SIZE = { width: 200, height: 200 }
+const YELLOW = '3'
 const FILE_SIZE = { width: 400, height: 400 }
 const TITLE_SIZE = { width: 300, height: 60 }
 const IMAGE_SIDE = 400
 const GAP = 20
+const GROUP_SIZE = { width: 500, height: 400 }
 const COPY_SHIFT = { x: 30, y: 30 }
 const CLIPBOARD = 'application/x-mynotion-canvas'
 
@@ -139,7 +145,11 @@ async function sizeOf(path: string) {
 }
 
 const HELP: [string, string][] = [
-  ['Criar um cartão de texto', 'Dois cliques no quadro'],
+  ['Criar um cartão', 'Dois cliques no quadro'],
+  ['Escrever solto no quadro', 'T, e clique'],
+  ['Criar um post-it', 'S, e clique'],
+  ['Desenhar um grupo ou uma seta', 'F ou L, e arraste no quadro'],
+  ['Adicionar uma página ou uma imagem', 'P ou I'],
   ['Abrir uma página em outra aba', 'Dois cliques no cartão'],
   ['Editar uma página no cartão', 'Enter, se estiver ligado nas configurações do canvas'],
   ['Editar um texto, um grupo ou uma seta', 'Dois cliques, ou Enter'],
@@ -204,7 +214,12 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
   const [help, setHelp] = useState(false)
   const [settings, setSettings] = useState(false)
   /** O que fazer com o arquivo escolhido na lista. */
-  const [picking, setPicking] = useState<{ label: string; run(path: string): void } | null>(null)
+  const [picking, setPicking] = useState<{ label: string; files?: FileEntry[]; run(path: string): void } | null>(null)
+  const [tool, setTool] = useState<Tool | null>(null)
+  /** O que está sendo desenhado com uma ferramenta, em pontos da tela. */
+  const drawing = useRef<{ from: Point; card?: CanvasNode } | null>(null)
+  const sketch = useRef<SVGSVGElement>(null)
+  const drawn = useRef(false)
   const flow = useReactFlow<CardNode, CardEdge>()
   const box = useRef<HTMLDivElement>(null)
   /** O mouse, se estiver sobre o quadro. */
@@ -240,6 +255,15 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     },
     [flow, doc]
   )
+
+  // Um texto livre vazio não aparece no quadro: ao sair dele, some.
+  const wasEditing = useRef<string | null>(null)
+  useEffect(() => {
+    const left = wasEditing.current
+    wasEditing.current = editing
+    const card = left && left !== editing && cardOf(left)
+    if (card && lookOf(card) === 'free' && !card.text?.trim()) doc.dropEmpty(card.id)
+  }, [editing, doc, cardOf])
 
   const watchers = useRef(new Map<string, Set<() => void>>())
   useEffect(
@@ -301,7 +325,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
             node.id === id ? { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) } : undefined
           )
         ),
-      textOf: (id) => doc.textOf(id),
+      textOf: (id, heightOf) => doc.textOf(id, heightOf),
       borrow,
       giveBack,
       readNote,
@@ -348,8 +372,8 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     ...size,
     ...fields
   })
-  const addText = (at: Point, text = '') => {
-    const card = newCard(at, { type: 'text', text })
+  const addText = (at: Point, text = '', size = TEXT_SIZE, fields: Partial<CanvasNode> = {}) => {
+    const card = newCard(at, { type: 'text', text, ...fields }, size)
     doc.apply((data) => addItems(data, { nodes: [card] }), { select: new Set([card.id]) })
     if (!text) edit(card.id)
   }
@@ -378,6 +402,24 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     const at = middle()
     setPicking({ label: 'Escolha uma nota ou um arquivo do cofre', run: (path) => void addPaths([path], at) })
   }
+  const pickVaultFile = () => {
+    const at = middle()
+    const others = files.filter(({ path }) => !/\.(md|canvas)$/i.test(path))
+    setPicking({ label: 'Escolha uma imagem ou um arquivo do cofre', files: others, run: (path) => void addPaths([path], at) })
+  }
+  const pickImage = () => pickFiles((list) => void addFiles(list, middle()))
+  const newPage = async () => {
+    try {
+      await addPaths([await platform.createFile(joinPath(folderOf(file.path), 'Sem título.md'))], middle())
+    } catch (error) {
+      onError(error)
+    }
+  }
+  const addGroup = (at: Point, size = GROUP_SIZE) => {
+    const card = newCard(at, { type: 'group', label: 'Grupo' }, size)
+    doc.apply((data) => addItems(data, { nodes: [card] }), { select: new Set([card.id]) })
+    edit(card.id)
+  }
 
   const remove = (ids: Ids) => doc.apply((data) => removeItems(data, ids))
   const paint = (ids: Ids, color: string | undefined) => {
@@ -404,7 +446,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
       const path = await platform.createFile(joinPath(folderOf(file.path), `${nameProblem(clean) ? 'Sem título' : clean}.md`))
       const { hash } = await platform.readFile(path)
       if (!(await platform.writeFile(path, text, hash)).ok) throw new Error('A nota nova mudou antes de receber o texto. O cartão continua como estava.')
-      doc.apply((data) => patchNodes(data, (node) => (node.id === id ? { type: 'file', file: path, text: undefined } : undefined)))
+      doc.apply((data) => patchNodes(data, (node) => (node.id === id ? { type: 'file', file: path, text: undefined, mynotion: undefined, ...(lookOf(node) && FILE_SIZE) } : undefined)))
     } catch (error) {
       onError(error)
     }
@@ -460,11 +502,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
         { label: 'Adicionar imagem ou arquivo', run: () => pickFiles((list) => void addFiles(list, at)) },
         {
           label: 'Novo grupo',
-          run: () => {
-            const card = newCard(at, { type: 'group', label: 'Grupo' }, { width: 500, height: 400 })
-            doc.apply((data) => addItems(data, { nodes: [card] }), { select: new Set([card.id]) })
-            edit(card.id)
-          }
+          run: () => addGroup(at)
         },
         'line',
         { label: 'Ver tudo', run: () => fit() }
@@ -522,6 +560,10 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
       doc.apply((data) => addItems(data, { edges: [{ id: newId(), ...from, toNode: target.id, toSide: nearestSide(target, at) }] }))
       return
     }
+    connectNew(from, at)
+  }
+  /** Um cartão novo no fim da seta. */
+  const connectNew = (from: { fromNode: string; fromSide: Side }, at: Point) => {
     const side = OPPOSITE[from.fromSide]
     const { x, y } = placeBySide(side, at, TEXT_SIZE.width, TEXT_SIZE.height)
     const card: CanvasNode = { id: newId(), type: 'text', text: '', x: Math.round(x), y: Math.round(y), ...TEXT_SIZE }
@@ -529,7 +571,77 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     edit(card.id)
   }
 
+  // Texto, grupo e seta são desenhados no quadro. A biblioteca não recebe esses cliques.
+  const cardUnder = (target: Element | null) => cardOf(target?.closest<HTMLElement>('.react-flow__node')?.dataset.id ?? '')
+  const drawStart = (event: React.PointerEvent) => {
+    const target = event.target as HTMLElement
+    drawn.current = false
+    if (!tool || event.button !== 0 || target.closest('.react-flow__panel')) return
+    event.stopPropagation()
+    drawn.current = true
+    box.current!.focus()
+    const card = cardUnder(target)
+    if (tool === 'arrow' && !card) return
+    drawing.current = { from: { x: event.clientX, y: event.clientY }, card }
+    box.current!.setPointerCapture(event.pointerId)
+  }
+  const drawMove = (event: React.PointerEvent) => {
+    if (!drawing.current) return
+    const { from } = drawing.current
+    const { left, top } = box.current!.getBoundingClientRect()
+    const [line, area] = sketch.current!.children
+    const set = (shape: Element, values: Record<string, number>) => Object.entries(values).forEach(([name, value]) => shape.setAttribute(name, String(value)))
+    if (tool === 'arrow') set(line, { x1: from.x - left, y1: from.y - top, x2: event.clientX - left, y2: event.clientY - top })
+    else
+      set(area, {
+        x: Math.min(from.x, event.clientX) - left,
+        y: Math.min(from.y, event.clientY) - top,
+        width: Math.abs(event.clientX - from.x),
+        height: Math.abs(event.clientY - from.y)
+      })
+    sketch.current!.dataset.shape = tool!
+  }
+  const drawCancel = () => {
+    drawing.current = null
+    delete sketch.current?.dataset.shape
+  }
+  const drawEnd = (event: React.PointerEvent) => {
+    const now = drawing.current
+    // O clique que vem logo depois ainda é deste desenho.
+    if (drawn.current) setTimeout(() => (drawn.current = false))
+    if (!now) return
+    drawCancel()
+    const to = { x: event.clientX, y: event.clientY }
+    const [start, end] = [flow.screenToFlowPosition(now.from), flow.screenToFlowPosition(to)]
+    if (tool === 'arrow') {
+      const under = document.elementFromPoint(to.x, to.y)
+      if (!now.card || !under || !box.current!.contains(under) || under.closest('.react-flow__panel')) return
+      const target = cardUnder(under)
+      if (target?.id === now.card.id && target.type !== 'group') return
+      if (target && target.id !== now.card.id) {
+        const edge = { id: newId(), fromNode: now.card.id, fromSide: facingSide(now.card, target), toNode: target.id, toSide: facingSide(target, now.card) }
+        doc.apply((data) => addItems(data, { edges: [edge] }), { select: new Set([edge.id]) })
+      } else if (Math.hypot(to.x - now.from.x, to.y - now.from.y) < 5) return
+      else connectNew({ fromNode: now.card.id, fromSide: facingSide(now.card, { ...end, width: 0, height: 0 }) }, end)
+    } else {
+      // Um clique usa o tamanho padrão. Arrastando, vale o que foi desenhado.
+      const dragged = Math.hypot(to.x - now.from.x, to.y - now.from.y) >= 5
+      const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
+      const size = dragged ? { width: Math.max(120, Math.round(Math.abs(end.x - start.x))), height: Math.max(60, Math.round(Math.abs(end.y - start.y))) } : undefined
+      if (tool === 'sticky') addText(middle, '', size ?? STICKY_SIZE, { color: YELLOW, ...withLook('sticky') })
+      else if (tool === 'text') {
+        // O texto começa onde foi o clique, e a altura vem do que for escrito.
+        const width = size?.width ?? FREE_SIZE.width
+        const [left, top] = [Math.min(start.x, end.x), Math.min(start.y, end.y)]
+        addText({ x: left + width / 2, y: top + (dragged ? FREE_SIZE.height / 2 : 0) }, '', { ...FREE_SIZE, width }, withLook('free'))
+      }
+      else addGroup(middle, size)
+    }
+    setTool(null)
+  }
+
   const doubleClick = (event: React.MouseEvent) => {
+    if (tool) return
     const target = event.target as HTMLElement
     if (target.closest('.card-editor, .edge-label, .react-flow__panel, .react-flow__handle, button, input')) return
     const card = cardOf(target.closest<HTMLElement>('.react-flow__node')?.dataset.id ?? '')
@@ -564,7 +676,15 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     else if (letter === 'd') duplicate(ids)
     else if (ctrl) return
     else if (key === 'Delete' || key === 'Backspace') remove(ids)
-    else if (key === 'Escape') select(new Set())
+    else if (key === 'Escape') {
+      if (!tool) select(new Set())
+      drawCancel()
+      setTool(null)
+    } else if (!shift && key.toLowerCase() in TOOL_KEYS) {
+      drawCancel()
+      setTool(TOOL_KEYS[key.toLowerCase()])
+    } else if (!shift && key.toLowerCase() === 'p') pickNote()
+    else if (!shift && key.toLowerCase() === 'i') pickImage()
     else if (shift && code === 'Digit1') fit()
     else if (shift && code === 'Digit2') chosenNodes().size && fit(chosenNodes())
     else if (arrow && ids.size) {
@@ -654,13 +774,24 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
           <div
             className="board"
             data-status-bar={doc.settings.statusBar}
+            data-tool={tool ?? undefined}
             ref={box}
             tabIndex={-1}
             onPointerMove={(event) => (pointer.current = { x: event.clientX, y: event.clientY })}
             onPointerLeave={() => (pointer.current = null)}
             onPointerDownCapture={(event) => {
               if (editing && !(event.target as HTMLElement).closest('.label-input, .card-editor')) edit(null)
+              drawStart(event)
             }}
+            onPointerMoveCapture={drawMove}
+            onPointerUpCapture={drawEnd}
+            onPointerCancel={drawCancel}
+            onMouseDownCapture={(event) => {
+              if (!drawn.current) return
+              event.preventDefault()
+              event.stopPropagation()
+            }}
+            onClickCapture={(event) => drawn.current && event.stopPropagation()}
             onDoubleClick={doubleClick}
             onClick={(event) => {
               const link = (event.target as HTMLElement).closest<HTMLAnchorElement>('.card-body a[href]')
@@ -738,9 +869,15 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
             >
               <Background />
               <Panel position="bottom-center" className="canvas-bar">
-                {button('Novo cartão', <TextCardIcon />, () => addText(middle()))}
-                {button('Adicionar nota do cofre', <NewNoteIcon />, pickNote)}
-                {button('Adicionar imagem ou arquivo', <ImageIcon />, () => pickFiles((list) => void addFiles(list, middle())))}
+                <Toolbar
+                  tool={tool}
+                  onTool={setTool}
+                  pickPage={pickNote}
+                  newPage={() => void newPage()}
+                  pickImage={pickImage}
+                  pickVaultFile={pickVaultFile}
+                  showMenu={showMenu}
+                />
               </Panel>
               <Panel position="top-right" className="canvas-bar vertical">
                 {button('Aproximar', <PlusIcon />, () => void flow.zoomIn({ duration: 150 }))}
@@ -758,9 +895,13 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
               </Panel>
               {!nodes.length && <Panel position="top-center" className="canvas-hint">Dê dois cliques no quadro para criar um cartão.</Panel>}
             </ReactFlow>
+            <svg className="sketch" ref={sketch} aria-hidden="true">
+              <line />
+              <rect rx="8" />
+            </svg>
           </div>
           {picking && (
-            <FilePicker label={picking.label} files={files} recent={recent} onPick={picking.run} onClose={() => setPicking(null)} />
+            <FilePicker label={picking.label} files={picking.files ?? files} recent={recent} onPick={picking.run} onClose={() => setPicking(null)} />
           )}
           {settings && (
             <Dialog title="Configurações do canvas" onClose={() => setSettings(false)}>
@@ -778,7 +919,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
                     />
                   )}
                 </Setting>
-                <Setting label="Barra de baixo" hint="Mostra os arquivos do cofre, os links inversos e o aviso de versão nova.">
+                <Setting label="Barra de status" hint="Mostra os arquivos do cofre, os links inversos e o aviso de versão nova.">
                   {(id) => (
                     <input
                       id={id}

@@ -152,6 +152,14 @@ export function nearestSide(box: Box, { x, y }: Point): Side {
   return distances.sort((a, b) => a[1] - b[1])[0][0]
 }
 
+/** O lado de um cartão que está virado para o outro. */
+export function facingSide(from: Box, to: Box): Side {
+  const x = (to.x + to.width / 2 - from.x - from.width / 2) / (from.width + to.width)
+  const y = (to.y + to.height / 2 - from.y - from.height / 2) / (from.height + to.height)
+  if (Math.abs(x) >= Math.abs(y)) return x < 0 ? 'left' : 'right'
+  return y < 0 ? 'top' : 'bottom'
+}
+
 /** Onde pôr um cartão para que o meio de um dos lados fique no ponto. */
 export function placeBySide(side: Side, { x, y }: Point, width: number, height: number): Point {
   if (side === 'left') return { x, y: y - height / 2 }

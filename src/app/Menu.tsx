@@ -7,22 +7,24 @@ interface ColorItem {
   current: string | undefined | null
   choose(value: string | undefined): void
 }
-export type MenuItem = { label: string; run(): void; danger?: boolean; checked?: boolean } | ColorItem | 'line'
+export type MenuItem = { label: string; run(): void; danger?: boolean; checked?: boolean; shortcut?: string } | ColorItem | 'line'
 export interface MenuState {
   x: number
   y: number
+  /** Abre para cima do ponto. */
+  above?: boolean
   items: MenuItem[]
 }
 
-export function Menu({ x, y, items, onClose }: MenuState & { onClose(): void }) {
+export function Menu({ x, y, above, items, onClose }: MenuState & { onClose(): void }) {
   const box = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState({ left: x, top: y })
 
   useLayoutEffect(() => {
     const { width, height } = box.current!.getBoundingClientRect()
-    setPlace({ left: Math.max(4, Math.min(x, innerWidth - width - 4)), top: Math.max(4, Math.min(y, innerHeight - height - 4)) })
+    setPlace({ left: Math.max(4, Math.min(x, innerWidth - width - 4)), top: Math.max(4, Math.min(above ? y - height : y, innerHeight - height - 4)) })
     box.current!.querySelector('button')?.focus()
-  }, [x, y])
+  }, [x, y, above])
 
   useEffect(() => {
     const outside = (event: PointerEvent) => !box.current?.contains(event.target as Node) && onClose()
@@ -81,6 +83,7 @@ export function Menu({ x, y, items, onClose }: MenuState & { onClose(): void }) 
             }}
           >
             {item.label}
+            {item.shortcut && <kbd>{item.shortcut}</kbd>}
           </button>
         )
       )}

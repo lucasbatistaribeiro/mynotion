@@ -131,6 +131,20 @@ header { font-size: 13px; }
 .card-editor .cm-scroller { font-size: 14px !important; line-height: 1.5 !important; padding: 6px 0; }
 .card-editor .cm-content { max-width: none; padding: 0 16px !important; }
 .card-editor .cm-scroller { overflow-x: hidden; }
+/* Texto solto no quadro. */
+.card.free { background: none; border-color: transparent; border-radius: 6px; overflow: visible; }
+.card.free > * { flex: none; }
+.card.free .card-body { padding: 6px; overflow: visible; overflow-wrap: anywhere; }
+.card.free .cm-content { padding: 0 6px !important; }
+.card.free :is(.editor, .cm-editor) { height: auto; }
+/* O papel é claro nos dois temas. */
+.card.sticky { color-scheme: light; color: var(--text); background: color-mix(in srgb, var(--paper) 55%, white); border: 0; border-radius: 4px; box-shadow: 0 6px 16px var(--shadow); }
+.card.sticky .card-body { padding: 14px; font-size: 16px; }
+.card.sticky .cm-scroller { font-size: 16px !important; padding: 14px 0; }
+.card.sticky .cm-content { padding: 0 14px !important; }
+.card:is(.free, .sticky) .card-body > :first-child { margin-top: 0; }
+.card:is(.free, .sticky) .card-body > :last-child { margin-bottom: 0; }
+.text-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .card-editor .prop select { width: 56px; }
 .card-editor .prop .prop-name { flex: 0 1 90px; }
 .card-missing { margin: auto; padding: 12px; text-align: center; }
@@ -143,6 +157,23 @@ header { font-size: 13px; }
 .canvas-bar.vertical { flex-direction: column; align-items: center; }
 .canvas-bar hr { width: 20px; margin: 3px 0; border: 0; border-top: 1px solid var(--pop-line); }
 .canvas-bar .zoom { padding: 2px 0; width: 34px; font-size: 11px; color: var(--muted); }
+/* A barra de ferramentas, no jeito do Figma. */
+.canvas-bar .tools { display: flex; align-items: center; gap: 4px; padding: 3px; }
+.tools > div { display: flex; align-items: center; }
+.tools hr { width: 1px; height: 24px; margin: 0 4px; border: 0; background: var(--pop-line); }
+.tools .icon { width: 34px; height: 34px; color: var(--text); }
+.tools .icon svg { width: 18px; height: 18px; }
+.tools .icon[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+.tools .more { display: grid; place-content: center; width: 18px; height: 34px; padding: 0; color: var(--muted); }
+.tools .more:hover { color: var(--text); }
+.tools .more svg { width: 14px; height: 14px; }
+.menu kbd { float: right; margin-left: 24px; }
+.board { position: relative; }
+.board[data-tool] .react-flow__renderer * { cursor: crosshair !important; }
+.sketch { position: absolute; z-index: 4; inset: 0; width: 100%; height: 100%; pointer-events: none; visibility: hidden; overflow: hidden; }
+.sketch[data-shape='arrow'] line, .sketch[data-shape]:not([data-shape='arrow']) rect { visibility: visible; }
+.sketch line { stroke: var(--accent); stroke-width: 2; }
+.sketch rect { fill: var(--faint); stroke: var(--accent); stroke-width: 1.5; }
 .canvas-hint { color: var(--muted); }
 .menu .swatches { display: flex; gap: 6px; padding: 4px 10px; }
 .menu .swatches button { width: 20px; height: 20px; padding: 0; border: 1px solid var(--group); border-radius: 50%; }

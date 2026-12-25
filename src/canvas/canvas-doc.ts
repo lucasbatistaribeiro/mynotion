@@ -1,6 +1,6 @@
 import type { Editable, OpenFile } from '../vault/open-file'
 import { type CanvasData, type CanvasSettings, parseCanvas, serializeCanvas, settingsOf, withSettings } from './json-canvas'
-import { type Ids, patchNodes } from './operations'
+import { type Ids, patchNodes, removeItems } from './operations'
 
 const STEPS = 200
 const TOGETHER = 1000
@@ -77,16 +77,29 @@ export class CanvasDoc {
     this.show(change(this.data))
   }
 
+  /** Tira um texto que ficou vazio. Se ele acabou de ser criado, é como se nunca tivesse existido. */
+  dropEmpty(id: string) {
+    const before = this.past.at(-1)
+    if (before && !before.nodes.some((node) => node.id === id)) {
+      this.past = this.past.slice(0, -1)
+      this.last = { time: 0 }
+      this.show(before)
+    } else this.apply((data) => removeItems(data, new Set([id])))
+  }
+
   private show(data: CanvasData, select?: Ids) {
     this.data = data
     this.save()
     this.onChange(select)
   }
 
-  /** O texto de um cartão, para o editor. Grava enquanto se escreve e vira um só passo no histórico, ao sair. */
-  textOf(id: string): Editable {
+  /**
+   * O texto de um cartão, para o editor. Grava enquanto se escreve e vira um só passo no histórico, ao sair.
+   * Num texto livre, a altura acompanha o que foi escrito.
+   */
+  textOf(id: string, heightOf?: () => number | undefined): Editable {
     let read: (() => string) | null = null
-    const withText = (data: CanvasData, text: string) => patchNodes(data, (node) => (node.id === id ? { text } : undefined))
+    const withText = (data: CanvasData, text: string) => patchNodes(data, (node) => (node.id === id ? { text, height: heightOf?.() ?? node.height } : undefined))
     return {
       path: '',
       text: this.data.nodes.find((node) => node.id === id)?.text ?? '',

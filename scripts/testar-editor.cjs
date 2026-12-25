@@ -325,7 +325,7 @@ async function main() {
   await reset()
   const gave = now.replace('  - filho\n', '  - filho\n\n\n\n')
   await fileIs('desistir com Esc tira a barra', 'Blocos.md', gave)
-  check('a linha vazia mostra a dica', await run(`(() => { const l = document.querySelector('.cm-line[data-hint]'); return !!l && getComputedStyle(l, '::before').content.includes('Pressione /') && l.textContent === '' })()`))
+  check('a linha vazia mostra a dica', await run(`(() => { const l = document.querySelector('.cm-line[data-hint]'); return !!l && getComputedStyle(l, '::before').content.includes('Pressione /') && l.textContent === '' })()`), await run(`'página em foco: ' + document.hasFocus() + ', editor em foco: ' + !!document.querySelector('.cm-focused') + ', dica: ' + !!document.querySelector('.cm-line[data-hint]')`))
   await press('const x')
   await pick('separador')
   await fileIs('o código não é cortado ao meio', 'Blocos.md', gave.replace('y = 2\n```\n', 'y = 2\n```\n\n---\n\n\n\n'))

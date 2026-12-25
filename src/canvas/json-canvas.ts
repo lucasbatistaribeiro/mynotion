@@ -50,6 +50,14 @@ export function parseCanvas(text: string): CanvasData {
   return { ...data, nodes, edges }
 }
 
+/** Como um texto aparece: solto no quadro ou num post-it. Sem o campo, é um cartão, como nos outros programas. */
+export type Look = 'free' | 'sticky'
+export const withLook = (look: Look) => ({ mynotion: { look } })
+export function lookOf({ type, mynotion }: CanvasNode): Look | undefined {
+  const look = type === 'text' ? (mynotion as { look?: unknown } | null | undefined)?.look : undefined
+  return look === 'free' || look === 'sticky' ? look : undefined
+}
+
 /** Configurações deste canvas, guardadas no campo mynotion do arquivo. Outros programas ignoram o campo. */
 export interface CanvasSettings {
   /** Permite editar as páginas dentro dos cartões. */

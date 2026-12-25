@@ -24,7 +24,7 @@ import { coverOf, splitNote } from '../vault/cover'
 import { plain, titleOf as fileTitle } from '../vault/names'
 import type { Editable } from '../vault/open-file'
 import type { Property } from '../vault/properties'
-import { type CanvasEdge, type CanvasNode, colorOf, type Side } from './json-canvas'
+import { type CanvasEdge, type CanvasNode, colorOf, lookOf, type Side } from './json-canvas'
 import { renderMarkdown } from './render-markdown'
 
 export type CardNode = Node<{ card: CanvasNode }>
@@ -45,7 +45,7 @@ export interface Actions {
   /** O nome de um grupo ou o texto de uma seta. */
   setLabel(id: string, label: string): void
   resize(id: string, box: ResizeParams): void
-  textOf(id: string): Editable
+  textOf(id: string, heightOf?: () => number | undefined): Editable
   borrow(path: string): Promise<Editable>
   giveBack(path: string): void
   readNote(path: string): Promise<string>
@@ -173,10 +173,28 @@ function CardEditor({ file }: { file: Editable }) {
   )
 }
 
-function TextEditor({ id }: { id: string }) {
+function TextEditor({ id, free }: { id: string; free: boolean }) {
   const { textOf } = useContext(ActionsContext)!
-  const [file] = useState(() => textOf(id))
-  return <CardEditor file={file} />
+  const box = useRef<HTMLDivElement>(null)
+  const height = useRef<number>(undefined)
+  const [file] = useState(() => textOf(id, free ? () => height.current : undefined))
+  // Guarda a altura enquanto se escreve e ao sair: na hora de gravar, o editor já não está na tela.
+  useLayoutEffect(() => {
+    if (!free) return
+    const element = box.current!
+    const measure = () => void (height.current = element.offsetHeight)
+    const watch = new ResizeObserver(measure)
+    watch.observe(element)
+    return () => {
+      watch.disconnect()
+      measure()
+    }
+  }, [free])
+  return (
+    <div ref={box} className="text-editor">
+      <CardEditor file={file} />
+    </div>
+  )
 }
 
 /** Edita o próprio arquivo da nota, se as configurações do canvas permitirem. */
@@ -223,7 +241,8 @@ function Content({ card, editing, missing }: { card: CanvasNode; editing: boolea
   }
   if (card.type === 'file' && isImage(card.file))
     return <img className="card-image" src={platform.assetUrl(card.file!)} alt={titleOf(card)} draggable={false} />
-  if (!detailed && !editing) return <div className="card-far">{titleOf(card)}</div>
+  const free = lookOf(card) === 'free'
+  if (!detailed && !editing && !free) return <div className="card-far">{titleOf(card)}</div>
   if (card.type === 'file') {
     if (isNote(card.file)) return editing ? <NoteEditor path={card.file!} /> : <NoteContent path={card.file!} />
     return (
@@ -232,16 +251,16 @@ function Content({ card, editing, missing }: { card: CanvasNode; editing: boolea
       </div>
     )
   }
-  if (card.type === 'text') return editing ? <TextEditor id={card.id} /> : <TextContent text={card.text ?? ''} />
+  if (card.type === 'text') return editing ? <TextEditor id={card.id} free={free} /> : <TextContent text={card.text ?? ''} />
   return <div className="card-body">{card.url}</div>
 }
 
-function Frame({ id, selected, small }: { id: string; selected: boolean; small?: boolean }) {
+function Frame({ id, selected, small, onResize }: { id: string; selected: boolean; small?: boolean; onResize?(box: ResizeParams): ResizeParams }) {
   const { resize } = useContext(ActionsContext)!
   return (
     <>
       {selected && (
-        <NodeResizer minWidth={small ? 60 : 100} minHeight={small ? 40 : 60} color="var(--accent)" onResizeEnd={(_, box) => resize(id, box)} />
+        <NodeResizer minWidth={small ? 60 : 100} minHeight={small ? 40 : 60} color="var(--accent)" onResizeEnd={(_, box) => resize(id, onResize?.(box) ?? box)} />
       )}
       {(Object.keys(SIDES) as Side[]).map((side) => (
         <Handle key={side} id={side} type="source" position={SIDES[side]} />
@@ -266,14 +285,19 @@ export const Card = memo(function Card({ id, selected, data: { card } }: NodePro
   const live = useContext(LiveContext)
   const editing = live.editing === id
   const color = colorOf(card.color)
+  const look = lookOf(card)
+  const box = useRef<HTMLDivElement>(null)
+  // Um texto livre tem sempre a altura do que está escrito.
+  const fitHeight = (size: ResizeParams) => ({ ...size, y: card.y, height: box.current?.querySelector<HTMLElement>('.card-body')?.offsetHeight ?? size.height })
+  const style = look === 'sticky' ? { '--paper': color ?? '#c8c8c8' } : look === 'free' ? { color } : color ? { borderColor: color } : undefined
   return (
     <>
       {isNote(card.file) && <NameAbove name={titleOf(card)} />}
       {/* A roda do mouse rola o texto de um cartão escolhido e move o quadro nos outros. */}
-      <div className={selected && !editing ? 'card nowheel' : 'card'} style={color ? { borderColor: color } : undefined}>
+      <div ref={box} className={`card ${look ?? ''} ${selected && !editing && look !== 'free' ? 'nowheel' : ''}`} style={style as React.CSSProperties}>
         <Content card={card} editing={editing} missing={card.type === 'file' && live.missing.has(card.file ?? '')} />
       </div>
-      <Frame id={id} selected={!!selected && !editing} small />
+      <Frame id={id} selected={!!selected && !editing} small onResize={look === 'free' ? fitHeight : undefined} />
     </>
   )
 })
