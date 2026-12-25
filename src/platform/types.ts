@@ -27,6 +27,7 @@ export type VaultEvent =
   | { type: 'progress'; done: number; total: number }
   | { type: 'ready'; indexed: number; removed: number; total: number; ms: number }
   | { type: 'changed'; paths: string[] }
+  | { type: 'sync'; state: 'syncing' | 'synced' | 'offline' | 'error'; message?: string; copies?: string[] }
   | { type: 'error'; message: string }
 
 export interface Platform {

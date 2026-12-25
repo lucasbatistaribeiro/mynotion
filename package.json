@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit",
     "gerar-cofre": "node scripts/gerar-cofre.mjs",
     "test": "electron-vite build && node scripts/testar.mjs",
-    "medir": "electron-vite build && node scripts/medir.mjs"
+    "test:sync": "electron-vite build && node scripts/testar-sync.mjs",
+    "medir": "electron-vite build && node scripts/medir.mjs",
+    "medir:sync": "electron-vite build && node scripts/medir-sync.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
@@ -27,6 +29,7 @@
     "better-sqlite3": "^13.2.0",
     "dompurify": "^3.5.2",
     "marked": "^18.4.4",
+    "node-diff3": "^4.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "yaml": "^2.9.1"

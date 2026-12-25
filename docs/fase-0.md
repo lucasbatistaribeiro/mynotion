@@ -1,8 +1,10 @@
 # Fase 0: resultados dos testes
 
-Os testes no Windows foram feitos em 24/12/2026. Os de Android e de sincronização ainda não começaram.
+Os testes no Windows e os de sincronização foram feitos em 24/12/2026. Os de Android ainda não começaram.
 
 **Conclusão no Windows:** a stack atende às metas. Não é preciso escrever a indexação em Rust.
+
+**Conclusão na sincronização:** o CouchDB atende. O PouchDB saiu da stack, porque o aparelho só precisa da pasta e do SQLite ([motivos](arquitetura.md#por-que-não-o-pouchdb)).
 
 ## Como foi medido
 
@@ -45,6 +47,44 @@ O comando `npm test` abre o app num cofre temporário e confere:
 - campos desconhecidos do canvas são mantidos;
 - a interface não lê arquivos fora do cofre, e o HTML de uma nota não executa código.
 
+## Sincronização
+
+Testada com um CouchDB 3.5.4 de verdade no mesmo computador, com usuário sem permissão de administrador, como será na VPS. Cada "aparelho" é uma pasta com seu próprio estado e sua própria rede simulada. **Não foi testada pela internet nem num celular.**
+
+O comando `npm run test:sync` confere:
+
+- criar, editar, renomear, mover e apagar, com os arquivos iguais byte a byte, inclusive um de 20 MB;
+- ficar sem internet, fechar o app e voltar depois;
+- perder a resposta do servidor depois que ele já gravou;
+- encerrar o processo à força no meio do trabalho;
+- cada caso da [tabela de conflitos](arquitetura.md#conflitos) e as [proteções](arquitetura.md#proteções);
+- o app aberto recebendo e enviando mudanças em tempo real;
+- sequências aleatórias em 3 aparelhos com quedas de rede: no fim, todos ficam iguais e nenhum texto some.
+
+O teste aleatório encontrou uma perda de texto, já corrigida: um conflito numa nota que já era cópia de conflito podia sobrescrever a própria nota.
+
+| Ação, com o cofre de 10 mil notas | Medido |
+|---|---|
+| Primeiro envio | 9 s |
+| Primeira cópia em outro aparelho | 34 s |
+| Conferir sem mudanças | 0,4 s |
+| Enviar uma nota editada | 0,5 s |
+| Enviar 100 notas editadas | 0,8 s |
+| Espaço no servidor | 26 MB |
+| Estado guardado no aparelho | 40 MB |
+
+Num cofre pequeno, uma mudança chega ao outro aparelho em cerca de 50 ms, depois que a pasta avisa. Pela internet, some a latência e a velocidade da conexão.
+
+### Preparar o CouchDB de teste
+
+O teste não precisa de Docker nem instala nada no Windows. Só é preciso fazer uma vez:
+
+1. Baixe o instalador para Windows em [couchdb.apache.org](https://couchdb.apache.org/#download) e confira a soma SHA-256.
+2. Extraia sem instalar: `msiexec /a "C:\caminho\apache-couchdb.msi" /qn TARGETDIR="C:\caminho\extraido"`.
+3. Mova a pasta `Apache CouchDB`, que fica em `Program Files` dentro da pasta extraída, para `.tmp/couchdb/servidor`.
+
+Cada teste inicia um servidor com senha aleatória, acessível só neste computador, e apaga os dados no fim.
+
 ## Decisões
 
 - **Observar a pasta:** o `fs.watch` do Node substitui o `chokidar`. No Windows, ele observa a pasta inteira de uma vez, sem outra dependência.
@@ -56,8 +96,9 @@ O comando `npm test` abre o app num cofre temporário e confere:
 | Teste | Do que precisa |
 |---|---|
 | Acesso a pastas, teclado e SQLite no Android | Android Studio e um celular ou emulador |
-| Ida e volta de um arquivo pela sincronização | CouchDB local em Docker. A VPS ainda não é necessária |
 
 ## Limites do protótipo
 
 Ainda não há abas, criar, renomear, mover ou excluir arquivos, painel de propriedades, menu `/`, paleta de comandos, tema claro nem instalador. No canvas, dá para mover cartões e editar textos, mas não criar cartões ou setas, desfazer ou mover um grupo com o que está dentro dele. Tudo isso é da fase 1.
+
+Na sincronização, faltam as telas para conectar e confirmar uma exclusão grande, a senha protegida pelo sistema, sincronizar a lixeira e o `settings.json`, e juntar sozinho uma mudança que chega enquanto a mesma nota tem texto ainda não salvo. Hoje, nesse caso, o app pergunta qual versão manter. Tudo isso é da fase 2.

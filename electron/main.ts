@@ -6,6 +6,7 @@ import { app, BrowserWindow, dialog, ipcMain, protocol, shell, utilityProcess, t
 import type { VaultEvent } from '../src/platform/types'
 import { readText, resolveInVault, writeText } from './files'
 import type { IndexerMessage, IndexerRequest } from './indexer'
+import type { SyncMessage, SyncRequest } from './sync'
 
 const IMAGES: Record<string, string> = {
   '.png': 'image/png',
@@ -18,12 +19,14 @@ const IMAGES: Record<string, string> = {
 
 // Usados nos testes. O app instalado ignora.
 const testVault = app.isPackaged ? undefined : process.env.MYNOTION_COFRE
+// Cofre na nuvem do protótipo: {"url", "user", "password"}. As telas de conexão são da fase 2.
+const testSync = app.isPackaged ? undefined : process.env.MYNOTION_SYNC
 if (!app.isPackaged && process.env.MYNOTION_DADOS) app.setPath('userData', process.env.MYNOTION_DADOS)
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'cofre', privileges: { standard: true, secure: true } }])
 
 let win: BrowserWindow | null = null
-let vault: { root: string; indexer: UtilityProcess; watcher: FSWatcher } | null = null
+let vault: { root: string; indexer: UtilityProcess; sync: UtilityProcess | null; watcher: FSWatcher } | null = null
 let nextId = 0
 const waiting = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>()
 const writes = new Set<Promise<unknown>>()
@@ -35,6 +38,8 @@ const emit = (event: VaultEvent) => {
 function closeVault() {
   vault?.watcher.close()
   vault?.indexer.kill()
+  // Pode parar no meio: a próxima rodada refaz o que faltou.
+  vault?.sync?.kill()
   vault = null
   for (const { reject } of waiting.values()) reject(new Error('Cofre fechado'))
   waiting.clear()
@@ -45,7 +50,8 @@ async function openVault(root: string) {
   closeVault()
   const folder = join(app.getPath('userData'), 'indices')
   mkdirSync(folder, { recursive: true })
-  const db = join(folder, `${createHash('sha1').update(root.toLowerCase()).digest('hex')}.db`)
+  const id = createHash('sha1').update(root.toLowerCase()).digest('hex')
+  const db = join(folder, `${id}.db`)
 
   const indexer = utilityProcess.fork(join(__dirname, 'indexer.js'))
   indexer.on('message', (message: IndexerMessage) => {
@@ -63,6 +69,8 @@ async function openVault(root: string) {
   })
   const post = (request: IndexerRequest) => indexer.postMessage(request)
 
+  const sync = testSync ? startSync(root, join(app.getPath('userData'), 'sincronizacao', `${id}.db`), testSync) : null
+
   // Junta os avisos do sistema, que chegam em rajada.
   let changed = new Set<string>()
   let missed = false
@@ -78,15 +86,32 @@ async function openVault(root: string) {
       if (missed) post({ type: 'rescan' })
       else post({ type: 'paths', paths })
       emit({ type: 'changed', paths })
+      sync?.postMessage({ type: 'changed' } satisfies SyncRequest)
       changed = new Set()
       missed = false
     }, 150)
   })
   watcher.on('error', (error) => emit({ type: 'error', message: `A pasta deixou de ser observada: ${error.message}` }))
 
-  vault = { root, indexer, watcher }
+  vault = { root, indexer, sync, watcher }
   post({ type: 'open', root, db })
   return root
+}
+
+function startSync(root: string, state: string, config: string) {
+  const sync = utilityProcess.fork(join(__dirname, 'sync.js'))
+  sync.on('message', (message: SyncMessage) => {
+    if (vault?.sync !== sync) return
+    if (message.state === 'synced') {
+      const { copies, problems } = message.report
+      emit({ type: 'sync', state: 'synced', copies, message: problems.map((p) => `${p.path}: ${p.reason}`).join('\n') })
+    } else emit({ type: 'sync', ...message })
+  })
+  sync.on('exit', (code) => {
+    if (vault?.sync === sync) emit({ type: 'sync', state: 'error', message: `A sincronização parou (código ${code})` })
+  })
+  sync.postMessage({ type: 'start', root, state, ...JSON.parse(config) } satisfies SyncRequest)
+  return sync
 }
 
 function currentVault() {

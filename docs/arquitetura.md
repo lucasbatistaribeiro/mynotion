@@ -1,6 +1,6 @@
 # Arquitetura
 
-> **Status:** proposta em teste. Os riscos no Windows já foram medidos num protótipo ([resultados](fase-0.md)). Faltam os de Android e de sincronização.
+> **Status:** proposta em teste. Os riscos no Windows e na sincronização já foram testados num protótipo ([resultados](fase-0.md)). Faltam os de Android.
 
 ## Princípios
 
@@ -24,7 +24,7 @@
 | Propriedades | `yaml` | Lê e grava o bloco YAML no topo da nota |
 | Índice e busca | SQLite com FTS5 | Nomes, texto, links, tags e propriedades. `better-sqlite3` no Windows e `@capacitor-community/sqlite` no Android |
 | Estado de UI | zustand | Abas, painéis e seleção |
-| Sincronização | PouchDB no aparelho, Apache CouchDB no servidor | Só nos cofres na nuvem |
+| Sincronização | Motor próprio no aparelho, Apache CouchDB no servidor | Só nos cofres na nuvem |
 | Servidor | VPS Hostinger KVM 1, Docker, Caddy | CouchDB com HTTPS |
 
 ### Por que essas escolhas
@@ -46,13 +46,13 @@ flowchart LR
         FILES[("Pasta do cofre<br/>.md, .canvas e anexos")]
         IDX[("Índice SQLite<br/>busca, links e tags")]
         SYNC["Sincronizador<br/>só cofre na nuvem"]
-        POUCH[("PouchDB")]
+        STATE[("Estado em SQLite<br/>última versão sincronizada")]
         UI <--> CORE
         CORE <--> FILES
         FILES --> IDX
         IDX --> UI
         FILES <--> SYNC
-        SYNC <--> POUCH
+        SYNC <--> STATE
     end
 
     subgraph VPS["VPS Hostinger · Docker"]
@@ -61,7 +61,7 @@ flowchart LR
         CADDY <--> COUCH
     end
 
-    POUCH <-- "replicação contínua" --> CADDY
+    SYNC <-- "envia e recebe mudanças" --> CADDY
 ```
 
 ### Camada de plataforma
@@ -180,20 +180,21 @@ Vale só para cofres na nuvem. Cada cofre usa um banco próprio no CouchDB, com 
 ```mermaid
 erDiagram
     COFRE ||--o{ ARQUIVO : "contém"
-    ARQUIVO ||--o| ANEXO : "guarda o binário em"
+    ARQUIVO ||--o| ANEXO : "guarda binário ou texto grande em"
 
     COFRE {
         string _id "vault"
         string name
+        string instance "identifica o banco"
         number schemaVersion
     }
 
     ARQUIVO {
-        string _id "file_ seguido de ULID"
+        string _id "file_ seguido de UUID"
         string _rev "revisão do CouchDB"
         string path "caminho dentro do cofre"
         string kind "text, canvas ou binary"
-        string content "vazio em arquivo binário"
+        string content "texto de até 1 MB"
         string hash
         number mtime
     }
@@ -208,7 +209,8 @@ erDiagram
 - A ligação entre caminho e identificador, junto com a última versão sincronizada de cada arquivo de texto, fica no aparelho.
 - Notas, canvas, anexos, lixeira e `settings.json` sincronizam. Pastas vazias não.
 - Limite proposto: 20 MB por arquivo. Acima disso, o arquivo fica só no aparelho e o app avisa.
-- Um cofre na nuvem ocupa mais espaço no aparelho, porque existe na pasta e no PouchDB.
+- Um cofre na nuvem ocupa mais espaço no aparelho, porque a última versão sincronizada das notas e dos canvas também é guardada. Imagens e outros binários não são duplicados.
+- Se o banco do servidor for recriado, o `instance` muda. O aparelho compara tudo de novo, sem apagar nada.
 
 ### Fluxo
 
@@ -232,6 +234,23 @@ sequenceDiagram
 
 O hash evita um ciclo: quando o sincronizador grava um arquivo recebido, a mudança na pasta não é enviada de volta.
 
+### Por que não o PouchDB
+
+O plano inicial usava o PouchDB no aparelho. O teste da fase 0 mostrou que ele não é necessário:
+
+- a pasta já guarda os arquivos e o SQLite já faz parte do app, então o PouchDB seria uma terceira cópia de tudo;
+- a última versão dele é de 2024 e traz módulos nativos e 12 alertas de segurança moderados em dependências;
+- o CouchDB já recusa um envio feito sobre uma versão antiga. Com um só servidor, isso basta para detectar conflitos.
+
+O motor fala com o CouchDB por HTTP, com `fetch`. O cliente e a junção de versões não dependem do Electron e devem servir no Android.
+
+### Proteções
+
+- Se mais da metade dos arquivos (e mais de 20) sumir da pasta, nada é apagado no servidor sem confirmação.
+- Se a pasta do cofre não for encontrada ou não puder ser lida, a sincronização para.
+- O que foi apagado em outro aparelho vai para a lixeira.
+- Um caminho recebido do servidor nunca é gravado fora do cofre nem em pastas com ponto.
+
 ### Conflitos
 
 Acontecem quando o mesmo arquivo muda em dois aparelhos antes de sincronizar.
@@ -240,7 +259,7 @@ Acontecem quando o mesmo arquivo muda em dois aparelhos antes de sincronizar.
 |---|---|
 | Nota alterada em trechos diferentes | Junta as duas a partir da última versão em comum |
 | Nota alterada no mesmo trecho | Mantém a mais recente e salva a outra como `Nome (conflito AAAA-MM-DD HHmm).md` ao lado |
-| Canvas | Junta por cartão e seta. Se o mesmo item mudou nos dois, vale o canvas mais recente |
+| Canvas | Junta por cartão, seta e campo. Se o mesmo texto mudou nos dois, vale o canvas mais recente e o outro é salvo como cópia. Se só a posição ou o tamanho divergem, vale o mais recente |
 | Imagem ou outro binário | Mantém a mais recente e salva a outra como cópia |
 | Dois arquivos novos com o mesmo caminho | Mantém os dois e renomeia um deles |
 | Apagado num aparelho e editado no outro | O arquivo editado volta |
@@ -283,7 +302,7 @@ Sincronização não substitui backup: uma exclusão também sincroniza. A lixei
 
 ## Riscos e testes da fase 0
 
-Os testes de editor, indexação, nota grande e canvas no Windows já passaram. Veja os [resultados](fase-0.md).
+Os testes de editor, indexação, nota grande, canvas e sincronização já passaram no Windows. Veja os [resultados](fase-0.md).
 
 | Risco | Teste | Alternativa |
 |---|---|---|
@@ -307,9 +326,9 @@ mynotion/
 │   ├── canvas/              # React Flow e JSON Canvas
 │   ├── index/               # SQLite: busca, links e tags
 │   ├── platform/            # interface comum para Electron e Capacitor
-│   ├── sync/                # PouchDB, conflitos e status
+│   ├── sync/                # cliente do CouchDB e junção de versões
 │   └── ui/                  # componentes compartilhados
-├── electron/                # app Windows: processo principal, preload e instalador
+├── electron/                # app Windows: processo principal, índice, sincronização, preload e instalador
 ├── android/                 # app Android: projeto do Capacitor e plugins em Kotlin
 ├── server/                  # docker-compose, Caddyfile e CouchDB
 └── docs/                    # esta documentação
