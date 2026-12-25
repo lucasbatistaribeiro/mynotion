@@ -33,6 +33,8 @@ interface Found {
   path: string
   size: number
   mtime: number
+  /** Muda também ao renomear, e nenhum programa consegue mantê-la igual. */
+  ctime: number
 }
 
 interface Local extends Found {
@@ -173,7 +175,7 @@ export class SyncEngine {
           if (error.code === 'ENOENT') return null
           throw error
         })
-        if (info) found.push({ path, size: info.size, mtime: info.mtimeMs })
+        if (info) found.push({ path, size: info.size, mtime: info.mtimeMs, ctime: info.ctimeMs })
       })
     )
     return found
@@ -190,7 +192,7 @@ export class SyncEngine {
     // A data é lida antes: se o arquivo mudar no meio, a próxima conferência percebe.
     const info = await stat(file).catch(() => null)
     const data = info?.isFile() ? await readIfExists(file) : null
-    return info && data && { path, size: info.size, mtime: info.mtimeMs, data, hash: sha(data) }
+    return info && data && { path, size: info.size, mtime: info.mtimeMs, ctime: info.ctimeMs, data, hash: sha(data) }
   }
 
   /** Compara a pasta com a última sincronização. */
@@ -211,11 +213,11 @@ export class SyncEngine {
       }
       found.delete(keyOf(row.path))
       if (file.path !== row.path) this.state.move(row.id, file.path)
-      let edited = file.size !== row.size || file.mtime !== row.mtime
+      let edited = file.size !== row.size || file.ctime !== row.ctime
       if (edited && row.hash) {
         const local = await this.read(file.path)
         if (local?.hash === row.hash) {
-          this.state.touch(row.id, local.size, local.mtime)
+          this.state.touch(row.id, local.size, local.ctime)
           edited = false
         }
       }
@@ -259,9 +261,15 @@ export class SyncEngine {
       const keys = new Map<string, number>()
       const keyFor = (doc: RemoteFile) => (typeof doc.path === 'string' ? keyOf(doc.path) : '')
       for (const doc of docs) keys.set(keyFor(doc), (keys.get(keyFor(doc)) ?? 0) + 1)
-      const isFree = (doc: RemoteFile) =>
-        !doc._deleted && keys.get(keyFor(doc)) === 1 && !this.state.byId(doc._id) && !this.state.byPath(String(doc.path))
-      const { free = [], others = [] } = Object.groupBy(docs, (doc) => (isFree(doc) ? 'free' : 'others'))
+      // O lugar precisa estar livre também no disco. Tirar um arquivo dali escolhe outro nome, que pode ser o de um que está chegando.
+      const free: RemoteFile[] = []
+      await inParallel(docs, async (doc) => {
+        if (doc._deleted || keys.get(keyFor(doc)) !== 1 || invalidPath(doc.path)) return
+        if (this.state.byId(doc._id) || this.state.byPath(doc.path)) return
+        const local = await this.read(doc.path)
+        if (!local || local.hash === doc.hash) free.push(doc)
+      })
+      const others = docs.filter((doc) => !free.includes(doc))
       await inParallel(free, (doc) => this.applySafely(doc))
       for (const doc of others) await this.applySafely(doc)
       // Só avança depois de gravar tudo. Se o app cair no meio, a página é recebida de novo.
@@ -306,7 +314,7 @@ export class SyncEngine {
   private async applyVersion(doc: RemoteFile, visiting: Set<string>) {
     const row = this.state.byId(doc._id)
     if (row?.rev === doc._rev) return // foi este aparelho que enviou
-    if (doc._deleted) return this.applyDelete(row)
+    if (doc._deleted) return this.applyDelete(doc, row)
     if (invalidPath(doc.path)) return this.problem(String(doc.path), 'o nome não é aceito no Windows')
     if (!row) return this.applyNew(doc, visiting)
 
@@ -358,13 +366,13 @@ export class SyncEngine {
   private async settle(id: string) {
     const row = this.state.byId(id)
     const local = row && (await this.read(row.path))
-    if (row && local?.hash === row.hash) this.state.touch(id, local.size, local.mtime)
+    if (row && local?.hash === row.hash) this.state.touch(id, local.size, local.ctime)
   }
 
   private async applyNew(doc: RemoteFile, visiting: Set<string>) {
     const row: Row = {
       ...{ id: doc._id, path: doc.path, remotePath: doc.path, rev: doc._rev!, hash: doc.hash },
-      ...{ base: null, size: -1, mtime: 0, sentHash: '', sentBase: null }
+      ...{ base: null, size: -1, ctime: 0, sentHash: '', sentBase: null }
     }
     const kind = kindOf(doc.path)
     const occupant = this.state.byPath(doc.path)
@@ -372,19 +380,20 @@ export class SyncEngine {
     // O mesmo arquivo já está aqui, sem nunca ter sido sincronizado.
     if (local?.hash === doc.hash && !occupant?.rev) {
       if (occupant) this.state.remove(occupant.id)
-      const { size, mtime, data } = local
-      return this.state.save({ ...row, size, mtime, base: kind === 'binary' ? null : data })
+      const { size, ctime, data } = local
+      return this.state.save({ ...row, size, ctime, base: kind === 'binary' ? null : data })
     }
     const data = await this.content(doc)
     row.path = await this.claim(doc.path, doc, visiting)
     await this.write(row.path, data, null, row, kind)
   }
 
-  private async applyDelete(row: Row | undefined) {
+  private async applyDelete(doc: RemoteFile, row: Row | undefined) {
     if (!row) return
     const local = await this.read(row.path)
     if (!local) return this.state.remove(row.id)
-    if (local.hash === row.hash || (row.sentHash && local.hash === row.sentHash)) {
+    // Um envio sem resposta só conta se foi essa versão que o outro aparelho apagou. Senão, ela nunca chegou lá.
+    if (local.hash === row.hash || (row.sentHash && local.hash === row.sentHash && doc.hash === row.sentHash)) {
       await moveToTrash(this.root, row.path)
       this.state.remove(row.id)
       this.report.received++
@@ -488,7 +497,7 @@ export class SyncEngine {
     const info = await stat(join(this.root, path))
     this.state.save({
       ...{ ...row, path, hash: sha(data), base: kind === 'binary' ? null : data },
-      ...{ size: info.size, mtime: info.size === data.length ? info.mtimeMs : 0, sentHash: '', sentBase: null }
+      ...{ size: info.size, ctime: info.size === data.length ? info.ctimeMs : 0, sentHash: '', sentBase: null }
     })
     this.report.received++
   }
@@ -582,7 +591,7 @@ export class SyncEngine {
     if (!local) return null // saiu do lugar agora: a próxima conferência resolve
     const kind = kindOf(path)
     row ??= {
-      ...{ id: `file_${randomUUID()}`, path, remotePath: path, rev: '', hash: '', base: null, size: -1, mtime: 0 },
+      ...{ id: `file_${randomUUID()}`, path, remotePath: path, rev: '', hash: '', base: null, size: -1, ctime: 0 },
       ...{ sentHash: '', sentBase: null }
     }
     const pending: Row = { ...row, sentHash: local.hash, sentBase: kind === 'binary' ? null : local.data }
@@ -603,7 +612,7 @@ export class SyncEngine {
     if (!local || !row) this.state.remove(doc._id)
     else {
       this.state.save({
-        ...{ ...row, remotePath: doc.path, rev: result.rev, hash: local.hash, size: local.size, mtime: local.mtime },
+        ...{ ...row, remotePath: doc.path, rev: result.rev, hash: local.hash, size: local.size, ctime: local.ctime },
         ...{ base: doc.kind === 'binary' ? null : local.data, sentHash: '', sentBase: null }
       })
     }
