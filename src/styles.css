@@ -75,21 +75,48 @@ footer { border-top: 1px solid var(--line); }
 .lp-row-divider { height: 0; overflow: hidden; line-height: 0; }
 
 /* Rolar move o quadro; Ctrl + rolar muda o zoom. */
-.canvas { color-scheme: dark; --xy-edge-stroke: #8a8a8a; background: var(--bg) !important; }
+.canvas { color-scheme: dark; --edge: #8a8a8a; --xy-edge-stroke: var(--edge); --xy-edge-stroke-selected: var(--accent); --xy-connectionline-stroke: var(--accent); background: var(--bg) !important; }
 .card { width: 100%; height: 100%; display: flex; flex-direction: column; background: #2a2a2a; border: 2px solid #4a4a4a; border-radius: 8px; overflow: hidden; }
 .selected .card, .selected .group { outline: 2px solid var(--accent); }
 .card-title { flex: none; padding: 8px 16px; font-weight: 600; border-bottom: 1px solid var(--line); }
 .card-body { flex: 1; min-height: 0; padding: 4px 16px; overflow: hidden; }
-textarea.card-body { font: inherit; color: inherit; background: none; border: 0; resize: none; outline: none; overflow: auto; }
+.board { height: 100%; outline: none; }
+.nowheel .card-body { overflow-y: auto; }
+.card-editor { flex: 1; min-height: 0; cursor: text; }
+.card-editor .cm-scroller { font-size: 14px !important; line-height: 1.5 !important; padding: 6px 0; }
+.card-editor .cm-content { padding: 0 16px !important; }
+.card-editor .cm-scroller { overflow-x: hidden; }
+.card-editor .prop select { width: 56px; }
+.card-editor .prop .prop-name { flex: 0 1 90px; }
+.card-missing { margin: auto; padding: 12px; text-align: center; }
+.card-missing p { margin: 0; }
+.card-missing small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.card-missing button { color: var(--accent); }
+.label-input { font: inherit; font-weight: 600; color: var(--text); background: var(--bg); border: 1px solid var(--accent); border-radius: 4px; padding: 2px 8px; outline: none; }
+.edge-label { position: absolute; padding: 2px 8px; background: var(--bg); border-radius: 4px; pointer-events: all; cursor: default; }
+.canvas-bar { display: flex; gap: 2px; padding: 4px; background: #2c2c2c; border: 1px solid #454545; border-radius: 8px; box-shadow: 0 4px 12px #0006; }
+.canvas-bar.vertical { flex-direction: column; align-items: center; }
+.canvas-bar hr { width: 20px; margin: 3px 0; border: 0; border-top: 1px solid #454545; }
+.canvas-bar .zoom { padding: 2px 0; width: 34px; font-size: 11px; color: var(--muted); }
+.canvas-hint { color: var(--muted); }
+.menu .swatches { display: flex; gap: 6px; padding: 4px 10px; }
+.menu .swatches button { width: 20px; height: 20px; padding: 0; border: 1px solid #777; border-radius: 50%; }
+.menu .swatches button[aria-checked='true'] { outline: 2px solid var(--text); outline-offset: 2px; }
+.menu .swatches button::after { content: none; }
+.help { margin: 0; overflow-y: auto; }
+.help > div { display: flex; justify-content: space-between; gap: 24px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.help dd { margin: 0; color: var(--muted); text-align: right; }
 .card-body h1 { font-size: 22px; }
 .card-body h2 { font-size: 18px; }
 .card-body a { color: var(--accent); }
 .card-image { width: 100%; height: 100%; object-fit: contain; }
 .card-far { margin: auto; padding: 16px; font-size: 40px; font-weight: 600; line-height: 1.2; text-align: center; }
 .group { width: 100%; height: 100%; border: 2px solid #666; border-radius: 10px; background: #ffffff08; }
-.group span { position: absolute; top: -28px; font-weight: 600; }
-.react-flow__controls-button { background: #333 !important; border-radius: 0; color: var(--text); }
-.react-flow__handle { opacity: 0; }
+.group > span, .group > .label-input { position: absolute; top: -32px; left: 0; }
+.group > span { padding: 3px 0; font-weight: 600; white-space: nowrap; }
+.react-flow__handle { width: 14px; height: 14px; background: var(--accent); border: 2px solid var(--bg); opacity: 0; }
+.react-flow__node:hover > .react-flow__handle, .react-flow__handle.connectingto { opacity: 1; }
+.react-flow__resize-control.handle { width: 10px; height: 10px; border-radius: 3px; }
 
 .icon { display: inline-grid; place-content: center; width: 28px; height: 28px; padding: 0; color: var(--muted); }
 .icon:hover { color: var(--text); }

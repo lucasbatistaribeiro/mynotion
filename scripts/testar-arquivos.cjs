@@ -103,6 +103,8 @@ async function main() {
 
   // Criar
   await click('Quadro')
+  await waitFor(`document.querySelector('.react-flow__node')`, 'canvas na tela')
+  await sleep(300)
   await press('Nova nota')
   await fill('Ideia nova')
   check('nota nova já pede o título', (await soon(() => read('Ideia nova.md') === '')) && (await soon(async () => (await title()) === 'Ideia nova')), listing())

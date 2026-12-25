@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { platform } from '../platform'
 import { movedPath, titleOf } from '../vault/names'
 import { OpenFile, type SaveStatus } from '../vault/open-file'
 import { activeTab, emptyWorkspace, forgetPath, pathMoved, type Workspace } from './tabs'
@@ -16,6 +17,8 @@ export function useWorkspace(onError: (message: string) => void) {
   const latest = useRef(ws)
   const shown = useRef<OpenFile | null>(null)
   const files = useRef(new Map<string, OpenFile>())
+  /** Notas em edição dentro de um canvas. */
+  const borrowed = useRef(new Set<string>())
   const queue = useRef<Promise<unknown>>(Promise.resolve())
 
   const actions = useMemo(() => {
@@ -41,13 +44,15 @@ export function useWorkspace(onError: (message: string) => void) {
     }
     const prune = () => {
       const open = new Set(latest.current.tabs.map((tab) => tab.path))
-      for (const [path, item] of files.current) if (!open.has(path) && !item.dirty) files.current.delete(path)
+      for (const [path, item] of files.current) if (!open.has(path) && !item.dirty && !borrowed.current.has(path)) files.current.delete(path)
     }
     /** Reaproveita o arquivo já aberto, com cursor e desfazer, se ele não mudou no disco. */
     const take = async (path: string) => {
       const known = files.current.get(path)
       if (known && (known.dirty || !(await known.changedOutside()))) return known
       const fresh = await OpenFile.open(path)
+      // Alguém escreveu durante a leitura. A gravação vai perceber a mudança e perguntar.
+      if (known?.dirty) return known
       if (known) fresh.memory = known.memory
       return fresh
     }
@@ -66,9 +71,10 @@ export function useWorkspace(onError: (message: string) => void) {
           const open = new Set(next.tabs.map((tab) => tab.path))
           const stays = path === (shown.current?.path ?? null)
           if (!stays) await shown.current?.flush()
-          const lost = [...files.current.values()].find((item) => item.dirty && (!open.has(item.path) || (item === shown.current && !stays)))
-          if (lost && lost === shown.current) await lost.flush()
-          if (lost?.dirty) {
+          const atRisk = () => [...files.current.values()].filter((item) => item.dirty && (!open.has(item.path) || (item === shown.current && !stays)))
+          await Promise.all(atRisk().map((item) => item.flush()))
+          const [lost] = atRisk()
+          if (lost) {
             onError(unsavedText(lost))
             return false
           }
@@ -120,6 +126,28 @@ export function useWorkspace(onError: (message: string) => void) {
     return {
       go,
       reload,
+      /** Abre uma nota para editar num cartão. É o mesmo arquivo das abas, com o mesmo histórico. */
+      borrow(path: string): Promise<OpenFile> {
+        borrowed.current.add(path)
+        return enqueue(async () => {
+          const item = await take(path)
+          files.current.set(path, item)
+          if (item.dirty) void item.flush()
+          if (item !== shown.current) {
+            item.onStatus = (state) => {
+              if (state === 'conflict') onError(`${titleOf(path)} mudou fora do app enquanto você editava. Abra a nota numa aba para escolher a versão.`)
+              else if (typeof state === 'object') onError(`${titleOf(path)} não foi salva: ${state.error}`)
+            }
+          }
+          return item
+        })
+      },
+      giveBack: (path: string) => void borrowed.current.delete(path),
+      /** O texto de uma nota, já com o que acabou de ser escrito nela. */
+      async readNote(path: string) {
+        await files.current.get(path)?.flush()
+        return (await platform.readFile(path)).text
+      },
       /** Vale já, para a gravação seguinte ir para o lugar novo. */
       moved(from: string, to: string) {
         const all = [...files.current.values()]
@@ -140,6 +168,7 @@ export function useWorkspace(onError: (message: string) => void) {
       /** Começa de novo, em outro cofre. */
       restart(next: Workspace) {
         files.current.clear()
+        borrowed.current.clear()
         show(null)
         commit(next)
         return go((ws) => ws)

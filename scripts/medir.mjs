@@ -1,4 +1,4 @@
-// Mede o app com o cofre de teste. Uso: npm run medir, ou node scripts/medir.mjs uso
+// Mede o app com o cofre de teste. Uso: npm run medir, ou node scripts/medir.mjs uso (ou canvas, ou reabrir)
 import { spawnSync } from 'node:child_process'
 import { existsSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'

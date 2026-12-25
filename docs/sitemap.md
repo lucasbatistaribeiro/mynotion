@@ -94,10 +94,11 @@ O status da sincronização só aparece em cofres na nuvem.
 |---|---|
 | **Quadro** | Fundo pontilhado, cartões, setas e grupos |
 | **Barra inferior** | Novo cartão de texto, nota do cofre, imagem ou arquivo |
-| **Barra direita** | Aproximar, afastar, voltar a 100%, ajustar à tela, desfazer, refazer e ajuda |
-| **Menu do cartão** | Cor, editar, abrir numa aba, duplicar, remover do canvas |
-| **Menu da seta** | Texto, cor, direção e remover |
-| **Menu da seleção** | Agrupar, alinhar, cor e remover |
+| **Barra direita** | Aproximar, afastar, voltar a 100%, ver tudo, desfazer, refazer e ajuda |
+| **Menu do quadro** | Novo cartão, nota do cofre, imagem ou arquivo, novo grupo, ver tudo |
+| **Menu do cartão** | Editar, transformar em nota, abrir, abrir em outra aba, mostrar na pasta, trocar o arquivo, cor, agrupar, duplicar, remover do canvas |
+| **Menu da seta** | Texto, cor, pontas e remover |
+| **Menu da seleção** | Alinhar, cor, agrupar, duplicar e remover |
 
 ## Diferenças no Android
 
@@ -136,4 +137,6 @@ O app para Android fica para depois do MVP. Este é o plano.
 | `Ctrl+Shift+T` | Reabrir aba fechada |
 | `Alt+←` / `Alt+→` | Voltar / avançar |
 | `Ctrl+Z` / `Ctrl+Y` | Desfazer / refazer |
-| `Shift+1` no canvas | Ajustar à tela |
+| `Shift+1` / `Shift+2` no canvas | Ver tudo / ver só os escolhidos |
+| `Ctrl+G` / `Ctrl+D` no canvas | Agrupar / duplicar |
+| `Delete` no canvas | Remover do canvas, sem apagar o arquivo |

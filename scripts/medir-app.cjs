@@ -51,8 +51,23 @@ async function frames(t, name, modifiers, steps) {
   report(name, `${show(list)}, ${list.filter((f) => f > 50).length} acima de 50 ms, ${cards} cartões na tela`)
 }
 
+async function dragging(t, name, { x, y }) {
+  const mouse = (type, x, y) => t.page.sendInputEvent({ type, x, y, button: 'left', clickCount: 1, modifiers: type === 'mouseMove' ? ['leftButtonDown'] : [] })
+  mouse('mouseDown', x, y)
+  await t.run(`window.fr = []; window.go = true; (() => { let last; const f = (now) => { if (last) fr.push(now - last); last = now; if (go) requestAnimationFrame(f) }; requestAnimationFrame(f) })(); 0`)
+  for (let i = 1; i <= 100; i++) {
+    mouse('mouseMove', x + 2 * i, y + 2 * i)
+    await sleep(16)
+  }
+  const list = await t.run('window.go = false; window.fr')
+  mouse('mouseUp', x + 200, y + 200)
+  const moved = await t.run(`document.querySelectorAll('.selected[data-id=g1]').length`)
+  if (!moved) throw new Error('O grupo não foi arrastado')
+  await t.waitFor(`document.querySelector('.save-status').textContent === 'Salvo'`, 'salvar')
+  report(name, `${show(list)}, ${list.filter((f) => f > 50).length} acima de 50 ms`)
+}
+
 async function usage(t) {
-  await openings(t)
   report('Memória com o cofre aberto', memory(t.app))
 
   for (const query of ['cadeira', 'des', 'cadeira madeira projeto', 'memoria organizacao', 'Nota 04321', 'inexistente']) {
@@ -92,7 +107,24 @@ async function usage(t) {
   await t.waitFor(`document.querySelector('.save-status').textContent === 'Salvo'`, 'salvar')
   report('Memória com a nota de 5 MB', memory(t.app))
 
-  s = Date.now()
+  await board(t)
+  report('Erros no console', t.errors.length ? t.errors.join(' | ') : 'nenhum')
+  writeFileSync(file, original) // devolve a nota de teste ao estado inicial
+}
+
+/** O canvas de 500 cartões: mover, zoom, arrastar um grupo e escrever. */
+async function board(t) {
+  const file = join(process.env.MYNOTION_COFRE, 'Canvas de 500.canvas')
+  const original = readFileSync(file)
+  try {
+    await useBoard(t)
+  } finally {
+    writeFileSync(file, original) // devolve o canvas de teste ao estado inicial
+  }
+}
+
+async function useBoard(t) {
+  const s = Date.now()
   await t.open('Canvas de 500')
   await t.waitFor(`document.querySelectorAll('.card').length > 0`, 'canvas')
   report('Abrir o canvas de 500 cartões', `${Date.now() - s} ms`)
@@ -106,14 +138,28 @@ async function usage(t) {
   await frames(t, 'Afastar', ['control'], Array(50).fill([0, -25]))
   await sleep(500)
   writeFileSync(join(__dirname, '../.tmp/canvas-longe.png'), (await t.page.capturePage()).toPNG())
+  t.key('1', ['shift'])
+  await sleep(500)
+  const pointOf = (selector, fromTop) =>
+    t.run(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + ${fromTop}) } })()`)
+  await dragging(t, 'Arrastar um grupo, com tudo na tela', await pointOf('[data-id="g1"]', 2))
+  t.key('1', ['shift'])
+  await sleep(500)
+  // De longe, dois cliques num cartão também aproximam o quadro.
+  const text = await pointOf('[data-id="n60"]', 10)
+  for (const clickCount of [1, 2]) for (const type of ['mouseDown', 'mouseUp']) t.page.sendInputEvent({ type, ...text, button: 'left', clickCount })
+  await t.waitFor(`document.activeElement?.closest('.card-editor')`, 'editor no cartão')
+  await typing(t, 'Digitar num cartão')
+  t.key('Escape')
+  await sleep(1200)
   report('Memória com o canvas', memory(t.app))
-  report('Erros no console', t.errors.length ? t.errors.join(' | ') : 'nenhum')
-  writeFileSync(file, original) // devolve a nota de teste ao estado inicial
 }
 
 async function main() {
   const t = await start()
-  await (phase === 'uso' ? usage(t) : openings(t))
+  await openings(t)
+  if (phase === 'uso') await usage(t)
+  if (phase === 'canvas') await board(t)
   if (phase === 'primeira') {
     const folder = join(process.env.MYNOTION_DADOS, 'indices')
     const size = readdirSync(folder).reduce((sum, f) => sum + statSync(join(folder, f)).size, 0)

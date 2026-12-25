@@ -87,6 +87,39 @@ const editorFiles = {
 }
 for (const [name, text] of Object.entries(editorFiles)) writeFileSync(join(editorVault, name), text)
 
+// Cofre dos testes de canvas.
+const canvasVault = join(base, 'cofre-canvas')
+mkdirSync(join(canvasVault, 'Pasta'), { recursive: true })
+const text = (id, x, y, more = {}) => ({ id, type: 'text', text: `texto ${id}`, x, y, width: 200, height: 100, ...more })
+const canvasFiles = {
+  'Novo.canvas': '{\n\t"nodes": [],\n\t"edges": []\n}',
+  'Mapa.canvas': JSON.stringify({
+    nodes: [
+      { id: 'g', type: 'group', label: 'Casa', x: 0, y: 0, width: 300, height: 300, extra: 1 },
+      text('dentro', 40, 40),
+      text('fora', 400, 40, { novo: true }),
+      text('baixo', 400, 220)
+    ],
+    edges: [{ id: 's', fromNode: 'fora', fromSide: 'bottom', toNode: 'baixo', toSide: 'top', guardado: 1 }]
+  }),
+  'Notas.canvas': JSON.stringify({
+    nodes: [
+      { id: 'n', type: 'file', file: 'Pasta/Nota.md', x: 0, y: 0, width: 300, height: 200 },
+      { id: 'n2', type: 'file', file: 'Pasta/Nota.md', x: 340, y: 0, width: 300, height: 200 },
+      { id: 'sumiu', type: 'file', file: 'Não existe.md', x: 0, y: 240, width: 300, height: 200 }
+    ],
+    edges: []
+  }),
+  'Errado.canvas': '{"nodes":[{"id":"a"}]}',
+  'Pasta/Nota.md': 'conteúdo da nota\n',
+  'Outra nota.md': 'outra\n'
+}
+for (const [name, content] of Object.entries(canvasFiles)) writeFileSync(join(canvasVault, name), content)
+writeFileSync(
+  join(canvasVault, 'Ponto.png'),
+  Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+)
+
 /** Roda um teste no app e devolve o que ele escreveu. */
 const play = (script, env) =>
   new Promise((done) => {
@@ -101,6 +134,7 @@ const suites = {
   app: () => play('testar-app.cjs', { MYNOTION_COFRE: vault, MYNOTION_DADOS: data('app') }),
   arquivos: () => play('testar-arquivos.cjs', { MYNOTION_COFRE: organize, MYNOTION_DADOS: data('arquivos') }),
   editor: () => play('testar-editor.cjs', { MYNOTION_COFRE: editorVault, MYNOTION_DADOS: data('editor') }),
+  canvas: () => play('testar-canvas.cjs', { MYNOTION_COFRE: canvasVault, MYNOTION_DADOS: data('canvas') }),
   async interface() {
     const env = { MYNOTION_OUTRO: otherVault, MYNOTION_DADOS: data('interface') }
     const first = await play('testar-interface.cjs', { ...env, MYNOTION_COFRE: tabsVault })

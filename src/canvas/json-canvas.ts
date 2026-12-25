@@ -22,6 +22,8 @@ export interface CanvasEdge {
   toNode: string
   fromSide?: Side
   toSide?: Side
+  /** Sem o campo: nada no começo da seta e uma ponta no fim. */
+  fromEnd?: 'none' | 'arrow'
   toEnd?: 'none' | 'arrow'
   color?: string
   label?: string
@@ -37,19 +39,28 @@ export interface CanvasData {
 export function parseCanvas(text: string): CanvasData {
   const data = text.trim() ? JSON.parse(text) : {}
   if (typeof data !== 'object' || data === null || Array.isArray(data)) throw new Error('O arquivo não é um canvas')
-  return { ...data, nodes: data.nodes ?? [], edges: data.edges ?? [] }
+  const nodes: CanvasNode[] = data.nodes ?? []
+  const edges: CanvasEdge[] = data.edges ?? []
+  const valid =
+    Array.isArray(nodes) &&
+    Array.isArray(edges) &&
+    nodes.every((node) => typeof node?.id === 'string' && [node.x, node.y, node.width, node.height].every(Number.isFinite)) &&
+    edges.every((edge) => typeof edge?.id === 'string')
+  if (!valid) throw new Error('O arquivo não é um canvas')
+  return { ...data, nodes, edges }
 }
 
 export const serializeCanvas = (data: CanvasData) => JSON.stringify(data, null, '\t')
 
-const PALETTE: Record<string, string> = {
-  '1': '#e5484d',
-  '2': '#f0883e',
-  '3': '#e2b714',
-  '4': '#46a758',
-  '5': '#3aa6b9',
-  '6': '#8e6cd9'
-}
+/** As seis cores do formato. O arquivo guarda só o número. */
+export const COLORS = [
+  { value: '1', label: 'Vermelho', css: '#e5484d' },
+  { value: '2', label: 'Laranja', css: '#f0883e' },
+  { value: '3', label: 'Amarelo', css: '#e2b714' },
+  { value: '4', label: 'Verde', css: '#46a758' },
+  { value: '5', label: 'Ciano', css: '#3aa6b9' },
+  { value: '6', label: 'Roxo', css: '#8e6cd9' }
+]
 
 export const colorOf = (color?: string) =>
-  color && (PALETTE[color] ?? (/^#[0-9a-f]{3,8}$/i.test(color) ? color : undefined))
+  color && (COLORS.find(({ value }) => value === color)?.css ?? (/^#[0-9a-f]{3,8}$/i.test(color) ? color : undefined))
