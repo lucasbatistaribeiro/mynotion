@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '../canvas/Canvas'
+import type { Suggestions } from '../editor/complete'
 import { Editor, type EditorHandle } from '../editor/Editor'
 import { type FileEntry, platform } from '../platform'
 import { LinkResolver } from '../vault/links'
-import { baseOf, folderOf, joinPath, movedPath, titleOf } from '../vault/names'
+import { baseOf, folderOf, joinPath, movedPath, plain, titleOf } from '../vault/names'
+import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
-import { type Heading, outline } from '../vault/outline'
+import { findPaths, toEntries } from '../vault/find'
+import { countWords, type Heading, outline } from '../vault/outline'
 import { Dialog, MoveDialog, TrashDialog } from './dialogs'
 import { FileTree, type Sort, SORTS, type TreeItem } from './FileTree'
 import {
@@ -37,7 +40,7 @@ import { VaultList, vaultName } from './VaultList'
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 const TOAST_TIME = 8000
-const OUTLINE_DELAY = 300
+const TEXT_DELAY = 300
 const RECENT = 50
 
 /** 'Ctrl+Shift+T', como aparece na paleta. */
@@ -77,6 +80,7 @@ export function App() {
   const [picker, setPicker] = useState<'quick' | 'commands' | 'vaults' | null>(null)
   const [recent, setRecent] = useState<string[]>([])
   const [headings, setHeadings] = useState<Heading[]>([])
+  const [size, setSize] = useState<{ words: number; characters: number } | null>(null)
   const [index, setIndex] = useState<{ busy: boolean; text: string }>({ busy: true, text: '' })
   const [backlinks, setBacklinks] = useState<string[]>([])
   const [sync, setSync] = useState<{ text: string; detail?: string } | null>(null)
@@ -90,8 +94,9 @@ export function App() {
   const openPath = useCallback(
     (path: string, newTab = false) => {
       setError('')
-      if (/\.(md|canvas)$/i.test(path)) void go((ws) => tabs.openPath(ws, path, newTab))
+      if (/\.(md|canvas)$/i.test(path)) return go((ws) => tabs.openPath(ws, path, newTab))
       else setError(`Ainda não dá para abrir ${titleOf(path)} no app.`)
+      return Promise.resolve(false)
     },
     [go]
   )
@@ -190,15 +195,30 @@ export function App() {
   }, [path, index.busy, files])
 
   const showsOutline = rightOpen && rightView === 'outline'
-  const readOutline = useCallback(() => setHeadings(editor.current ? outline(editor.current.text()) : []), [])
-  useEffect(() => {
-    if (showsOutline) readOutline()
-  }, [file, showsOutline, readOutline])
-  const outlineTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const onEdit = () => {
-    clearTimeout(outlineTimer.current)
-    if (showsOutline) outlineTimer.current = setTimeout(readOutline, OUTLINE_DELAY)
-  }
+  const readText = useCallback(() => {
+    const text = editor.current?.text()
+    setSize(text === undefined ? null : countWords(text))
+    setHeadings(text !== undefined && showsOutline ? outline(text) : [])
+  }, [showsOutline])
+  useEffect(readText, [file, readText])
+  const textTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const onEdit = useCallback(() => {
+    clearTimeout(textTimer.current)
+    textTimer.current = setTimeout(readText, TEXT_DELAY)
+  }, [readText])
+
+  /** Um link para um título espera a nota aparecer na tela. */
+  const wantedHeading = useRef<{ path: string; heading: string } | null>(null)
+  const goToHeading = useCallback(() => {
+    const wanted = wantedHeading.current
+    const view = editor.current
+    if (!wanted || !view || view.file.path !== wanted.path) return
+    wantedHeading.current = null
+    const same = (text: string) => plain(text).replace(/[[\]|#^\s]+/g, ' ').trim()
+    const found = outline(view.text()).find(({ text }) => same(text) === same(wanted.heading))
+    if (found) view.goTo(found.pos)
+  }, [])
+  useEffect(goToHeading, [file, goToHeading])
 
   useEffect(() => {
     if (!toast) return
@@ -366,6 +386,9 @@ export function App() {
           { label: 'Renomear', shortcut: 'F2', run: editTitle },
           { label: 'Mover para…', run: () => setMoving(openItem) },
           { label: 'Duplicar', run: () => void run(async () => void (await platform.duplicate(openItem.path))) },
+          ...(/\.md$/i.test(openItem.path)
+            ? [{ label: 'Adicionar propriedade', shortcut: 'Ctrl+;', run: () => editor.current?.addProperty() }]
+            : []),
           { label: 'Mostrar na árvore', run: () => showInTree(openItem.path) },
           { label: 'Mostrar na pasta', run: () => void run(() => platform.showInFolder(openItem.path)) },
           { label: 'Excluir', run: () => trash(openItem) }
@@ -418,20 +441,59 @@ export function App() {
         const path = links.resolve(target)
         return path && platform.assetUrl(path)
       },
-      linkExists: (target: string) => links.resolve(target) !== null,
+      linkExists: (target: string) => target.trim().startsWith('#') || links.resolve(target) !== null,
       openLink: (target: string, newTab: boolean) => {
         if (/^https?:\/\//i.test(target)) return void window.open(target)
-        const path = links.resolve(target)
-        if (path) openPath(path, newTab)
+        const [name, heading] = [target.split('#')[0], target.split('#').at(-1)!.trim()]
+        const path = name.trim() ? links.resolve(name) : shown.current?.path
+        if (path) {
+          wantedHeading.current = target.includes('#') ? { path, heading } : null
+          void openPath(path, newTab).then(goToHeading)
+        }
         else {
-          const name = target.split('#')[0].trim().replace(/\.md$/i, '')
-          if (/\.(png|jpe?g|gif|webp|svg|pdf|canvas)$/i.test(name)) setError(`${name} não está no cofre.`)
-          else if (name) void create(`${name}.md`, false, newTab)
+          const note = name.trim().replace(/\.md$/i, '')
+          if (/\.(png|jpe?g|gif|webp|svg|pdf|canvas)$/i.test(note)) setError(`${note} não está no cofre.`)
+          else if (note) void create(`${note}.md`, false, newTab)
         }
       }
     }),
-    [links, openPath, create]
+    [links, openPath, create, shown, goToHeading]
   )
+
+  const notes = useMemo(() => toEntries(files.filter(({ path }) => /\.(md|canvas)$/i.test(path))), [files])
+  const embeds = useMemo(() => toEntries(files.filter(({ path }) => !/\.(md|canvas)$/i.test(path))), [files])
+  const suggest: Suggestions = {
+    paths: (text, embed) => findPaths(embed ? [...embeds, ...notes] : notes, recent, text, 50),
+    linkTo: (path) => {
+      const full = path.replace(/\.md$/i, '')
+      const name = baseOf(full)
+      return links.resolve(name) === path ? name : full
+    },
+    headings: async (target) => {
+      const path = target.trim() ? links.resolve(target) : null
+      if (target.trim() && !path) return []
+      const text = path && path !== shown.current?.path ? toEditor((await platform.readFile(path)).text) : (editor.current?.text() ?? '')
+      return outline(text).map((heading) => heading.text)
+    },
+    tags: async () => (await platform.tags()).sort((a, b) => b.count - a.count).map(({ tag }) => tag)
+  }
+  const attach = async (item: File) => {
+    try {
+      // O que vem de uma captura de tela se chama sempre image.png.
+      const pasted = item.name === 'image.png'
+      const now = new Date()
+      const stamp = `${new Intl.DateTimeFormat('sv-SE').format(now)} ${now.toTimeString().slice(0, 8).replaceAll(':', '')}`
+      const path = await platform.attach(pasted ? `Imagem ${stamp}.png` : item.name, await item.arrayBuffer())
+      // O nome basta se nenhum outro arquivo do cofre tiver o mesmo.
+      const name = baseOf(path)
+      const known = links.resolve(name)
+      const link = !known || known === path ? name : path
+      return /\.(png|jpe?g|gif|webp|svg)$/i.test(name) ? `![[${link}]]` : `[[${link}]]`
+    } catch (e) {
+      setError(`${item.name}: ${messageOf(e)}`)
+      return null
+    }
+  }
 
   /** Abre outro cofre. Com o que está aberto gravado antes. */
   const change = async (open: () => Promise<string | null>) => {
@@ -673,7 +735,7 @@ export function App() {
           ) : /\.canvas$/i.test(file.path) ? (
             <CanvasOrError key={fileKey(file)} file={file} openFile={openPath} />
           ) : (
-            <Editor file={file} preview={preview} onReady={(handle) => (editor.current = handle)} onEdit={onEdit} />
+            <Editor file={file} preview={preview} suggest={suggest} attach={attach} onReady={(handle) => (editor.current = handle)} onEdit={onEdit} />
           )}
         </section>
         <footer>
@@ -681,6 +743,11 @@ export function App() {
           {sync && (
             <span className="sync-status" title={sync.detail}>
               {sync.text}
+            </span>
+          )}
+          {file && size && (
+            <span className="size">
+              {plural(size.words, 'palavra', 'palavras')}, {plural(size.characters, 'caractere', 'caracteres')}
             </span>
           )}
           {file && <button onClick={() => showRight('links')}>{plural(backlinks.length, 'link inverso', 'links inversos')}</button>}

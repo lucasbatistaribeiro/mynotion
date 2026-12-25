@@ -185,3 +185,39 @@ kbd { font: 12px var(--mono); color: var(--muted); margin-left: 8px; }
 .vault-open:disabled { opacity: 0.6; cursor: default; }
 .vault-item small { color: var(--muted); }
 .vault-item > button:not(.vault-open) { color: var(--muted); font-size: 12px; }
+
+.props { margin: 0 auto 12px; font: 14px/1.5 'Segoe UI', system-ui, sans-serif; }
+.props-title { display: flex; justify-content: space-between; align-items: center; color: var(--muted); }
+.props-title > button:first-child { font-weight: 600; margin-left: -10px; }
+.props-title small { margin-left: 8px; }
+.props-title .chevron { display: inline-block; }
+.props-raw { color: var(--muted); font-size: 12px; opacity: 0; }
+.props:hover .props-raw, .props-raw:focus-visible, .prop .props-raw { opacity: 1; }
+.prop { display: flex; align-items: center; gap: 4px; min-height: 32px; }
+.prop select { appearance: none; width: 74px; flex: none; font: inherit; font-size: 12px; color: var(--muted); background: var(--bg); border: 0; border-radius: 4px; padding: 4px 6px; text-overflow: ellipsis; cursor: pointer; }
+.prop select:hover:enabled { background: #333; }
+.prop input:not([type='checkbox']) { font: inherit; color: inherit; background: none; border: 0; border-radius: 4px; padding: 4px 8px; min-width: 0; outline: none; }
+.prop input:not([type='checkbox']):hover { background: #ffffff0a; }
+.prop input:not([type='checkbox']):focus { background: #ffffff14; }
+.prop input::placeholder { color: #777; }
+.prop input[type='checkbox'] { width: 16px; height: 16px; margin: 0 8px; vertical-align: -3px; accent-color: #7256c9; }
+.prop .prop-name { flex: 0 0 150px; color: var(--muted); }
+.prop .prop-value { flex: 1; min-width: 0; text-align: left; }
+.prop input[type='number'], .prop input[type='date'] { max-width: 180px; }
+.prop > .icon { flex: none; opacity: 0; }
+.prop:hover > .icon, .prop > .icon:focus-visible { opacity: 1; }
+.prop-list { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 2px 0; }
+.prop-list input { flex: 1; min-width: 60px !important; }
+.chip { display: inline-flex; align-items: center; background: #7256c940; border-radius: 12px; padding: 1px 2px 1px 10px; font-size: 13px; }
+.chip button { display: inline-grid; padding: 3px; color: var(--muted); border-radius: 50%; }
+.chip svg { width: 12px; height: 12px; }
+.props-add { display: inline-flex; align-items: center; gap: 6px; margin-left: -4px; color: var(--muted); }
+.props-problem, .prop > [role='alert'] { margin: 4px 0; color: #ff9d9d; font-size: 13px; }
+.props-warning { margin: 0 auto 6px; padding: 6px 12px; background: #4a3a16; border-radius: 5px; font: 13px/1.5 'Segoe UI', system-ui, sans-serif; }
+
+.cm-tooltip { background: #2c2c2c !important; border: 1px solid #454545 !important; border-radius: 8px; box-shadow: 0 8px 24px #0008; overflow: hidden; }
+.cm-tooltip-autocomplete > ul { font: 14px/1.5 'Segoe UI', system-ui, sans-serif !important; min-width: 260px !important; max-height: 300px !important; padding: 5px !important; }
+.cm-tooltip-autocomplete > ul > li { display: flex; justify-content: space-between; gap: 24px; padding: 4px 10px !important; border-radius: 5px; color: var(--text); }
+.cm-tooltip-autocomplete > ul > li[aria-selected] { background: #ffffff1a !important; color: var(--text) !important; }
+.cm-completionDetail { font-style: normal !important; font-size: 12px; color: var(--muted); margin: 0 !important; overflow: hidden; text-overflow: ellipsis; }
+.size { margin-left: auto; }

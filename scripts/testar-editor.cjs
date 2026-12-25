@@ -1,0 +1,250 @@
+// Propriedades, menu /, sugestões, formatação e anexos. Iniciado por testar.mjs.
+const { existsSync, readdirSync, readFileSync } = require('node:fs')
+const { join } = require('node:path')
+const { start, sleep, until } = require('./driver.cjs')
+
+const vault = process.env.MYNOTION_COFRE
+const at = (name) => join(vault, name)
+const read = (name) => (existsSync(at(name)) ? readFileSync(at(name), 'utf8') : null)
+let failed = 0
+let shownErrors = []
+const check = (name, ok, detail = '') => {
+  if (!ok) failed++
+  console.log(`${ok ? 'ok   ' : 'FALHA'} ${name}${ok ? '' : `\n      ${detail}`}`)
+}
+
+async function main() {
+  const t = await start()
+  shownErrors = t.errors
+  const { run, open, key, waitFor, click } = t
+  const q = JSON.stringify
+  const soon = (test) => until(async () => test(), '', 5000).then(() => true, () => false)
+  const fileIs = async (name, file, wanted) => check(name, await soon(() => read(file) === wanted), q(read(file)))
+  const write = (text) => t.page.insertText(text)
+  const field = async (label) => {
+    await waitFor(`(() => { const e = document.querySelector('[aria-label=${q(label)}]'); e?.focus(); e?.select?.(); return document.activeElement === e && !!e })()`, label)
+  }
+  const choose = (label, value) =>
+    run(`(() => { const e = document.querySelector('select[aria-label=${q(label)}]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(e, ${q(value)}); e.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  const body = async () => {
+    await run(`document.querySelector('.cm-content').focus()`)
+    await waitFor(`document.activeElement?.classList.contains('cm-content')`, 'foco no texto')
+    key('End', ['control'])
+    await sleep(60)
+  }
+  const options = () => run(`[...document.querySelectorAll('.cm-tooltip-autocomplete li')].map((e) => e.textContent).join()`)
+  const optionsAre = async (name, wanted) => check(name, await soon(async () => (await options()) === wanted), `${await options()} em vez de ${wanted}`)
+  const accept = async () => {
+    // O editor ignora o Enter por um instante depois de a lista aparecer.
+    await waitFor(`document.querySelector('.cm-tooltip-autocomplete li[aria-selected]')`, 'sugestões')
+    await sleep(120)
+    key('Return')
+    await waitFor(`!document.querySelector('.cm-tooltip-autocomplete') || document.querySelector('.cm-content').textContent.endsWith('[[')`, 'aceitar')
+  }
+  const slash = async (text) => {
+    await write(text)
+    await accept()
+  }
+  await t.ready()
+
+  // Propriedades
+  const front = "# topo\ntítulo:   'Uma nota'  # comentário\nnota: 7\nlida: false\nquando: 2026-01-31\ntags:\n- um\n- dois # segundo\n\n# do objeto\nobjeto:\n  a: 1\nlink: \"[[Outra]]\"\n"
+  const note = (yaml) => `---\n${yaml}---\n# Corpo\n`
+  const step = (from, to) => (current) => {
+    if (!current.includes(from)) throw new Error(`O teste esperava ${from}`)
+    return current.replace(from, to)
+  }
+  let yaml = front
+  const yamlIs = (name, change) => fileIs(name, 'Props.md', note((yaml = change(yaml))))
+  await open('Props')
+  const names = () => run(`[...document.querySelectorAll('.prop-name')].map((e) => e.value).join()`)
+  check('o painel mostra as propriedades', await soon(async () => (await names()) === 'título,nota,lida,quando,tags,objeto,link'), await names())
+  check('com o tipo de cada uma', (await run(`[...document.querySelectorAll('.prop select')].map((e) => e.value).join()`)) === 'text,number,check,date,list,other,text')
+  await sleep(1000)
+  check('abrir não altera o arquivo', read('Props.md') === note(front))
+  await field('Valor de título')
+  await write("D'água: 1")
+  await yamlIs('mudar um texto mantém aspas, comentário e o resto', step("título:   'Uma nota'  # comentário", "título: 'D''água: 1' # comentário"))
+  await field('Valor de nota')
+  await write('8.5')
+  await yamlIs('mudar um número', step('nota: 7', 'nota: 8.5'))
+  await run(`document.querySelector('[aria-label="Valor de lida"]').click()`)
+  await yamlIs('marcar a caixa', step('lida: false', 'lida: true'))
+  await field('Valor de tags')
+  await write('#três coisas')
+  key('Return')
+  await yamlIs('acrescentar uma tag mantém a lista como estava', step('- dois # segundo\n', '- dois # segundo\n- três-coisas\n'))
+  await run(`document.querySelector('[aria-label="Tirar um"]').click()`)
+  await yamlIs('tirar uma tag', step('- um\n', ''))
+  await field('Nome de nota')
+  await write('nota final')
+  key('Return')
+  await yamlIs('mudar o nome', step('nota: 8.5', 'nota final: 8.5'))
+  await field('Nome de nota final')
+  await write('lida')
+  key('Return')
+  check('nome repetido é recusado', await soon(async () => (await run(`document.querySelector('.props [role=alert]')?.textContent ?? ''`)).includes('Já existe')))
+  await choose('Tipo de título', 'number')
+  check('não troca o tipo se o valor se perderia', await soon(async () => (await run(`document.querySelector('.props [role=alert]')?.textContent ?? ''`)).includes('não serve como número')))
+  await choose('Tipo de quando', 'text')
+  await yamlIs('data como texto ganha aspas', step('quando: 2026-01-31', 'quando: "2026-01-31"'))
+  await run(`document.querySelector('[aria-label="Remover objeto"]').click()`)
+  await yamlIs('remover tira só a propriedade', step('objeto:\n  a: 1\n', ''))
+  await body()
+  key('z', ['control'])
+  await fileIs('desfazer traz de volta', 'Props.md', note((yaml = yaml.replace('link:', 'objeto:\n  a: 1\nlink:'))))
+  key('a', ['control'])
+  await sleep(60)
+  key('Delete')
+  await sleep(100)
+  key('Backspace')
+  await fileIs('apagar todo o texto não apaga as propriedades', 'Props.md', note(yaml).replace('# Corpo\n', ''))
+  await write('novo')
+  await fileIs('e o texto novo entra depois delas', 'Props.md', note(yaml).replace('# Corpo\n', 'novo'))
+  await write('\n\nvárias\nlinhas')
+  await fileIs('várias linhas de uma vez não se perdem', 'Props.md', note(yaml).replace('# Corpo\n', 'novo\n\nvárias\nlinhas'))
+  key('Home', ['control'])
+  await sleep(60)
+  key('Backspace')
+  await write('_')
+  await fileIs('apagar no começo não junta o texto às propriedades', 'Props.md', note(yaml).replace('# Corpo\n', '_novo\n\nvárias\nlinhas'))
+  await click('Editar como texto')
+  check('dá para editar como texto', await soon(() => run(`!document.querySelector('.props') && document.querySelector('.cm-content').textContent.includes('# topo')`)))
+  await body()
+  check('ao sair, o painel volta', await soon(() => run(`!!document.querySelector('.props')`)))
+
+  await open('Quebrada')
+  check('YAML com erro aparece como texto, com aviso', await soon(() => run(`!!document.querySelector('.props-warning') && document.querySelector('.cm-content').textContent.includes('a: [1')`)))
+  await open('Grudada')
+  await body()
+  await write('oi')
+  await fileIs('sem linha depois do ---, o texto não gruda nele', 'Grudada.md', '---\na: b\n---\noi')
+
+  // Propriedade numa nota sem nenhuma
+  await open('Vazia')
+  await body()
+  key(';', ['control'])
+  await field('Nome da propriedade')
+  await write('tags')
+  key('Return')
+  await fileIs('a primeira propriedade cria o bloco', 'Vazia.md', '---\ntags: []\n---\n')
+  await run(`document.querySelector('[aria-label="Remover tags"]').click()`)
+  await fileIs('tirar a última remove o bloco', 'Vazia.md', '')
+
+  // Menu /
+  await body()
+  await write('/')
+  check('o menu / abre', await soon(async () => (await options()).startsWith('Título 1#,Título 2##')), await options())
+  await write('titulo')
+  await optionsAre('e filtra sem acentos', 'Título 1#,Título 2##,Título 3###')
+  await sleep(120)
+  key('Down')
+  await accept()
+  await write('Seção')
+  key('Return')
+  await slash('/tarefas')
+  await write('comprar')
+  await fileIs('título e lista de tarefas', 'Vazia.md', '## Seção\n- [ ] comprar')
+  await slash(' /cita')
+  await fileIs('trocar o tipo da linha', 'Vazia.md', '## Seção\n> comprar ')
+  key('Return')
+  key('Return')
+  await sleep(100)
+  await slash('/tabela')
+  await write('x')
+  check('tabela', await soon(() => read('Vazia.md').includes('| Coluna 1 | Coluna 2 |\n| --- | --- |\n| x |  |\n')), q(read('Vazia.md')))
+  await body()
+  await slash('/codigo')
+  await write('/')
+  await sleep(300)
+  check('bloco de código, sem menu dentro dele', (await options()) === '' && (await soon(() => read('Vazia.md').endsWith('```\n/\n```'))), `${await options()} ${q(read('Vazia.md'))}`)
+
+  // Links e tags
+  await open('Escrita')
+  await body()
+  await write('[[agua')
+  await optionsAre('sugestões de notas sem acentos', 'Água,Água parada')
+  await accept()
+  await fileIs('aceitar fecha o link', 'Escrita.md', '[[Água]]')
+  await write(' [[igual')
+  await optionsAre('nomes repetidos mostram a pasta', 'Igual,IgualPasta')
+  await sleep(120)
+  key('Down')
+  await accept()
+  await fileIs('e usam o caminho quando precisa', 'Escrita.md', '[[Água]] [[Pasta/Igual]]')
+  await write(' [[Água#')
+  await optionsAre('sugere os títulos da nota', 'Rio,Mar aberto')
+  await sleep(120)
+  key('Down')
+  await accept()
+  await fileIs('link para um título', 'Escrita.md', '[[Água]] [[Pasta/Igual]] [[Água#Mar aberto]]')
+  await write(' #natu')
+  await optionsAre('sugere tags', 'natureza')
+  await accept()
+  await write(' `[[ag`')
+  await sleep(150)
+  key('Escape')
+  key('Left')
+  await write('u')
+  await sleep(300)
+  check('sem sugestões num código', (await options()) === '', await options())
+  key('End')
+  key('Return')
+  await write('fim')
+  await waitFor(`document.querySelector('[data-target="Água#Mar aberto"]')`, 'link')
+  await run(`document.querySelector('[data-target="Água#Mar aberto"]').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }))`)
+  await waitFor(`document.querySelector('header .title')?.textContent === 'Água'`, 'abrir Água')
+  await sleep(150)
+  await write('>')
+  check('clicar leva ao título', await soon(() => read('Água.md').includes('\n>## Mar aberto')), q(read('Água.md')))
+
+  // Formatação
+  await open('Forma')
+  await body()
+  await write('uma palavra')
+  key('b', ['control'])
+  await fileIs('Ctrl+B na palavra', 'Forma.md', 'uma **palavra**')
+  key('i', ['control'])
+  await fileIs('Ctrl+I junto', 'Forma.md', 'uma ***palavra***')
+  key('b', ['control'])
+  await fileIs('Ctrl+B de novo tira só o negrito', 'Forma.md', 'uma *palavra*')
+
+  // Anexos
+  await open('Anexo')
+  await body()
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+  const send = (type, files, text) =>
+    run(`(() => {
+      const data = new DataTransfer(); const bytes = Uint8Array.from(atob(${q(png)}), (c) => c.charCodeAt(0))
+      for (const name of ${q(files)}) data.items.add(new File([bytes], name, { type: 'image/png' }))
+      ${text ? `data.setData('text/plain', ${q(text)})` : ''}
+      const target = document.querySelector('.cm-content'); const r = target.getBoundingClientRect()
+      target.dispatchEvent(${q(type)} === 'paste' ? new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })
+        : new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true, clientX: r.x + 30, clientY: r.y + 5 })) })()`)
+  await send('paste', ['image.png'])
+  await write('depois')
+  const [image] = (await soon(() => existsSync(at('Anexos')) && readdirSync(at('Anexos')).length === 1)) ? readdirSync(at('Anexos')) : ['']
+  check('colar uma imagem cria o anexo com data no nome', /^Imagem \d{4}-\d\d-\d\d \d{6}\.png$/.test(image) && readFileSync(at(`Anexos/${image}`)).toString('base64') === png, image)
+  check('e o link entra onde se colou', await soon(() => [`![[${image}]]depois`, `depois![[${image}]]`].includes(read('Anexo.md'))), q(read('Anexo.md')))
+  key('Return')
+  check('a imagem aparece na nota', await soon(() => run(`document.querySelector('.lp-image')?.naturalWidth === 1`)))
+  await body()
+  await send('drop', ['foto [1].png', 'foto [1].png'])
+  check('soltar arquivos não sobrescreve nada', await soon(() => read('Anexo.md').includes('![[foto -1-.png]]\n![[foto -1- 1.png]]')), q(read('Anexo.md')))
+  await body()
+  await send('paste', ['image.png'], 'texto da planilha')
+  check('se vem texto junto, cola o texto', (await soon(() => read('Anexo.md').includes('texto da planilha'))) && readdirSync(at('Anexos')).length === 3)
+  const refused = await run(`Promise.all(['../fora.png', 'a/b.png', '..', ''].map((n) => window.mynotion.attach(n, new ArrayBuffer(1)).then(() => n, () => null))).then((r) => r.filter((x) => x !== null).join('|'))`)
+  check('anexos não saem da pasta', refused === '' && !existsSync(join(vault, '../fora.png')), refused)
+
+  await open('Forma')
+  check('rodapé com palavras e caracteres', await soon(async () => (await t.text('.size')) === '2 palavras, 13 caracteres'), await t.text('.size'))
+  check('sem erros no console', t.errors.length === 0, t.errors.join(' | '))
+  console.log(failed ? `${failed} falha(s)` : 'Tudo certo')
+  process.exit(failed ? 1 : 0)
+}
+
+main().catch((error) => {
+  console.log(error.stack, shownErrors.join('\n'))
+  process.exit(1)
+})

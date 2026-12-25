@@ -37,3 +37,19 @@ const plainText = (text: string) =>
     .replace(/!?\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/(\*\*|__|~~|`|\*)(.+?)\1/g, '$2')
+
+/** Palavras e caracteres do texto, sem as propriedades. */
+export function countWords(text: string) {
+  const start = /^---\n[\s\S]*?\n---[ \t]*(?:\n|$)/.exec(text)?.[0].length ?? 0
+  let words = 0
+  let inside = false
+  let characters = 0
+  for (let i = start; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    const space = code === 32 || code === 10 || code === 9 || code === 160
+    if (!space && !inside) words++
+    inside = !space
+    if (code !== 10) characters++
+  }
+  return { words, characters }
+}

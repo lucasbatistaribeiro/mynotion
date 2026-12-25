@@ -75,6 +75,8 @@ export interface Platform {
   writeFile(path: string, text: string, expectedHash: string): Promise<WriteResult>
   /** Cria uma nota ou um canvas. Se o nome estiver em uso, ganha um número. Devolve o caminho criado. */
   createFile(path: string): Promise<string>
+  /** Guarda um arquivo na pasta de anexos. Devolve o caminho criado. */
+  attach(name: string, data: ArrayBuffer): Promise<string>
   createFolder(parent: string): Promise<string>
   duplicate(path: string): Promise<string>
   /** Renomeia ou move um arquivo ou uma pasta e atualiza os links. */

@@ -1,0 +1,205 @@
+import { Annotation, EditorState, type Extension, StateEffect, StateField, Transaction } from '@codemirror/state'
+import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view'
+import { createRoot, type Root } from 'react-dom/client'
+import { type Property, readProperties } from '../vault/properties'
+import { frontmatterEnd } from './live-preview'
+import { Properties } from './Properties'
+
+const setRaw = StateEffect.define<boolean>()
+const setAdding = StateEffect.define<boolean>()
+/** Mudanças feitas pelo painel, as únicas que podem mexer nas propriedades escondidas. */
+const fromPanel = Annotation.define<boolean>()
+
+interface Panel {
+  /** Fim da segunda linha ---, ou 0 se a nota não tem propriedades. */
+  end: number
+  yaml: string
+  /** null se o YAML não pode ser editado pelo painel. */
+  items: Property[] | null
+  /** Aparece como texto, porque a pessoa está editando ali. */
+  raw: boolean
+  adding: boolean
+  decorations: DecorationSet
+}
+
+const roots = new WeakMap<HTMLElement, Root>()
+type LoadTags = () => Promise<string[]>
+let loadTags: LoadTags = async () => []
+
+class PanelWidget extends WidgetType {
+  constructor(
+    readonly yaml: string,
+    readonly items: Property[],
+    readonly adding: boolean
+  ) {
+    super()
+  }
+  eq(other: PanelWidget) {
+    return other.yaml === this.yaml && other.adding === this.adding
+  }
+  get estimatedHeight() {
+    return 80 + this.items.length * 32
+  }
+  toDOM(view: EditorView) {
+    const box = document.createElement('div')
+    box.className = 'props-box'
+    roots.set(box, createRoot(box))
+    this.updateDOM(box, view)
+    return box
+  }
+  updateDOM(box: HTMLElement, view: EditorView) {
+    const root = roots.get(box)
+    if (!root) return false
+    root.render(
+      <Properties
+        items={this.items}
+        adding={this.adding}
+        edit={(change) => editYaml(view, change)}
+        stopAdding={() => {
+          view.dispatch({ effects: setAdding.of(false) })
+          view.focus()
+        }}
+        editAsText={() => {
+          view.dispatch({ effects: setRaw.of(true), selection: { anchor: Math.min(4, view.state.doc.length) }, annotations: fromPanel.of(true) })
+          view.focus()
+        }}
+        onLayout={() => view.requestMeasure()}
+        loadTags={() => loadTags()}
+      />
+    )
+    return true
+  }
+  destroy(box: HTMLElement) {
+    // O React não deixa desmontar enquanto ele mesmo está montando outra tela.
+    setTimeout(() => roots.get(box)?.unmount())
+  }
+  ignoreEvent() {
+    return true
+  }
+}
+
+class WarningWidget extends WidgetType {
+  eq() {
+    return true
+  }
+  toDOM() {
+    const box = document.createElement('div')
+    box.className = 'props-warning'
+    box.setAttribute('role', 'note')
+    box.textContent = 'O painel não consegue ler estas propriedades. Corrija o texto abaixo.'
+    return box
+  }
+}
+
+/** Troca só o trecho que mudou, para o desfazer e o cursor continuarem certos. */
+function editYaml(view: EditorView, change: (yaml: string) => string | null): boolean {
+  const { end, yaml } = view.state.field(panel)
+  const next = change(yaml)
+  if (next === null) return false
+  if (next === yaml) return true
+  let changes
+  if (!end) changes = { from: 0, insert: `---\n${next}---\n` }
+  else if (!next.trim()) changes = { from: 0, to: Math.min(end + 1, view.state.doc.length) }
+  else {
+    let start = 0
+    while (start < yaml.length && yaml[start] === next[start]) start++
+    let tail = 0
+    while (tail < Math.min(yaml.length, next.length) - start && yaml.at(-1 - tail) === next.at(-1 - tail)) tail++
+    changes = { from: 4 + start, to: 4 + yaml.length - tail, insert: next.slice(start, next.length - tail) }
+  }
+  view.dispatch({ changes, annotations: fromPanel.of(true), userEvent: 'input.property' })
+  return true
+}
+
+const yamlOf = (state: EditorState, end: number) => (end ? state.doc.sliceString(4, state.doc.lineAt(end).from) : '')
+
+const decorate = (value: Omit<Panel, 'decorations'>, state: EditorState): Panel => {
+    const { end, items, raw, adding, yaml } = value
+    let decorations = Decoration.none
+    if (items && !raw && (end || adding)) {
+      const widget = new PanelWidget(yaml, items, adding)
+      decorations = Decoration.set(end ? Decoration.replace({ widget, block: true }).range(0, end) : Decoration.widget({ widget, block: true, side: -1 }).range(0))
+    } else if (end && !items && !raw) {
+      decorations = Decoration.set(Decoration.widget({ widget: new WarningWidget(), block: true, side: -1 }).range(0))
+    }
+    return { ...value, decorations }
+  }
+const panel = StateField.define<Panel>({
+    create(state) {
+      const end = frontmatterEnd(state)
+      const yaml = yamlOf(state, end)
+      // Uma aba que volta com o cursor nas propriedades estava com elas em texto.
+      const raw = state.selection.main.from > 0 && state.selection.main.from <= end && end < state.doc.length
+      return decorate({ end, yaml, items: readProperties(yaml), raw, adding: false }, state)
+    },
+    update(old, tr) {
+      if (!tr.docChanged && !tr.selection && !tr.effects.length) return old
+      let { end, yaml, items, raw, adding } = old
+      if (tr.docChanged) {
+        end = frontmatterEnd(tr.state)
+        const next = yamlOf(tr.state, end)
+        if (next !== yaml) items = readProperties(next)
+        yaml = next
+        // Quem escreve as linhas --- à mão continua em texto até sair dali.
+        if (!old.end && end && tr.isUserEvent('input') && !tr.annotation(fromPanel)) raw = true
+        if (tr.annotation(fromPanel)) adding = false
+      }
+      for (const effect of tr.effects) {
+        if (effect.is(setRaw)) raw = effect.value
+        if (effect.is(setAdding)) adding = effect.value
+      }
+      if (raw && (!end || tr.state.selection.main.from > end)) raw = false
+      return decorate({ end, yaml, items, raw, adding }, tr.state)
+    },
+    provide: (field) => EditorView.decorations.from(field, (value) => value.decorations)
+  })
+
+const isHidden = ({ end, items, raw }: Panel) => end > 0 && items !== null && !raw
+
+/** Com o painel na tela, o cursor e a digitação ficam fora do texto que ele esconde. */
+const guard = EditorState.transactionFilter.of((tr: Transaction) => {
+  const value = tr.startState.field(panel)
+  if (!isHidden(value) || tr.annotation(fromPanel) || tr.isUserEvent('undo') || tr.isUserEvent('redo')) return tr
+  if (tr.effects.some((effect) => effect.is(setRaw))) return tr
+  const body = value.end + 1
+  let touches = false
+  tr.changes.iterChangedRanges((from) => (touches ||= from < body))
+  if (touches) {
+    // Apara a mudança em vez de recusar, para nunca perder o que foi escrito. Ao receber várias linhas
+    // de uma vez, o CodeMirror relê a tela toda e pode começar na quebra de linha depois do painel.
+    const changes: { from: number; to: number; insert: string }[] = []
+    tr.changes.iterChanges((from, to, _, __, text) => {
+      const insert = text.toString()
+      changes.push({ from: Math.max(from, body), to: Math.max(to, body), insert: from < body ? insert.replace(/^\n/, '') : insert })
+    })
+    const set = tr.startState.changes(changes)
+    // O cursor fica à mesma distância do fim.
+    const place = (pos: number) => Math.min(Math.max(set.newLength - (tr.changes.newLength - pos), body), set.newLength)
+    const { anchor, head } = tr.newSelection.main
+    return {
+      changes: set,
+      selection: { anchor: place(anchor), head: place(head) },
+      effects: tr.effects,
+      scrollIntoView: tr.scrollIntoView,
+      userEvent: tr.annotation(Transaction.userEvent)
+    }
+  }
+  if (!tr.newSelection.ranges.some((range) => range.from < body)) return tr
+  const { anchor, head } = tr.newSelection.main
+  return [tr, { selection: { anchor: Math.max(anchor, body), head: Math.max(head, body) }, sequential: true }]
+})
+
+export function propertiesPanel(tags: LoadTags): Extension {
+  loadTags = tags
+  return [panel, guard]
+}
+
+/** Uma nota que termina no --- precisa de uma linha para escrever. Ela só vai para o arquivo com a primeira edição. */
+export const withBody = (text: string) => (/^---\n(?:(?!---[ \t]*\n)[^\n]*\n)*---[ \t]*$/.test(text) ? `${text}\n` : text)
+
+export function startAdding(view: EditorView) {
+  const value = view.state.field(panel)
+  if (!value.items) return
+  view.dispatch({ effects: [setRaw.of(false), setAdding.of(true)], scrollIntoView: false })
+  view.scrollDOM.scrollTop = 0
+}

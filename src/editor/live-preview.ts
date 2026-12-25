@@ -1,7 +1,10 @@
 import { syntaxTree } from '@codemirror/language'
-import type { EditorState, Range } from '@codemirror/state'
+import { type EditorState, type Range, StateEffect } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view'
 import type { SyntaxNodeRef } from '@lezer/common'
+
+/** Refaz a formatação quando os arquivos do cofre mudam: um link ou uma imagem pode ter passado a existir. */
+export const refresh = StateEffect.define<null>()
 
 export interface PreviewOptions {
   /** Endereço de uma imagem do cofre, ou null se ela não existir. */
@@ -296,6 +299,7 @@ export function livePreview(options: PreviewOptions) {
             update.docChanged ||
             update.viewportChanged ||
             update.selectionSet ||
+            update.transactions.some((tr) => tr.effects.some((effect) => effect.is(refresh))) ||
             syntaxTree(update.state) !== syntaxTree(update.startState)
           ) {
             this.decorations = build(update.view, options)

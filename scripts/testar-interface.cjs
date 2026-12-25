@@ -118,8 +118,9 @@ async function main() {
 
   // Busca rápida
   key('o', ['control'])
-  await fill('memoria')
-  check('busca rápida ignora acentos', (await list('[role=option]')) === 'Memória da águaPasta,Criar a nota "memoria"', await list('[role=option]'))
+  await fill('memoria', false)
+  check('busca rápida ignora acentos', await soon(async () => (await list('[role=option]')) === 'Memória da águaPasta,Criar a nota "memoria"'), await list('[role=option]'))
+  key('Return')
   await noDialog()
   check('Enter abre a primeira', await titleIs('Memória da água'), await title())
   key('o', ['control'])
