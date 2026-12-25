@@ -30,6 +30,8 @@ function save(changes: Preferences) {
 
 export const currentTheme = (): Theme => nativeTheme.themeSource
 export const windowColor = () => (nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#ffffff')
+/** Minimizar, maximizar e fechar, desenhados pelo Windows sobre a linha das abas. Um a menos que ela, para a borda aparecer. */
+export const windowButtons = () => ({ color: '#00000000', symbolColor: nativeTheme.shouldUseDarkColors ? '#c8c8c8' : '#3c3c43', height: 39 })
 
 export function loadTheme() {
   const { theme } = read()

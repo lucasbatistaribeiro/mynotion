@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import electron from 'electron'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const base = resolve(here, '../.tmp', `teste-${process.pid}`)
+const base = resolve(here, '../.tmp', `teste-${process.pid}-${Date.now()}`)
 const vault = join(base, 'cofre')
 mkdirSync(join(vault, 'Pasta'), { recursive: true })
 mkdirSync(join(vault, '.obsidian'))

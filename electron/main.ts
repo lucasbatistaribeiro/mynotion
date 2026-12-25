@@ -10,7 +10,7 @@ import { readText, resolveInVault, writeText } from './files'
 import type { IndexerMessage, IndexerRequest, Linking } from './indexer'
 import type { SyncMessage, SyncRequest } from './sync'
 import { forgetVault, isFolder, knownVaults, listVaults, rememberVault } from './vaults'
-import { autoUpdate, currentTheme, loadTheme, rememberWindow, setAutoUpdate, setTheme, windowColor, windowPlace } from './preferences'
+import { autoUpdate, currentTheme, loadTheme, rememberWindow, setAutoUpdate, setTheme, windowButtons, windowColor, windowPlace } from './preferences'
 import { setSpelling, textMenu } from './spelling'
 import { checkUpdates, installUpdate, startUpdates, updateState } from './updates'
 import { loadSettings, saveSettings } from './vault-settings'
@@ -309,7 +309,10 @@ function createWindow() {
     minHeight: 400,
     backgroundColor: windowColor(),
     autoHideMenuBar: true,
+    // O nome só aparece na barra de tarefas.
     title: 'mynotion',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: windowButtons(),
     webPreferences: {
       preload: join(__dirname, '../preload/preload.js'),
       contextIsolation: true,
@@ -360,7 +363,11 @@ app.on('second-instance', () => {
 
 function startApp() {
   loadTheme()
-  nativeTheme.on('updated', () => win && !win.isDestroyed() && win.setBackgroundColor(windowColor()))
+  nativeTheme.on('updated', () => {
+    if (!win || win.isDestroyed()) return
+    win.setBackgroundColor(windowColor())
+    win.setTitleBarOverlay(windowButtons())
+  })
   setSpelling('off')
   createMenu()
   registerHandlers()

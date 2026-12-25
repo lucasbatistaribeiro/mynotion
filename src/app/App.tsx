@@ -554,6 +554,7 @@ export function App() {
   if (!vault) {
     return (
       <main className="welcome">
+        <div className="window-bar" />
         <h1>mynotion</h1>
         <p>Escolha um cofre ou abra a pasta das suas notas.</p>
         {vaultList}
@@ -816,6 +817,7 @@ export function App() {
       </main>
       {rightOpen && (
         <aside className="right">
+          <div className="window-bar" />
           <Splitter side="right" width={rightWidth} onChange={setRightWidth} />
           <RightPanel
             view={rightView}

@@ -204,8 +204,18 @@ aside.right .hint { margin: 6px 16px; }
 .ribbon { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; background: var(--ribbon); border-right: 1px solid var(--line); }
 .icon:disabled { opacity: 0.35; cursor: default; background: none; }
 
-.tab-row { display: flex; align-items: center; gap: 4px; height: 40px; flex: none; padding-right: 8px; background: var(--side); border-bottom: 1px solid var(--line); }
-.tabs { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; }
+/* A janela não tem a barra do Windows: arrasta-se por aqui, e os botões dela ficam à direita.
+   Com o zoom diminuído, a linha acompanha a altura dos botões, que não mudam. */
+:root { --bar: max(40px, env(titlebar-area-height, 39px) + 1px); --window-buttons: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
+.tab-row, .window-bar, aside:not(.right) > nav { -webkit-app-region: drag; }
+.tab, .tab-row button, aside > nav > button, .splitter { -webkit-app-region: no-drag; }
+/* O clique na área de arrastar não chega à página, e é ele que fecha um menu. */
+body:has(.menu, dialog[open]) * { -webkit-app-region: no-drag; }
+.window-bar { flex: none; height: var(--bar); border-bottom: 1px solid var(--line); }
+.welcome .window-bar { position: fixed; inset: 0 0 auto; border: 0; }
+.shell:not(:has(> .right)) .tab-row { padding-right: calc(var(--window-buttons) + 8px); }
+.tab-row { display: flex; align-items: center; gap: 4px; height: var(--bar); flex: none; padding-right: 8px; background: var(--side); border-bottom: 1px solid var(--line); }
+.tabs { flex: 1; min-width: 0; margin-right: 32px; height: 100%; display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; }
 .tabs > .icon { flex: none; margin-left: 4px; }
 .tab { position: relative; flex: 0 1 190px; min-width: 90px; height: 100%; display: flex; align-items: center; gap: 4px; padding: 0 6px 0 14px; color: var(--muted); border-right: 1px solid var(--line); cursor: pointer; user-select: none; }
 .tab > .ellipsis { flex: 1; }

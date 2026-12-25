@@ -123,7 +123,7 @@ Abrem com `Ctrl+,`, pelo rodapé do painel esquerdo ou pela paleta. Tudo vale na
 - **Ortografia:** o botão direito na palavra mostra as sugestões. O dicionário pode ser baixado da internet, do servidor do Chromium. Com os dois idiomas ligados, as sugestões vêm só em inglês.
 - **Tamanho do texto:** muda com o zoom do app, `Ctrl` `+` e `Ctrl` `-`.
 
-O app também lembra o tamanho e a posição da janela. Abrir o app de novo traz a janela que já existe, para dois programas não gravarem no mesmo cofre.
+A janela não tem a barra do Windows. Minimizar, maximizar e fechar ficam na linha das abas, e a parte vazia dessa linha arrasta a janela. O app também lembra o tamanho e a posição dela. Abrir o app de novo traz a janela que já existe, para dois programas não gravarem no mesmo cofre.
 
 ## Instalador
 
