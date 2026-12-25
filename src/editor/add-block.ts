@@ -44,6 +44,8 @@ const button = ViewPlugin.fromClass(
     /** Onde o mouse está. Fora do texto, vale a linha do cursor. */
     private mouse: { y: number } | null = null
     private line = -1
+    /** Enquanto se escreve, o botão some: medir a tela a cada tecla custaria tempo. */
+    private writing = false
     /** A / escrita pelo botão, enquanto a lista não é respondida. */
     private slash = -1
     private opened = false
@@ -70,17 +72,26 @@ const button = ViewPlugin.fromClass(
       // Sobre o próprio botão, ele fica onde está.
       if (this.dom.contains(event.target as Node)) return
       this.mouse = { y: event.clientY }
+      this.writing = false
       this.view.requestMeasure(this.measure)
     }
     private leave = () => {
       this.mouse = null
       this.view.requestMeasure(this.measure)
     }
-    private scroll = () => this.view.requestMeasure(this.measure)
+    private scroll = () => {
+      if (!this.writing) this.view.requestMeasure(this.measure)
+    }
 
     update(update: ViewUpdate) {
       if (update.docChanged && this.slash >= 0) this.slash = update.changes.mapPos(this.slash, -1)
-      if (update.docChanged || update.selectionSet || update.geometryChanged || update.focusChanged) this.view.requestMeasure(this.measure)
+      if (update.docChanged) {
+        this.writing = true
+        this.show(null)
+      } else {
+        if (update.selectionSet || update.focusChanged) this.writing = false
+        if (!this.writing && (update.selectionSet || update.geometryChanged || update.focusChanged)) this.view.requestMeasure(this.measure)
+      }
       if (this.slash < 0) return
       if (completionStatus(update.state) === 'active') this.opened = true
       else if (this.opened && completionStatus(update.state) === null) {
@@ -100,6 +111,7 @@ const button = ViewPlugin.fromClass(
       const { view } = this
       const { state } = view
       this.line = -1
+      if (this.writing) return null
       let pos: number
       if (this.mouse) {
         const height = this.mouse.y - view.documentTop

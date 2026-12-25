@@ -243,6 +243,8 @@ async function main() {
   const point = (type, at, more = {}) => t.page.sendInputEvent({ type, x: Math.round(at.x), y: Math.round(at.y), ...more })
   const hover = async (text) => {
     const at = await lineBox(text)
+    // Mover para o mesmo ponto não gera evento.
+    point('mouseMove', { x: at.x + 9, y: at.y })
     point('mouseMove', at)
     await soon(async () => { const b = await plus(); return b && b.y > at.top && b.y < at.bottom })
     return { button: await plus(), line: await lineBox(text) }
@@ -274,6 +276,7 @@ async function main() {
   check('o + abre a lista de blocos', (await options()).startsWith('Título 1#'), await options())
   await pick('h2')
   await write('Novo')
+  check('o + some enquanto se escreve', !(await plus()))
   await fileIs('escolher cria o bloco abaixo', 'Blocos.md', blocks.replace('primeira\n', 'primeira\n\n## Novo\n\n'))
   await body()
   await run(`document.querySelector('.cm-content').focus()`)
