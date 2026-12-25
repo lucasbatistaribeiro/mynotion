@@ -27,6 +27,8 @@ const IMAGES: Record<string, string> = {
 
 // Usados nos testes. O app instalado ignora.
 const testVault = app.isPackaged ? undefined : process.env.MYNOTION_COFRE
+// A janela não aparece, para não atrapalhar quem está usando o computador.
+const hidden = !app.isPackaged && process.env.MYNOTION_OCULTA === '1'
 // Cofre na nuvem do protótipo: {"url", "user", "password"}. As telas de conexão são da fase 2.
 const testSync = app.isPackaged ? undefined : process.env.MYNOTION_SYNC
 if (!app.isPackaged && process.env.MYNOTION_DADOS) app.setPath('userData', process.env.MYNOTION_DADOS)
@@ -305,6 +307,7 @@ function createWindow() {
   const place = windowPlace()
   win = new BrowserWindow({
     ...place.bounds,
+    show: !hidden,
     minWidth: 500,
     minHeight: 400,
     backgroundColor: windowColor(),
@@ -317,10 +320,12 @@ function createWindow() {
       preload: join(__dirname, '../preload/preload.js'),
       contextIsolation: true,
       sandbox: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      // Sem isto, uma janela oculta desenha um quadro por segundo depois do primeiro arrasto.
+      offscreen: hidden
     }
   })
-  if (place.maximized) win.maximize()
+  if (place.maximized && !hidden) win.maximize()
   win.on('close', () => rememberWindow(win!))
   textMenu(win)
   win.webContents.setWindowOpenHandler(({ url }) => {

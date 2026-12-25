@@ -18,6 +18,8 @@ async function start() {
   // Sem isto, a página para de desenhar quando outra janela cobre a do teste, e o mouse simulado falha.
   app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
+  // A janela não aparece nem tira o foco de outro programa. Para ver o teste: MYNOTION_OCULTA=0.
+  process.env.MYNOTION_OCULTA ??= '1'
   require(join(__dirname, '../out/main/main.js'))
   await app.whenReady()
   const win = await until(() => BrowserWindow.getAllWindows()[0], 'janela')
@@ -55,8 +57,10 @@ async function start() {
   // Seleciona o conteúdo do campo e escreve por cima.
   const fill = async (value, enter = true) => {
     await waitFor(`document.activeElement?.tagName === 'INPUT'`, 'campo aberto')
-    key('a', ['control'])
+    // Teclas e texto chegam à página por caminhos diferentes, então cada passo espera o anterior.
+    await run(`document.activeElement.select()`)
     await page.insertText(value)
+    await waitFor(`document.activeElement.value === ${JSON.stringify(value)}`, `campo com ${value}`)
     if (enter) key('Return')
   }
   const menuOf = async (name) => {
@@ -67,7 +71,13 @@ async function start() {
     await waitFor(`document.querySelector('.menu')`, 'menu')
   }
   const press = (label) => waitFor(`(() => { const b = document.querySelector('button[aria-label=${JSON.stringify(label)}]'); b?.click(); return !!b })()`, label)
-  page.focus()
+  // A página se comporta como se tivesse o foco, sem a janela precisar dele.
+  page.debugger.attach('1.3')
+  await page.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
+  if (process.env.MYNOTION_OCULTA === '1') {
+    win.on('show', () => errors.push('a janela do teste apareceu'))
+    win.on('focus', () => errors.push('a janela do teste tomou o foco'))
+  }
   return { app, win, page, errors, run, text, waitFor, click, key, type, open, ready, fill, menuOf, press }
 }
 
