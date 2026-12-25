@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { type FSWatcher, mkdirSync, watch } from 'node:fs'
+import { existsSync, type FSWatcher, mkdirSync, watch } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, shell, utilityProcess, type UtilityProcess } from 'electron'
@@ -27,8 +27,9 @@ const IMAGES: Record<string, string> = {
 
 // Usados nos testes. O app instalado ignora.
 const testVault = app.isPackaged ? undefined : process.env.MYNOTION_COFRE
-// A janela não aparece, para não atrapalhar quem está usando o computador.
-const hidden = !app.isPackaged && process.env.MYNOTION_OCULTA === '1'
+// Nos testes a janela não aparece, para não atrapalhar quem está usando o computador.
+// No app instalado, quem diz é um arquivo na pasta de dados do teste, que continua valendo quando a atualização reabre o app.
+const hidden = app.isPackaged ? existsSync(join(app.getPath('userData'), 'janela-oculta')) : process.env.MYNOTION_OCULTA === '1'
 // Cofre na nuvem do protótipo: {"url", "user", "password"}. As telas de conexão são da fase 2.
 const testSync = app.isPackaged ? undefined : process.env.MYNOTION_SYNC
 if (!app.isPackaged && process.env.MYNOTION_DADOS) app.setPath('userData', process.env.MYNOTION_DADOS)
@@ -361,7 +362,7 @@ function createMenu() {
 if (app.requestSingleInstanceLock()) void app.whenReady().then(startApp)
 else app.quit()
 app.on('second-instance', () => {
-  if (!win || win.isDestroyed()) return
+  if (!win || win.isDestroyed() || hidden) return
   if (win.isMinimized()) win.restore()
   win.focus()
 })
