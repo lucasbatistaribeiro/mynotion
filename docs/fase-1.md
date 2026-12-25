@@ -77,7 +77,7 @@ A pasta de anexos começa como `Anexos/` e muda nas [configurações](#configura
 ## Canvas
 
 - **Cartões de nota:** mostram a capa, o nome, as propriedades e o começo do texto. O nome também fica acima do cartão.
-- **Configurações do canvas:** pela barra da direita. Cada canvas tem as suas, guardadas no campo `mynotion` do próprio arquivo. **Editar páginas nos cartões** começa desligada. Ligada, `Enter` ou Editar no botão direito editam a nota ali mesmo, e dois cliques continuam abrindo a página.
+- **Configurações do canvas:** pela barra da direita. Cada canvas tem as suas, guardadas no campo `mynotion` do próprio arquivo. **Editar páginas nos cartões** começa desligada. Ligada, `Enter` ou Editar no botão direito editam a nota ali mesmo, e dois cliques continuam abrindo a página. **Barra de baixo** também começa desligada, e nas páginas de texto ela sempre aparece.
 - **Cartões de texto:** dois cliques no quadro, ou pela barra de baixo. Dois cliques no cartão, ou `Enter`, editam o texto, que usa o mesmo editor das notas, com menu `/` e sugestões.
 - **Cartões de nota:** pela barra, pelo botão direito ou arrastando da árvore. Dois cliques abrem a nota em outra aba, ou vão para a aba em que ela já está. `Enter` faz o mesmo. O cartão só mostra a nota. Com o cartão escolhido, a roda do mouse rola o conteúdo.
 - **Imagens e arquivos:** arraste do computador, cole ou escolha pela barra. Uma cópia vai para a pasta de anexos.

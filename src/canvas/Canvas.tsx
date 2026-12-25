@@ -653,6 +653,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
         <ToolsContext value={tools}>
           <div
             className="board"
+            data-status-bar={doc.settings.statusBar}
             ref={box}
             tabIndex={-1}
             onPointerMove={(event) => (pointer.current = { x: event.clientX, y: event.clientY })}
@@ -774,6 +775,16 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
                       type="checkbox"
                       checked={doc.settings.editNotes}
                       onChange={(event) => doc.setSettings({ ...doc.settings, editNotes: event.target.checked })}
+                    />
+                  )}
+                </Setting>
+                <Setting label="Barra de baixo" hint="Mostra os arquivos do cofre, os links inversos e o aviso de versão nova.">
+                  {(id) => (
+                    <input
+                      id={id}
+                      type="checkbox"
+                      checked={doc.settings.statusBar}
+                      onChange={(event) => doc.setSettings({ ...doc.settings, statusBar: event.target.checked })}
                     />
                   )}
                 </Setting>

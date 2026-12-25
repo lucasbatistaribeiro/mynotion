@@ -329,8 +329,8 @@ async function main() {
   key('Escape')
 
   // Configurações do canvas: editar páginas nos cartões
-  const editBox = `[...document.querySelectorAll('dialog .setting')].find((s) => s.textContent.includes('Editar páginas'))?.querySelector('input')`
-  const setEditing = async (on) => {
+  const setOption = async (label, on) => {
+    const editBox = `[...document.querySelectorAll('dialog .setting')].find((s) => s.textContent.includes('${label}'))?.querySelector('input')`
     await t.press('Configurações do canvas')
     await waitFor(editBox, 'configurações do canvas')
     const was = await run(`${editBox}.checked`)
@@ -340,6 +340,8 @@ async function main() {
     await waitFor(`!document.querySelector('dialog')`, 'fechar configurações')
     return was
   }
+  const setEditing = (on) => setOption('Editar páginas', on)
+  const hasBar = () => run(`document.querySelector('footer').offsetHeight > 0`)
   await tap(await at('n', 0.3, 0.6))
   key('Right')
   await file('Notas.canvas', (d) => find(d, 'n').x !== 0)
@@ -377,9 +379,18 @@ async function main() {
   await canvas('Notas')
   check('ela continua ligada ao voltar', (await setEditing(false)) === true)
   check('desligar tira o campo do arquivo', await file('Notas.canvas', (d) => !('mynotion' in d)), read('Notas.canvas'))
+  check('a barra de baixo começa desligada', !(await hasBar()) && (await setOption('Barra de baixo', true)) === false)
+  check('ligar mostra a barra e fica guardado', (await soon(hasBar)) && (await file('Notas.canvas', (d) => d.mynotion?.statusBar === true && !('editNotes' in d.mynotion))), read('Notas.canvas'))
+  await canvas('Ficha')
+  check('a barra de um canvas não aparece no outro', await soon(async () => !(await hasBar())))
+  await canvas('Notas')
+  check('ela volta com o canvas dela', await soon(hasBar))
+  await setOption('Barra de baixo', false)
+  check('desligar esconde a barra e limpa o arquivo', (await soon(async () => !(await hasBar()))) && (await file('Notas.canvas', (d) => !('mynotion' in d))), read('Notas.canvas'))
   await tap(await at('n', 0.3, 0.6))
   key('Return')
   check('e Enter volta a abrir a página', await soon(async () => (await t.text('header .title')) === 'Nota'))
+  check('numa página de texto, a barra sempre aparece', await soon(hasBar))
   await canvas('Notas')
 
   // Arquivo que não existe

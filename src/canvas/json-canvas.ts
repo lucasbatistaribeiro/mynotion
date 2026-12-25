@@ -54,19 +54,28 @@ export function parseCanvas(text: string): CanvasData {
 export interface CanvasSettings {
   /** Permite editar as páginas dentro dos cartões. */
   editNotes: boolean
+  /** Mostra a barra de baixo da janela. */
+  statusBar: boolean
 }
+const SETTINGS = ['editNotes', 'statusBar'] as const
 
 const saved = (data: CanvasData): Record<string, unknown> => {
   const value = data.mynotion
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 }
-export const settingsOf = (data: CanvasData): CanvasSettings => ({ editNotes: saved(data).editNotes === true })
+export const settingsOf = (data: CanvasData): CanvasSettings => ({
+  editNotes: saved(data).editNotes === true,
+  statusBar: saved(data).statusBar === true
+})
 
 /** Só o que está ligado vai para o arquivo. */
-export function withSettings(data: CanvasData, { editNotes }: CanvasSettings): CanvasData {
-  const { editNotes: _, ...others } = saved(data)
-  const next = editNotes ? { ...others, editNotes } : others
-  const { mynotion: __, ...rest } = data
+export function withSettings(data: CanvasData, settings: CanvasSettings): CanvasData {
+  const next = { ...saved(data) }
+  for (const name of SETTINGS) {
+    if (settings[name]) next[name] = true
+    else delete next[name]
+  }
+  const { mynotion: _, ...rest } = data
   return (Object.keys(next).length ? { ...rest, mynotion: next } : rest) as CanvasData
 }
 

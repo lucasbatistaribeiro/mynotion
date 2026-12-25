@@ -227,6 +227,8 @@ aside.right::before, .shell > main::before { content: ''; position: absolute; z-
 /* No canvas, o quadro tem a cor da moldura, e as barras de cima e de baixo ficam soltas sobre ele. */
 .shell > main:has(.canvas)::before { background: var(--board); }
 .shell > main:has(.canvas) > :is(header, footer) { background: var(--bg); border-radius: 14px; }
+.shell > main:has(.board[data-status-bar='false']) > footer { display: none; }
+.canvas { border-radius: 0 0 14px 14px; }
 aside.right .hint { margin: 6px 16px; }
 .splitter { position: absolute; z-index: 6; top: 0; bottom: 0; width: 6px; cursor: col-resize; touch-action: none; }
 .splitter.left { right: -7px; }
