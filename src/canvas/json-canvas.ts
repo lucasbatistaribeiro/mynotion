@@ -1,4 +1,6 @@
 /** Formato JSON Canvas 1.0 (https://jsoncanvas.org). Campos desconhecidos são mantidos. */
+import { FONTS } from '../vault/vault-settings'
+
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 
 export interface CanvasNode {
@@ -58,6 +60,38 @@ export function lookOf({ type, mynotion }: CanvasNode): Look | undefined {
   return look === 'free' || look === 'sticky' ? look : undefined
 }
 
+export const TEXT_FONTS = { ...FONTS, manuscrita: { label: 'Manuscrita', css: "'Segoe Print', 'Comic Sans MS', cursive" } }
+export interface TextStyle {
+  font: keyof typeof TEXT_FONTS
+  size: number
+  weight: number
+}
+const defaultStyle = (card: CanvasNode): TextStyle => ({ font: 'padrao', size: lookOf(card) === 'sticky' ? 16 : 14, weight: 400 })
+
+/** O estilo de um texto livre ou de um post-it. Um valor estranho no arquivo vira o padrão. */
+export function textStyleOf(card: CanvasNode): TextStyle {
+  const { mynotion } = card
+  const other = defaultStyle(card)
+  const { font, size, weight } = (typeof mynotion === 'object' && mynotion !== null ? mynotion : {}) as Record<string, unknown>
+  const number = (value: unknown, min: number, max: number, other: number) => (typeof value === 'number' && value >= min && value <= max ? value : other)
+  return {
+    font: typeof font === 'string' && Object.hasOwn(TEXT_FONTS, font) ? (font as TextStyle['font']) : other.font,
+    size: number(size, 8, 400, other.size),
+    weight: number(weight, 100, 900, other.weight)
+  }
+}
+
+/** Muda o estilo. Num texto livre, a largura acompanha o tamanho da letra, para as linhas quebrarem no mesmo lugar. */
+export function withTextStyle(card: CanvasNode, change: Partial<TextStyle>): Partial<CanvasNode> {
+  const before = textStyleOf(card)
+  const next = { ...before, ...change }
+  const normal = defaultStyle(card)
+  const own = Object.fromEntries(Object.entries(next).filter(([name, value]) => value !== normal[name as keyof TextStyle]))
+  const { font: _, size: __, weight: ___, ...others } = card.mynotion as Record<string, unknown>
+  const width = lookOf(card) === 'free' ? Math.round((card.width * next.size) / before.size) : card.width
+  return { width, mynotion: { ...others, ...own } }
+}
+
 /** Configurações deste canvas, guardadas no campo mynotion do arquivo. Outros programas ignoram o campo. */
 export interface CanvasSettings {
   /** Permite editar as páginas dentro dos cartões. */
@@ -98,6 +132,32 @@ export const COLORS = [
   { value: '5', label: 'Ciano', css: '#3aa6b9' },
   { value: '6', label: 'Roxo', css: '#8e6cd9' }
 ]
+
+/**
+ * As cores dos post-its: a do tema claro e a do escuro, mais apagada. O texto é sempre escuro.
+ * As que existem no formato guardam o número dele, e as outras, a cor clara.
+ */
+const paper = (value: string, label: string, light: string, dark: string) => ({ value, label, css: `light-dark(${light}, ${dark})` })
+export const PAPERS = [
+  paper('3', 'Amarelo', '#ffe08a', '#d6c07e'),
+  paper('2', 'Laranja', '#ffc68f', '#d3a985'),
+  paper('1', 'Coral', '#ffb3a6', '#cb978d'),
+  paper('#ffbad9', 'Rosa', '#ffbad9', '#caa0b3'),
+  paper('6', 'Lilás', '#dcc6ff', '#b1a4c9'),
+  paper('#b9d4ff', 'Azul', '#b9d4ff', '#9aaec9'),
+  paper('5', 'Ciano', '#b0e6ee', '#95b9bf'),
+  paper('4', 'Verde', '#b5e6b8', '#9aba9c'),
+  paper('#dbeca2', 'Lima', '#dbeca2', '#b7c191'),
+  paper('#ebdfca', 'Areia', '#ebdfca', '#beb5a4'),
+  paper('#dcdcdc', 'Cinza', '#dcdcdc', '#a6a6a6'),
+  paper('#ffffff', 'Branco', '#ffffff', '#d9d9d9')
+]
+/** Uma cor escolhida em outro programa também é suavizada. */
+export function paperOf(color?: string) {
+  const known = PAPERS.find(({ value }) => value === (color ?? '#ffffff').toLowerCase())
+  const other = colorOf(color) ?? '#ffffff'
+  return known?.css ?? `light-dark(color-mix(in srgb, ${other} 45%, white), color-mix(in srgb, ${other} 30%, #b4b4b4))`
+}
 
 export const colorOf = (color?: string) =>
   color && (COLORS.find(({ value }) => value === color)?.css ?? (/^#[0-9a-f]{3,8}$/i.test(color) ? color : undefined))

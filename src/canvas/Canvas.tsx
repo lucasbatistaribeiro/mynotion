@@ -14,6 +14,7 @@ import {
   type Viewport
 } from '@xyflow/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Dialog } from '../app/dialogs'
 import { DRAG } from '../app/FileTree'
 import { FitIcon, HelpIcon, MinusIcon, PlusIcon, RedoIcon, SettingsIcon, UndoIcon } from '../app/icons'
@@ -40,7 +41,7 @@ import {
   LiveContext,
   ToolsContext
 } from './cards'
-import { type CanvasData, type CanvasEdge, type CanvasNode, COLORS, colorOf, lookOf, type Side, withLook } from './json-canvas'
+import { type CanvasData, type CanvasEdge, type CanvasNode, COLORS, colorOf, lookOf, PAPERS, type Side, type TextStyle, withLook, withTextStyle } from './json-canvas'
 import {
   addItems,
   align,
@@ -64,6 +65,7 @@ import {
   removeItems,
   withContents
 } from './operations'
+import { TextStyleBar } from './TextStyle'
 import { type Tool, TOOL_KEYS, Toolbar } from './Toolbar'
 
 // A biblioteca dá um estilo próprio ao tipo "group".
@@ -147,6 +149,7 @@ async function sizeOf(path: string) {
 const HELP: [string, string][] = [
   ['Criar um cartão', 'Dois cliques no quadro'],
   ['Escrever solto no quadro', 'T, e clique'],
+  ['Mudar cor, fonte, tamanho e peso', 'Barra acima do texto solto ou do post-it'],
   ['Criar um post-it', 'S, e clique'],
   ['Desenhar um grupo ou uma seta', 'F ou L, e arraste no quadro'],
   ['Adicionar uma página ou uma imagem', 'P ou I'],
@@ -452,9 +455,26 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     }
   }
 
+  /** Devolve o foco, para continuar escrevendo ou usar o teclado no quadro. */
+  const focusBack = () => (box.current!.querySelector<HTMLElement>('.card-editor .cm-content') ?? box.current!).focus()
+  const colorItem = (ids: Ids): MenuItem => {
+    const cards = doc.data.nodes.filter((node) => ids.has(node.id))
+    const all = [...cards, ...doc.data.edges.filter((edge) => ids.has(edge.id))]
+    const colors = new Set(all.map((item) => item.color))
+    const papers = all.length === cards.length && cards.every((card) => lookOf(card) === 'sticky')
+    return {
+      label: 'Cor',
+      colors: papers ? PAPERS : COLORS,
+      required: papers,
+      current: colors.size === 1 ? [...colors][0] : null,
+      choose: (color) => {
+        paint(ids, color)
+        if (editing) focusBack()
+      }
+    }
+  }
   const itemsFor = (ids: Ids): MenuItem[] => {
     const cards = doc.data.nodes.filter((node) => ids.has(node.id))
-    const colors = new Set([...cards, ...doc.data.edges.filter((edge) => ids.has(edge.id))].map((item) => item.color))
     const own: MenuItem[] = []
     if (cards.length === 1) {
       const [{ id, type, file: path = '', url = '' }] = cards
@@ -476,7 +496,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     return [
       ...own,
       'line',
-      { label: 'Cor', colors: COLORS, current: colors.size === 1 ? [...colors][0] : null, choose: (color) => paint(ids, color) },
+      colorItem(ids),
       'line',
       { label: 'Agrupar', run: () => group(ids) },
       { label: 'Duplicar', run: () => duplicate(ids) },
@@ -576,7 +596,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
   const drawStart = (event: React.PointerEvent) => {
     const target = event.target as HTMLElement
     drawn.current = false
-    if (!tool || event.button !== 0 || target.closest('.react-flow__panel')) return
+    if (!tool || event.button !== 0 || target.closest('.react-flow__panel, .text-style')) return
     event.stopPropagation()
     drawn.current = true
     box.current!.focus()
@@ -643,7 +663,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
   const doubleClick = (event: React.MouseEvent) => {
     if (tool) return
     const target = event.target as HTMLElement
-    if (target.closest('.card-editor, .edge-label, .react-flow__panel, .react-flow__handle, button, input')) return
+    if (target.closest('.card-editor, .edge-label, .text-style, .react-flow__panel, .react-flow__handle, button, input')) return
     const card = cardOf(target.closest<HTMLElement>('.react-flow__node')?.dataset.id ?? '')
     if (!card) {
       if (target.closest('.react-flow__pane')) addText(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }))
@@ -761,6 +781,28 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     }
   }, [])
 
+  // Os textos livres e post-its escolhidos, ou o que está sendo escrito. Misturado com outros itens, a barra não aparece.
+  const chosenCards = editing ? [cardOf(editing)] : nodes.filter((node) => node.selected).map((node) => cardOf(node.id))
+  const looseTexts = chosenCards.every((card) => card && lookOf(card)) ? (chosenCards as CanvasNode[]) : []
+  const styleTexts = (style: Partial<TextStyle>) => {
+    const ids = new Set(looseTexts.map((card) => card.id))
+    doc.apply((data) => patchNodes(data, (node) => (ids.has(node.id) ? withTextStyle(node, style) : undefined)))
+    focusBack()
+    // A altura nova entra na tela de uma vez, antes de a biblioteca medir os cartões.
+    const heightOf = (id: string) =>
+      box.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"] :is(.card-body, .text-editor)`)?.offsetHeight
+    requestAnimationFrame(() =>
+      flushSync(() =>
+        doc.amend((data) =>
+          patchNodes(data, (node) => {
+            const height = ids.has(node.id) && heightOf(node.id)
+            return height && height !== node.height ? { height } : undefined
+          })
+        )
+      )
+    )
+  }
+
   const button = (label: string, icon: React.ReactNode, run: () => void, disabled = false) => (
     <button className="icon" title={label} aria-label={label.replace(/ \(.*/, '')} disabled={disabled} onClick={run}>
       {icon}
@@ -780,7 +822,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
             onPointerMove={(event) => (pointer.current = { x: event.clientX, y: event.clientY })}
             onPointerLeave={() => (pointer.current = null)}
             onPointerDownCapture={(event) => {
-              if (editing && !(event.target as HTMLElement).closest('.label-input, .card-editor')) edit(null)
+              if (editing && !(event.target as HTMLElement).closest('.label-input, .card-editor, .text-style')) edit(null)
               drawStart(event)
             }}
             onPointerMoveCapture={drawMove}
@@ -868,6 +910,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
               fitViewOptions={{ maxZoom: 1 }}
             >
               <Background />
+              {looseTexts.length > 0 && <TextStyleBar cards={looseTexts} onChange={styleTexts} colors={colorItem(new Set(looseTexts.map((card) => card.id)))} showMenu={showMenu} />}
               <Panel position="bottom-center" className="canvas-bar">
                 <Toolbar
                   tool={tool}

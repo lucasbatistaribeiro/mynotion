@@ -131,20 +131,39 @@ header { font-size: 13px; }
 .card-editor .cm-scroller { font-size: 14px !important; line-height: 1.5 !important; padding: 6px 0; }
 .card-editor .cm-content { max-width: none; padding: 0 16px !important; }
 .card-editor .cm-scroller { overflow-x: hidden; }
-/* Texto solto no quadro. */
-.card.free { background: none; border-color: transparent; border-radius: 6px; overflow: visible; }
-.card.free > * { flex: none; }
-.card.free .card-body { padding: 6px; overflow: visible; overflow-wrap: anywhere; }
-.card.free .cm-content { padding: 0 6px !important; }
-.card.free :is(.editor, .cm-editor) { height: auto; }
-/* O papel é claro nos dois temas. */
-.card.sticky { color-scheme: light; color: var(--text); background: color-mix(in srgb, var(--paper) 55%, white); border: 0; border-radius: 4px; box-shadow: 0 6px 16px var(--shadow); }
-.card.sticky .card-body { padding: 14px; font-size: 16px; }
-.card.sticky .cm-scroller { font-size: 16px !important; padding: 14px 0; }
-.card.sticky .cm-content { padding: 0 14px !important; }
+/* Texto solto e post-it: a letra vem do cartão, e a altura, do que está escrito. */
+.card:is(.free, .sticky) { overflow: visible; }
+.card:is(.free, .sticky) :is(.card-body, .cm-scroller) { font: inherit !important; line-height: 1.35 !important; }
+.card:is(.free, .sticky) .card-body { overflow: visible; overflow-wrap: anywhere; }
+.card:is(.free, .sticky) .card-body h1 { font-size: 1.8em; }
+.card:is(.free, .sticky) .card-body h2 { font-size: 1.5em; }
+.card:is(.free, .sticky) .card-body h3 { font-size: 1.25em; }
 .card:is(.free, .sticky) .card-body > :first-child { margin-top: 0; }
 .card:is(.free, .sticky) .card-body > :last-child { margin-bottom: 0; }
+.card:is(.free, .sticky) :is(.editor, .cm-editor) { height: auto; }
+/* Sem isto, uma barra de rolagem pisca ao mudar o tamanho da letra. */
+.card:is(.free, .sticky) .cm-scroller { overflow: hidden !important; }
+.card.free { background: none; border-color: transparent; border-radius: 6px; }
+.card.free > * { flex: none; }
+.card.free .card-body { padding: 6px; }
+.card.free .cm-content { padding: 0 6px !important; }
+/* O papel muda com o tema, e o texto é sempre escuro. */
+.card.sticky { height: auto; min-height: 100%; border: 0; border-radius: 4px; box-shadow: 0 6px 16px var(--shadow); }
+.card.sticky > * { flex: 1 0 auto; color-scheme: light; color: var(--text); }
+.card.sticky > .card-far { flex: none; }
+.card.sticky .card-body { padding: 14px; }
+.card.sticky .cm-scroller { padding: 14px 0; }
+.card.sticky .cm-content { padding: 0 14px !important; }
 .text-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.text-style { gap: 4px; }
+.text-style select { font: inherit; font-size: 13px; color: var(--text); background: none; border: 0; border-radius: 8px; padding: 5px 6px; cursor: pointer; }
+.text-style select:hover { background: var(--hover); }
+.text-style option { background: var(--pop); }
+.text-style .color { display: flex; align-items: center; gap: 2px; padding: 5px 4px 5px 8px; color: var(--muted); }
+.text-style .color span { width: 18px; height: 18px; border: 1px solid var(--group); border-radius: 50%; }
+.text-style .color svg { width: 14px; height: 14px; }
+.menu .swatches.many { display: grid; grid-template-columns: repeat(6, 24px); gap: 8px; }
+.menu .swatches.many button { width: 24px; height: 24px; }
 .card-editor .prop select { width: 56px; }
 .card-editor .prop .prop-name { flex: 0 1 90px; }
 .card-missing { margin: auto; padding: 12px; text-align: center; }

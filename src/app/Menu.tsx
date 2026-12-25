@@ -5,6 +5,8 @@ interface ColorItem {
   colors: { value: string; label: string; css: string }[]
   /** undefined: sem cor. null: os itens têm cores diferentes. */
   current: string | undefined | null
+  /** Sem a opção de ficar sem cor. */
+  required?: boolean
   choose(value: string | undefined): void
 }
 export type MenuItem = { label: string; run(): void; danger?: boolean; checked?: boolean; shortcut?: string } | ColorItem | 'line'
@@ -55,8 +57,8 @@ export function Menu({ x, y, above, items, onClose }: MenuState & { onClose(): v
         item === 'line' ? (
           <hr key={i} />
         ) : 'colors' in item ? (
-          <div key={item.label} className="swatches" role="group" aria-label={item.label}>
-            {[{ value: undefined, label: 'Sem cor', css: 'transparent' }, ...item.colors].map(({ value, label, css }) => (
+          <div key={item.label} className={item.required ? 'swatches many' : 'swatches'} role="group" aria-label={item.label}>
+            {[...(item.required ? [] : [{ value: undefined, label: 'Sem cor', css: 'transparent' }]), ...item.colors].map(({ value, label, css }) => (
               <button
                 key={label}
                 role="menuitemradio"

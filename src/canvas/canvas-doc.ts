@@ -77,11 +77,21 @@ export class CanvasDoc {
     this.show(change(this.data))
   }
 
+  /** Um acerto que faz parte do passo anterior, como a altura depois de mudar a letra. */
+  amend(change: (data: CanvasData) => CanvasData) {
+    const next = change(this.data)
+    if (next !== this.data) this.show(next)
+  }
+
   /** Tira um texto que ficou vazio. Se ele acabou de ser criado, é como se nunca tivesse existido. */
   dropEmpty(id: string) {
-    const before = this.past.at(-1)
-    if (before && !before.nodes.some((node) => node.id === id)) {
-      this.past = this.past.slice(0, -1)
+    const nodeIn = (data: CanvasData) => data.nodes.find((node) => node.id === id)
+    // Volta para antes de ele existir, passando pelas mudanças de estilo.
+    let at = this.past.length - 1
+    while (at >= 0 && nodeIn(this.past[at])?.text === '') at--
+    if (at >= 0 && !nodeIn(this.past[at])) {
+      const before = this.past[at]
+      this.past = this.past.slice(0, at)
       this.last = { time: 0 }
       this.show(before)
     } else this.apply((data) => removeItems(data, new Set([id])))
