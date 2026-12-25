@@ -6,7 +6,7 @@ import { messageOf } from './use-workspace'
 import { vaultName } from './VaultList'
 
 const THEMES: Record<Theme, string> = { system: 'Igual ao Windows', light: 'Claro', dark: 'Escuro' }
-const RELEASES = 'https://github.com/lucasbatistaribeiro/mynotion-releases/releases'
+const RELEASES = 'https://github.com/lucasbatistaribeiro/mynotion/releases'
 
 function updateText(update: UpdateState) {
   switch (update.step) {

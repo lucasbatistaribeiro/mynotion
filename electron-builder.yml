@@ -30,8 +30,8 @@ nsis:
   artifactName: mynotion-${version}-instalador.${ext}
   # Desinstalar não apaga os cofres nem as preferências.
   deleteAppDataOnUninstall: false
-# Repositório público, só com os instaladores. O app procura as versões novas lá.
+# O app procura as versões novas nas releases deste repositório, que precisa ser público.
 publish:
   provider: github
   owner: lucasbatistaribeiro
-  repo: mynotion-releases
+  repo: mynotion

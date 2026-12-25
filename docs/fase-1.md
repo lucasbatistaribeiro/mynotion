@@ -138,7 +138,7 @@ O app também lembra o tamanho e a posição da janela. Abrir o app de novo traz
 
 A partir da versão 0.2.0, o app se atualiza sozinho.
 
-- Ele procura versões ao abrir e a cada 4 horas, no repositório público [mynotion-releases](https://github.com/lucasbatistaribeiro/mynotion-releases). Nenhuma nota é enviada.
+- Ele procura versões ao abrir e a cada 4 horas, nas [releases do GitHub](https://github.com/lucasbatistaribeiro/mynotion/releases). Nenhuma nota é enviada.
 - A versão nova é baixada em segundo plano e entra quando o app fecha. O rodapé também mostra um botão para reiniciar na hora. Antes de reiniciar, o app grava o que estiver aberto.
 - O arquivo baixado só é instalado se a soma SHA-512 bater com a publicada. Como não há assinatura digital, a segurança depende da conta do GitHub: mantenha a verificação em duas etapas ligada.
 - Nas configurações, dá para desligar a atualização ou procurar na hora.
