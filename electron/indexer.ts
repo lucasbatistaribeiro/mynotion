@@ -2,9 +2,10 @@
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import Database from 'better-sqlite3'
+import { LinkResolver } from '../src/vault/links'
 import { baseOf, movedPath } from '../src/vault/names'
 import { parseCanvasFile, parseNote } from './parse-note'
-import type { FileEntry, SearchResult, VaultEvent } from '../src/platform/types'
+import type { FileEntry, SearchResult, TagCount, VaultEvent } from '../src/platform/types'
 
 export type IndexerRequest =
   | { type: 'open'; root: string; db: string }
@@ -12,6 +13,7 @@ export type IndexerRequest =
   | { type: 'rescan' }
   | { type: 'search'; id: number; query: string }
   | { type: 'backlinks'; id: number; path: string }
+  | { type: 'tags'; id: number }
   /** Os arquivos do cofre e quais têm links que podem mudar se from virar to. */
   | { type: 'linking'; id: number; from: string; to: string }
   | { type: 'move'; from: string; to: string }
@@ -29,7 +31,7 @@ interface Found {
   mtime: number
 }
 
-const SCHEMA_VERSION = 2
+const SCHEMA_VERSION = 3
 const BATCH = 200
 
 let root = ''
@@ -54,7 +56,7 @@ function openDatabase(file: string) {
       CREATE TABLE folders (path TEXT PRIMARY KEY);
       CREATE TABLE files (id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL, size INTEGER, mtime REAL);
       CREATE VIRTUAL TABLE notes USING fts5(name, body, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
-      CREATE TABLE links (file INTEGER NOT NULL, target TEXT NOT NULL);
+      CREATE TABLE links (file INTEGER NOT NULL, target TEXT NOT NULL, link TEXT NOT NULL);
       CREATE INDEX links_target ON links (target);
       CREATE INDEX links_file ON links (file);
       CREATE TABLE tags (file INTEGER NOT NULL, tag TEXT NOT NULL);
@@ -68,12 +70,16 @@ function openDatabase(file: string) {
   }
 }
 
-const emitFiles = () =>
+let resolver: LinkResolver | null = null
+
+const emitFiles = () => {
+  resolver = null
   emit({
     type: 'files',
     files: db.prepare('SELECT path, size, mtime FROM files').all() as FileEntry[],
     folders: db.prepare('SELECT path FROM folders').pluck().all() as string[]
   })
+}
 
 async function walk(folder: string, found: Found[], folders: string[]) {
   const entries = await readdir(join(root, folder), { withFileTypes: true })
@@ -107,7 +113,7 @@ async function indexFiles(files: Found[], onProgress?: (done: number) => void) {
   const findId = db.prepare('SELECT id FROM files WHERE path = ?').pluck()
   const addFile = db.prepare('INSERT INTO files (path, size, mtime) VALUES (?, ?, ?)')
   const addNote = db.prepare('INSERT INTO notes (rowid, name, body) VALUES (?, ?, ?)')
-  const addLink = db.prepare('INSERT INTO links VALUES (?, ?)')
+  const addLink = db.prepare('INSERT INTO links VALUES (?, ?, ?)')
   const addTag = db.prepare('INSERT INTO tags VALUES (?, ?)')
   const addProp = db.prepare('INSERT INTO props VALUES (?, ?, ?)')
 
@@ -126,7 +132,7 @@ async function indexFiles(files: Found[], onProgress?: (done: number) => void) {
         const note = isNote(file.path) ? parseNote(text) : isCanvas(file.path) ? parseCanvasFile(text) : null
         addNote.run(id, baseOf(file.path).replace(/\.md$/i, ''), note?.body ?? '')
         if (!note) return
-        for (const link of note.links) addLink.run(id, linkName(link))
+        for (const link of note.links) addLink.run(id, linkName(link), link)
         for (const tag of note.tags) addTag.run(id, tag)
         for (const [key, value] of note.props) addProp.run(id, key, value)
       })
@@ -241,25 +247,46 @@ function linking(from: string, to: string): Linking {
 
 function search(query: string): SearchResult {
   const start = performance.now()
-  const terms = query.match(/[\p{L}\p{N}]+/gu) ?? []
-  if (!terms.length) return { hits: [], ms: 0 }
+  const tags: string[] = []
+  const words = query.replace(/(^|\s)#([\p{L}\p{N}_/-]+)/gu, (_, space, tag) => {
+    tags.push(tag.toLowerCase())
+    return space
+  })
+  const terms = words.match(/[\p{L}\p{N}]+/gu) ?? []
+  if (!terms.length && !tags.length) return { hits: [], ms: 0 }
+  // #projeto também acha #projeto/casa.
+  const tagged = tags.map(() => "f.id IN (SELECT file FROM tags WHERE tag = ? OR substr(tag, 1, length(?) + 1) = ? || '/')").join(' AND ')
+  const tagValues = tags.flatMap((tag) => [tag, tag, tag])
+  if (!terms.length) {
+    const hits = db
+      .prepare(`SELECT f.path AS path, '' AS snippet FROM files f WHERE ${tagged} ORDER BY f.mtime DESC LIMIT 50`)
+      .all(...tagValues) as SearchResult['hits']
+    return { hits, ms: performance.now() - start }
+  }
   const match = terms.map((term) => `"${term}"*`).join(' ')
   // O nome da nota pesa mais. O trecho só é montado para as 50 melhores.
   const hits = db
     .prepare(
       `SELECT f.path AS path, snippet(notes, 1, char(1), char(2), '…', 14) AS snippet
        FROM notes JOIN files f ON f.id = notes.rowid
-       WHERE notes MATCH ? AND rank MATCH 'bm25(10.0, 1.0)' ORDER BY rank LIMIT 50`
+       WHERE notes MATCH ? AND rank MATCH 'bm25(10.0, 1.0)' ${tagged && `AND ${tagged}`} ORDER BY rank LIMIT 50`
     )
-    .all(match) as SearchResult['hits']
+    .all(match, ...tagValues) as SearchResult['hits']
   return { hits, ms: performance.now() - start }
 }
 
-const backlinks = (path: string) =>
-  db
-    .prepare('SELECT DISTINCT f.path FROM links l JOIN files f ON f.id = l.file WHERE l.target = ? ORDER BY f.path')
-    .pluck()
-    .all(linkName(path))
+function backlinks(path: string): string[] {
+  const rows = db
+    .prepare('SELECT f.path AS path, l.link AS link FROM links l JOIN files f ON f.id = l.file WHERE l.target = ? ORDER BY f.path')
+    .all(linkName(path)) as { path: string; link: string }[]
+  if (!rows.length) return []
+  // Com nomes repetidos, só contam os links que levam a este arquivo.
+  resolver ??= new LinkResolver(db.prepare('SELECT path FROM files').pluck().all() as string[])
+  const links = resolver
+  return [...new Set(rows.filter((row) => links.resolve(row.link) === path).map((row) => row.path))]
+}
+
+const tags = () => db.prepare('SELECT tag, COUNT(*) AS count FROM tags GROUP BY tag ORDER BY tag').all() as TagCount[]
 
 /** Uma tarefa de indexação por vez. */
 function enqueue(task: () => Promise<unknown>) {
@@ -289,7 +316,7 @@ process.parentPort.on('message', ({ data }: { data: IndexerRequest }) => {
     })
   } else {
     try {
-      send({ id: data.id, result: data.type === 'search' ? search(data.query) : backlinks(data.path) })
+      send({ id: data.id, result: data.type === 'search' ? search(data.query) : data.type === 'tags' ? tags() : backlinks(data.path) })
     } catch (error) {
       send({ id: data.id, error: String(error) })
     }

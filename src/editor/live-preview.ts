@@ -7,7 +7,7 @@ export interface PreviewOptions {
   /** Endereço de uma imagem do cofre, ou null se ela não existir. */
   imageUrl(target: string): string | null
   linkExists(target: string): boolean
-  openLink(target: string): void
+  openLink(target: string, newTab: boolean): void
 }
 
 class ImageWidget extends WidgetType {
@@ -307,9 +307,9 @@ export function livePreview(options: PreviewOptions) {
     EditorView.domEventHandlers({
       mousedown(event) {
         const target = (event.target as HTMLElement).closest<HTMLElement>('[data-target]')?.dataset.target
-        if (!target || event.button !== 0) return false
+        if (!target || event.button > 1) return false
         event.preventDefault()
-        options.openLink(target)
+        options.openLink(target, event.ctrlKey || event.button === 1)
         return true
       }
     })

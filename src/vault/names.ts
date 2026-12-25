@@ -19,6 +19,9 @@ export const nameProblem = (name: string) =>
 export const invalidPath = (path: unknown) =>
   typeof path !== 'string' || path.split('/').some((part) => fileNameProblem(part) !== null)
 
+/** Para comparar sem acentos nem maiúsculas. */
+export const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
 export const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 export const baseOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 export const joinPath = (folder: string, name: string) => (folder ? `${folder}/${name}` : name)

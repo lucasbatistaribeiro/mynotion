@@ -5,7 +5,7 @@ A meta é usar o app no dia a dia, só com cofres locais. Cada parte entra num P
 | Parte | Itens | Situação |
 |---|---|---|
 | 1. Arquivos | Criar, renomear, mover, duplicar, excluir, lixeira e links atualizados | Pronta |
-| 2. Interface | Abas, painel direito, busca rápida, paleta de comandos e cofres recentes | A fazer |
+| 2. Interface | Abas, painel direito, busca rápida, paleta de comandos e cofres recentes | Pronta |
 | 3. Editor | Propriedades, menu `/`, sugestões ao digitar `[[` e colar imagens | A fazer |
 | 4. Canvas | Criar cartões, setas e grupos, desfazer e refazer | A fazer |
 | 5. Acabamento | Tema claro, configurações e instalador | A fazer |
@@ -36,3 +36,18 @@ Com o cofre de 10 mil notas:
 | Renomear uma pasta com mais de mil notas | 0,5 a 1,7 s |
 
 O tempo maior aparece quando o índice ainda está ocupado com a mudança anterior.
+
+## Interface
+
+- **Abas:** um clique abre na aba atual. `Ctrl`+clique ou o botão do meio abrem em outra. Dá para arrastar para mudar a ordem e reabrir a última fechada com `Ctrl+Shift+T`.
+- **Histórico:** cada aba tem o seu, com `Alt+←`, `Alt+→` ou os botões laterais do mouse.
+- **Ao voltar para uma aba,** o cursor, a rolagem e o desfazer continuam como estavam. No canvas, a posição do quadro também.
+- **Texto não salvo:** a aba não fecha se a nota ainda tiver um conflito ou um erro ao gravar.
+- **Painel direito:** links inversos, sumário e tags. Clicar numa tag busca as notas dela.
+- **Busca rápida** (`Ctrl+O`): procura pelo nome, sem acentos nem maiúsculas. Sem texto, mostra as últimas notas abertas. Se nada tiver o nome digitado, oferece criar a nota.
+- **Paleta de comandos** (`Ctrl+P`): todas as ações do app, com os atalhos.
+- **Busca no cofre** (`Ctrl+Shift+F`): aceita palavras e `#tag`. `#projeto` também acha `#projeto/casa`. **O filtro por pasta ainda não existe.**
+- **Cofres recentes:** o app abre no último cofre, com as abas de antes. Clicar no nome do cofre troca para outro. Tirar um cofre da lista não apaga nada.
+- **Links inversos** agora distinguem notas com o mesmo nome em pastas diferentes.
+
+Para criar um cofre, por enquanto, crie uma pasta vazia na janela de "Abrir pasta".

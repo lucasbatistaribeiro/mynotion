@@ -23,7 +23,7 @@
 | Canvas | React Flow (`@xyflow/react`) | Zoom, cartões, setas e seleção |
 | Propriedades | `yaml` | Lê e grava o bloco YAML no topo da nota |
 | Índice e busca | SQLite com FTS5 | Nomes, texto, links, tags e propriedades. `better-sqlite3` no Windows e `@capacitor-community/sqlite` no Android |
-| Estado de UI | zustand | Abas, painéis e seleção |
+| Estado de UI | React, sem biblioteca | Abas, painéis e seleção |
 | Sincronização | Motor próprio no aparelho, Apache CouchDB no servidor | Só nos cofres na nuvem |
 | Servidor | VPS Hostinger KVM 1, Docker, Caddy | CouchDB com HTTPS |
 

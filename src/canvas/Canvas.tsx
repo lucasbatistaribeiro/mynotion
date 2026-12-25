@@ -11,7 +11,8 @@ import {
   Position,
   ReactFlow,
   useNodesState,
-  useViewportStore
+  useViewportStore,
+  type Viewport
 } from '@xyflow/react'
 import { platform } from '../platform'
 import type { OpenFile } from '../vault/open-file'
@@ -133,6 +134,8 @@ const toNode = (card: CanvasNode): CardNode => ({
 export function Canvas({ file, openFile }: { file: OpenFile; openFile(path: string): void }) {
   const [data] = useState<CanvasData>(() => parseCanvas(file.text))
   const [nodes, setNodes, onNodesChange] = useNodesState<CardNode>(data.nodes.map(toNode))
+  // Ao voltar para a aba, o quadro fica onde estava.
+  const [place] = useState(() => file.memory.view as Viewport | undefined)
   const edges = useMemo<Edge[]>(
     () =>
       data.edges.map((edge) => ({
@@ -181,9 +184,11 @@ export function Canvas({ file, openFile }: { file: OpenFile; openFile(path: stri
         deleteKeyCode={null}
         panOnScroll
         zoomOnDoubleClick={false}
+        onMoveEnd={(_, viewport) => (file.memory.view = viewport)}
         minZoom={0.05}
         maxZoom={4}
-        fitView
+        defaultViewport={place}
+        fitView={!place}
       >
         <Background />
         <Controls showInteractive={false} />

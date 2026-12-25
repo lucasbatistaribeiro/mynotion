@@ -8,6 +8,9 @@ const SAVE_DELAY = 800
 /** Um arquivo de texto aberto. Grava uma vez por vez e nunca por cima de uma mudança de fora. */
 export class OpenFile {
   onStatus: (status: SaveStatus) => void = () => {}
+  status: SaveStatus = 'saved'
+  /** Cursor, rolagem e desfazer, guardados pelo editor ou pelo canvas ao sair da tela. */
+  memory: { view?: unknown } = {}
   private getText: (() => string) | null = null
   private timer: ReturnType<typeof setTimeout> | undefined
   private saving: Promise<void> = Promise.resolve()
@@ -35,7 +38,7 @@ export class OpenFile {
 
   /** O texto só é montado na hora de gravar, para não pesar a cada tecla. */
   edit(getText: () => string) {
-    if (!this.getText && !this.conflict) this.onStatus('pending')
+    if (!this.getText && !this.conflict) this.report('pending')
     this.getText = getText
     clearTimeout(this.timer)
     this.timer = setTimeout(() => void this.flush(), SAVE_DELAY)
@@ -56,21 +59,26 @@ export class OpenFile {
         if (!result.ok) {
           this.getText ??= getText
           this.conflict = true
-          return this.onStatus('conflict')
+          return this.report('conflict')
         }
         this.raw = next
         this.hash = result.hash
         this.settled()
       } catch (error) {
         this.getText ??= getText
-        this.onStatus({ error: error instanceof Error ? error.message : String(error) })
+        this.report({ error: error instanceof Error ? error.message : String(error) })
       }
     })
     return this.saving
   }
 
   private settled() {
-    if (!this.getText) this.onStatus('saved')
+    if (!this.getText) this.report('saved')
+  }
+
+  private report(status: SaveStatus) {
+    this.status = status
+    this.onStatus(status)
   }
 
   /** Mantém o texto do editor e grava por cima da versão de fora. */

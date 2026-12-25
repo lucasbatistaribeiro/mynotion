@@ -2,13 +2,14 @@ import { createHash } from 'node:crypto'
 import { type FSWatcher, mkdirSync, watch } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, protocol, shell, utilityProcess, type UtilityProcess } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, shell, utilityProcess, type UtilityProcess } from 'electron'
 import type { MoveResult, VaultEvent } from '../src/platform/types'
 import { LinkUpdater } from '../src/vault/links'
 import { movedPath } from '../src/vault/names'
 import { readText, resolveInVault, writeText } from './files'
 import type { IndexerMessage, IndexerRequest, Linking } from './indexer'
 import type { SyncMessage, SyncRequest } from './sync'
+import { forgetVault, isFolder, knownVaults, listVaults, rememberVault } from './vaults'
 import { createFile, createFolder, duplicate, listTrash, moveItem, moveToTrash, purge, restore } from './vault-files'
 
 const IMAGES: Record<string, string> = {
@@ -58,6 +59,7 @@ async function openVault(root: string) {
 
   const indexer = utilityProcess.fork(join(__dirname, 'indexer.js'))
   indexer.on('message', (message: IndexerMessage) => {
+    if (vault?.indexer !== indexer) return // aviso atrasado do cofre anterior
     if ('event' in message) return emit(message.event)
     const request = waiting.get(message.id)
     waiting.delete(message.id)
@@ -97,6 +99,9 @@ async function openVault(root: string) {
   watcher.on('error', (error) => emit({ type: 'error', message: `A pasta deixou de ser observada: ${error.message}` }))
 
   vault = { root, indexer, sync, watcher }
+  // A lista é só um atalho: se não der para gravar, o cofre abre do mesmo jeito.
+  await rememberVault(root).catch(() => {})
+  // Por último: a tela precisa saber que o cofre abriu antes de receber os avisos do índice.
   post({ type: 'open', root, db })
   return root
 }
@@ -125,6 +130,7 @@ function currentVault() {
 type Question =
   | { type: 'search'; query: string }
   | { type: 'backlinks'; path: string }
+  | { type: 'tags' }
   | { type: 'linking'; from: string; to: string }
 
 function ask(request: Question) {
@@ -195,7 +201,20 @@ async function updateLinks(root: string, path: string, updater: LinkUpdater): Pr
 }
 
 function registerHandlers() {
-  ipcMain.handle('vault:initial', () => (testVault ? openVault(testVault) : null))
+  ipcMain.handle('vault:initial', async () => {
+    const last = testVault || (await knownVaults())[0]
+    return last && (await isFolder(last)) ? openVault(last) : null
+  })
+  ipcMain.handle('vault:list', () => listVaults())
+  ipcMain.handle('vault:open', async (_, path: unknown) => {
+    const known = (await knownVaults()).find((other) => other === path)
+    if (!known) throw new Error('Esse cofre não está na lista')
+    return openVault(known)
+  })
+  ipcMain.handle('vault:forget', async (_, path: unknown) => {
+    await forgetVault(String(path))
+    return listVaults()
+  })
   ipcMain.handle('vault:pick', async () => {
     const result = await dialog.showOpenDialog(win!, { title: 'Abrir cofre', properties: ['openDirectory'] })
     return result.canceled ? null : openVault(result.filePaths[0])
@@ -222,6 +241,8 @@ function registerHandlers() {
   ipcMain.handle('item:show', async (_, path: unknown) => shell.showItemInFolder(await resolveInVault(currentVault().root, path)))
   ipcMain.handle('index:search', (_, query: unknown) => ask({ type: 'search', query: String(query) }))
   ipcMain.handle('index:backlinks', (_, path: unknown) => ask({ type: 'backlinks', path: String(path) }))
+
+  ipcMain.handle('index:tags', () => ask({ type: 'tags' }))
 
   // Imagens do cofre. O front-end não lê o disco diretamente.
   protocol.handle('cofre', async (request) => {
@@ -261,7 +282,26 @@ function createWindow() {
   else void win.loadFile(join(__dirname, '../renderer/index.html'))
 }
 
+/** O menu padrão do Electron fecha a janela com Ctrl+W e recarrega com Ctrl+R. Este só tem o zoom. */
+function createMenu() {
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      {
+        label: 'Exibir',
+        submenu: [
+          { role: 'zoomIn', label: 'Aumentar' },
+          { role: 'zoomIn', accelerator: 'CommandOrControl+=', visible: false },
+          { role: 'zoomOut', label: 'Diminuir' },
+          { role: 'resetZoom', label: 'Tamanho normal' },
+          ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' as const }])
+        ]
+      }
+    ])
+  )
+}
+
 void app.whenReady().then(() => {
+  createMenu()
   registerHandlers()
   createWindow()
 })
