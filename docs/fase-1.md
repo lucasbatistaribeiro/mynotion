@@ -77,8 +77,8 @@ A pasta de anexos começa como `Anexos/` e muda nas [configurações](#configura
 ## Canvas
 
 - **Cartões de nota:** mostram a capa, o nome, as propriedades e o começo do texto. O nome também fica acima do cartão.
-- **Cartões de texto:** dois cliques no quadro, ou pela barra de baixo. O texto usa o mesmo editor das notas, com menu `/` e sugestões.
-- **Cartões de nota:** pela barra, pelo botão direito ou arrastando da árvore. Dois cliques abrem a nota em outra aba, ou vão para a aba em que ela já está. `Enter`, ou Editar no botão direito, edita o próprio arquivo da nota no cartão.
+- **Cartões de texto:** dois cliques no quadro, ou pela barra de baixo. Dois cliques no cartão, ou `Enter`, editam o texto, que usa o mesmo editor das notas, com menu `/` e sugestões.
+- **Cartões de nota:** pela barra, pelo botão direito ou arrastando da árvore. Dois cliques abrem a nota em outra aba, ou vão para a aba em que ela já está. `Enter` faz o mesmo. O cartão só mostra a nota: para editar, abra a página. Com o cartão escolhido, a roda do mouse rola o conteúdo.
 - **Imagens e arquivos:** arraste do computador, cole ou escolha pela barra. Uma cópia vai para a pasta de anexos.
 - **Setas:** arraste da borda de um cartão até outro. Se soltar no vazio, nasce um cartão já ligado. Com o botão direito, mude o texto, a cor e as pontas. Arraste uma ponta para religar.
 - **Grupos:** `Ctrl+G` agrupa os escolhidos. Mover um grupo leva o que está inteiro dentro dele. Remover um grupo mantém os cartões.

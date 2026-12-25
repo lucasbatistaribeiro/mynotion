@@ -91,7 +91,7 @@ export function App() {
   const [backlinks, setBacklinks] = useState<string[]>([])
   const [sync, setSync] = useState<{ text: string; detail?: string } | null>(null)
   const [error, setError] = useState('')
-  const { ws, file, status, shown, go, reload, moved, borrow, giveBack, readNote, flushAll, settle, restart } = useWorkspace(setError)
+  const { ws, file, status, shown, go, reload, moved, readNote, flushAll, settle, restart } = useWorkspace(setError)
   const path = tabs.activeTab(ws).path
   const editingTitle = file !== null && titleOfFile === file
   const editTitle = useCallback(() => setTitleOfFile(shown.current), [shown])
@@ -795,8 +795,6 @@ export function App() {
               suggest={suggest}
               attach={attach}
               store={store}
-              borrow={borrow}
-              giveBack={giveBack}
               readNote={readNote}
               openFile={openPath}
               showMenu={setMenu}

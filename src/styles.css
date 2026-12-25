@@ -119,7 +119,8 @@ footer { border-top: 1px solid var(--line); }
 .card-tags > span { padding: 0 10px; background: #7256c940; border-radius: 12px; font-size: 13px; }
 .card-body { flex: 1; min-height: 0; padding: 4px 16px; overflow: hidden; }
 .board { height: 100%; outline: none; }
-.nowheel .card-body { overflow-y: auto; }
+/* Um cartão escolhido rola com a roda do mouse, sem barra. */
+.nowheel .card-body { overflow-y: auto; scrollbar-width: none; }
 .card-editor { flex: 1; min-height: 0; cursor: text; }
 .card-editor .cm-scroller { font-size: 14px !important; line-height: 1.5 !important; padding: 6px 0; }
 .card-editor .cm-content { max-width: none; padding: 0 16px !important; }
