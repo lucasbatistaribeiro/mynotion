@@ -1,8 +1,8 @@
 # mynotion
 
-Um app pessoal de notas para **Windows** e **Android** que funciona como o Obsidian: notas em arquivos Markdown, dentro de cofres **locais ou na nuvem**, com links entre notas e **canvas**.
+Um app pessoal de notas para **Windows** que funciona como o Obsidian: notas em arquivos Markdown, dentro de cofres **locais ou na nuvem**, com links entre notas e **canvas**.
 
-> **Status:** fase 0. Há um protótipo no Windows que abre um cofre, edita notas, busca e mostra canvas. Ainda não é para uso no dia a dia.
+> **Status:** fase 0 concluída. Há um protótipo no Windows que abre um cofre, edita notas, busca, mostra canvas e sincroniza em teste. Ainda não é para uso no dia a dia.
 
 ## Funcionalidades planejadas (MVP)
 
@@ -19,7 +19,7 @@ Um app pessoal de notas para **Windows** e **Android** que funciona como o Obsid
 
 Sem tela de login: é um app para uma pessoa só. O servidor é protegido por usuário e senha, informados uma vez em cada aparelho.
 
-Depois do MVP vêm grafo, nota do dia, modelos e tabelas a partir das propriedades. Veja o [roadmap](docs/visao-geral.md#roadmap).
+O app para **Android** fica para depois do MVP. Também vêm depois grafo, nota do dia, modelos e tabelas a partir das propriedades. Veja o [roadmap](docs/visao-geral.md#roadmap).
 
 ## Como funciona
 
@@ -27,7 +27,7 @@ Depois do MVP vêm grafo, nota do dia, modelos e tabelas a partir das propriedad
 flowchart LR
     LOCAL["Cofre local<br/>pasta no aparelho"]
     PC["Cofre na nuvem<br/>pasta no Windows"] <-- "sincroniza" --> VPS[("CouchDB<br/>VPS Hostinger")]
-    CEL["Cofre na nuvem<br/>pasta no Android"] <-- "sincroniza" --> VPS
+    CEL["Cofre na nuvem<br/>pasta em outro PC"] <-- "sincroniza" --> VPS
 ```
 
 As notas são arquivos `.md`, e os canvas usam o formato aberto [JSON Canvas](https://jsoncanvas.org/). Os arquivos continuam seus e abrem em outros editores.
@@ -38,7 +38,7 @@ As notas são arquivos `.md`, e os canvas usam o formato aberto [JSON Canvas](ht
 |---|---|
 | Front-end | React, TypeScript, Vite |
 | App Windows | Electron |
-| App Android | Capacitor |
+| App Android (depois do MVP) | Capacitor |
 | UI | Tailwind CSS, shadcn/ui |
 | Editor Markdown | CodeMirror 6 |
 | Canvas | React Flow |
