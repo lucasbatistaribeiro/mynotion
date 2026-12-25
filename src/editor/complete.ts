@@ -17,6 +17,7 @@ export interface Suggestions {
 export interface SlashActions {
   attach(view: EditorView): void
   addProperty(view: EditorView): void
+  addCover(view: EditorView): void
 }
 
 const inCode = (state: EditorState, pos: number) => {
@@ -152,6 +153,14 @@ const slashItems = (actions: SlashActions): { label: string; detail?: string; wo
     run: (view, from, to) => {
       text('')(view, from, to)
       actions.addProperty(view)
+    }
+  },
+  {
+    label: 'Capa da página',
+    words: 'imagem banner',
+    run: (view, from, to) => {
+      text('')(view, from, to)
+      actions.addCover(view)
     }
   },
   { label: 'Data de hoje', run: text(today) }

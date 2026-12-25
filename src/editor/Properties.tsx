@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { CloseIcon, PlusIcon } from '../app/icons'
+import { CloseIcon, ImageIcon, PlusIcon } from '../app/icons'
 import { useSetting } from '../app/settings'
+import type { Cover } from '../vault/cover'
 import {
   addProperty,
   convert,
@@ -17,6 +18,9 @@ export interface PanelProps {
   items: Property[]
   /** Já abre com o campo da propriedade nova. */
   adding: boolean
+  /** Sem endereço, a imagem não está no cofre. */
+  cover: (Cover & { url: string | null }) | null
+  chooseCover(): void
   /** Aplica uma mudança ao YAML atual. Falso se ela não é possível. */
   edit(change: (yaml: string) => string | null): boolean
   stopAdding(): void
@@ -26,7 +30,7 @@ export interface PanelProps {
   loadTags(): Promise<string[]>
 }
 
-export function Properties({ items, adding, edit, stopAdding, editAsText, onLayout, loadTags }: PanelProps) {
+export function Properties({ items, adding, cover, chooseCover, edit, stopAdding, editAsText, onLayout, loadTags }: PanelProps) {
   const [open, setOpen] = useSetting<boolean>('propriedades-abertas', true)
   const [form, setForm] = useState(false)
   // Um número apagado continua sendo um número enquanto a nota está aberta.
@@ -47,99 +51,117 @@ export function Properties({ items, adding, edit, stopAdding, editAsText, onLayo
   }
 
   return (
-    <div className="props" role="group" aria-label="Propriedades">
-      <div className="props-title">
-        <button aria-expanded={open} onClick={() => setOpen(!open)}>
-          <span className="chevron">{open ? '▾' : '▸'}</span>Propriedades
-          {!open && <small>{items.length}</small>}
-        </button>
-        {items.length > 0 && open && (
-          <button className="props-raw" onClick={editAsText}>
-            Editar como texto
+    <>
+      {cover && (
+        <div className="cover">
+          {cover.url ? <img src={cover.url} alt="Capa da página" draggable={false} /> : <span>Imagem não encontrada: {cover.target}</span>}
+          <div className="cover-actions">
+            <button onClick={chooseCover}>Trocar capa</button>
+            <button onClick={() => change((yaml) => removeProperty(yaml, cover.key))}>Remover capa</button>
+          </div>
+        </div>
+      )}
+      <div className="props" role="group" aria-label="Propriedades">
+        <div className="props-title">
+          <button aria-expanded={open} onClick={() => setOpen(!open)}>
+            <span className="chevron">{open ? '▾' : '▸'}</span>Propriedades
+            {!open && <small>{items.length}</small>}
           </button>
-        )}
-      </div>
-      {(open || showForm) && (
-        <>
-          {items.map((item) => {
-            const type = typeOf(item)
-            return (
-              <div className="prop" key={item.key}>
-                <select
-                  aria-label={`Tipo de ${item.key}`}
-                  title="Tipo"
-                  value={type}
-                  disabled={type === 'other'}
-                  onChange={(event) => {
-                    const next = event.target.value as PropertyType
-                    const value = convert(item.value, next)
-                    if (value === undefined) return setProblem(`O valor de "${item.key}" não serve como ${TYPES[next].toLowerCase()}.`)
-                    setChosen({ ...chosen, [item.key]: next })
-                    change((yaml) => setProperty(yaml, item.key, value, next))
-                  }}
-                >
-                  {type === 'other' && <option value="other">Outro</option>}
-                  {(Object.keys(TYPES) as PropertyType[]).map((key) => (
-                    <option key={key} value={key}>
-                      {TYPES[key]}
-                    </option>
-                  ))}
-                </select>
-                <Name
-                  name={item.key}
-                  onRename={(name) => {
-                    if (items.some((other) => other.key === name)) return setProblem(`Já existe uma propriedade "${name}".`), false
-                    setChosen({ ...chosen, [name]: chosen[item.key] })
-                    return change((yaml) => renameProperty(yaml, item.key, name))
-                  }}
-                />
-                {type === 'other' ? (
-                  <button className="prop-value props-raw" onClick={editAsText}>
-                    Editar como texto
-                  </button>
-                ) : (
-                  <Value
-                    item={{ ...item, type }}
-                    loadTags={loadTags}
-                    onChange={(value) => {
-                      if (value === null) setChosen({ ...chosen, [item.key]: type })
-                      change((yaml) => setProperty(yaml, item.key, value, type))
+          <span>
+            {!cover && (
+              <button className="props-raw" onClick={chooseCover}>
+                <ImageIcon /> Adicionar capa
+              </button>
+            )}
+            {items.length > 0 && open && (
+              <button className="props-raw" onClick={editAsText}>
+                Editar como texto
+              </button>
+            )}
+          </span>
+        </div>
+        {(open || showForm) && (
+          <>
+            {items.map((item) => {
+              const type = typeOf(item)
+              return (
+                <div className="prop" key={item.key}>
+                  <select
+                    aria-label={`Tipo de ${item.key}`}
+                    title="Tipo"
+                    value={type}
+                    disabled={type === 'other'}
+                    onChange={(event) => {
+                      const next = event.target.value as PropertyType
+                      const value = convert(item.value, next)
+                      if (value === undefined) return setProblem(`O valor de "${item.key}" não serve como ${TYPES[next].toLowerCase()}.`)
+                      setChosen({ ...chosen, [item.key]: next })
+                      change((yaml) => setProperty(yaml, item.key, value, next))
+                    }}
+                  >
+                    {type === 'other' && <option value="other">Outro</option>}
+                    {(Object.keys(TYPES) as PropertyType[]).map((key) => (
+                      <option key={key} value={key}>
+                        {TYPES[key]}
+                      </option>
+                    ))}
+                  </select>
+                  <Name
+                    name={item.key}
+                    onRename={(name) => {
+                      if (items.some((other) => other.key === name)) return setProblem(`Já existe uma propriedade "${name}".`), false
+                      setChosen({ ...chosen, [name]: chosen[item.key] })
+                      return change((yaml) => renameProperty(yaml, item.key, name))
                     }}
                   />
-                )}
-                <button
-                  className="icon"
-                  title="Remover propriedade"
-                  aria-label={`Remover ${item.key}`}
-                  onClick={() => change((yaml) => removeProperty(yaml, item.key))}
-                >
-                  <CloseIcon />
-                </button>
-              </div>
-            )
-          })}
-          {showForm ? (
-            <NewProperty
-              taken={items.map((item) => item.key)}
-              onClose={closeForm}
-              onAdd={(key, type) => {
-                setChosen({ ...chosen, [key]: type })
-                if (change((yaml) => addProperty(yaml, key, type))) closeForm()
-              }}
-            />
-          ) : (
-            <button className="props-add" onClick={() => setForm(true)}>
-              <PlusIcon /> Adicionar propriedade
-            </button>
-          )}
-        </>
-      )}
-      {problem && (
-        <p role="alert" className="props-problem">
-          {problem}
-        </p>
-      )}
-    </div>
+                  {type === 'other' ? (
+                    <button className="prop-value props-raw" onClick={editAsText}>
+                      Editar como texto
+                    </button>
+                  ) : (
+                    <Value
+                      item={{ ...item, type }}
+                      loadTags={loadTags}
+                      onChange={(value) => {
+                        if (value === null) setChosen({ ...chosen, [item.key]: type })
+                        change((yaml) => setProperty(yaml, item.key, value, type))
+                      }}
+                    />
+                  )}
+                  <button
+                    className="icon"
+                    title="Remover propriedade"
+                    aria-label={`Remover ${item.key}`}
+                    onClick={() => change((yaml) => removeProperty(yaml, item.key))}
+                  >
+                    <CloseIcon />
+                  </button>
+                </div>
+              )
+            })}
+            {showForm ? (
+              <NewProperty
+                taken={items.map((item) => item.key)}
+                onClose={closeForm}
+                onAdd={(key, type) => {
+                  setChosen({ ...chosen, [key]: type })
+                  if (change((yaml) => addProperty(yaml, key, type))) closeForm()
+                }}
+              />
+            ) : (
+              <button className="props-add" onClick={() => setForm(true)}>
+                <PlusIcon /> Adicionar propriedade
+              </button>
+            )}
+          </>
+        )}
+        {problem && (
+          <p role="alert" className="props-problem">
+            {problem}
+          </p>
+        )}
+      </div>
+    </>
   )
 }
 

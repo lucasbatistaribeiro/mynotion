@@ -14,13 +14,16 @@ import {
   useViewportStore
 } from '@xyflow/react'
 import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { CheckIcon, DateIcon, ListIcon, NumberIcon, TagIcon, TextIcon } from '../app/icons'
 import type { Attach } from '../editor/attachments'
 import type { Suggestions } from '../editor/complete'
 import { Editor } from '../editor/Editor'
 import type { PreviewOptions } from '../editor/live-preview'
 import { platform } from '../platform'
-import { titleOf as fileTitle } from '../vault/names'
+import { coverOf, splitNote } from '../vault/cover'
+import { plain, titleOf as fileTitle } from '../vault/names'
 import type { Editable } from '../vault/open-file'
+import type { Property } from '../vault/properties'
 import { type CanvasEdge, type CanvasNode, colorOf, type Side } from './json-canvas'
 import { renderMarkdown } from './render-markdown'
 
@@ -79,21 +82,85 @@ function useVersion(path: string) {
   return version
 }
 
+const ICONS = { text: TextIcon, list: ListIcon, number: NumberIcon, check: CheckIcon, date: DateIcon, other: TextIcon }
+const withoutLinks = (text: string) => text.replace(/!?\[\[(?:[^\]|\n]*\|)?([^\]\n]+)\]\]/g, '$1')
+
+function PropertyValue({ item: { key, type, value } }: { item: Property }) {
+  if (type === 'check') return <input type="checkbox" checked={value === true} readOnly tabIndex={-1} aria-label={key} />
+  if (type === 'other') return <span className="muted">Abra a nota para ver</span>
+  if (value === null || value === '' || (Array.isArray(value) && !value.length)) return <span className="muted">Vazio</span>
+  if (Array.isArray(value))
+    return (
+      <span className={key === 'tags' ? 'card-tags' : 'card-list'}>
+        {value.map((text, i) => (
+          <span key={i}>{withoutLinks(text)}</span>
+        ))}
+      </span>
+    )
+  return <span>{type === 'date' ? String(value).split('-').reverse().join('/') : withoutLinks(String(value))}</span>
+}
+
+/** A nota como no Obsidian: capa, nome, propriedades e texto. */
+function Note({ path, text }: { path: string; text: string }) {
+  const { preview } = useContext(ToolsContext)!
+  const name = fileTitle(path)
+  const { items, cover, html } = useMemo(() => {
+    const { items, body } = splitNote(text)
+    // Um título igual ao nome da nota apareceria duas vezes.
+    const heading = /^\s*# +(.+?)[ \t]*(?:\r?\n|$)/.exec(body)
+    const rest = heading && plain(heading[1]) === plain(name) ? body.slice(heading[0].length) : body
+    return { items: items ?? [], cover: coverOf(items ?? []), html: renderMarkdown(rest) }
+  }, [text, name])
+  const url = cover && preview.imageUrl(cover.target)
+  const shown = items.filter((item) => item.key !== cover?.key)
+  return (
+    <div className="card-body">
+      {url && <img className="card-cover" src={url} alt="" draggable={false} />}
+      <h1 className="card-title" title="Dois cliques abrem a nota">
+        {name}
+      </h1>
+      {shown.length > 0 && (
+        <div className="card-props">
+          <strong>Propriedades</strong>
+          <dl>
+            {shown.map((item) => {
+              const Icon = item.key === 'tags' ? TagIcon : ICONS[item.type]
+              return (
+                <div key={item.key}>
+                  <dt>
+                    <Icon />
+                    <span className="ellipsis">{item.key}</span>
+                  </dt>
+                  <dd>
+                    <PropertyValue item={item} />
+                  </dd>
+                </div>
+              )
+            })}
+          </dl>
+        </div>
+      )}
+      <div dangerouslySetInnerHTML={{ __html: html }} />
+    </div>
+  )
+}
+
 function NoteContent({ path }: { path: string }) {
   const { readNote } = useContext(ActionsContext)!
   const version = useVersion(path)
-  const [html, setHtml] = useState('')
+  const [text, setText] = useState<string | null>('')
   useEffect(() => {
     let active = true
     readNote(path).then(
-      (text) => active && setHtml(renderMarkdown(text)),
-      () => active && setHtml('<p>Não foi possível ler este arquivo.</p>')
+      (text) => active && setText(text),
+      () => active && setText(null)
     )
     return () => {
       active = false
     }
   }, [readNote, path, version])
-  return <div className="card-body" dangerouslySetInnerHTML={{ __html: html }} />
+  if (text === null) return <div className="card-body">Não foi possível ler este arquivo.</div>
+  return <Note path={path} text={text} />
 }
 
 function CardEditor({ file }: { file: Editable }) {
@@ -158,13 +225,11 @@ function Content({ card, editing, missing }: { card: CanvasNode; editing: boolea
     return <img className="card-image" src={platform.assetUrl(card.file!)} alt={titleOf(card)} draggable={false} />
   if (!detailed && !editing) return <div className="card-far">{titleOf(card)}</div>
   if (card.type === 'file') {
+    if (isNote(card.file)) return editing ? <NoteEditor path={card.file!} /> : <NoteContent path={card.file!} />
     return (
-      <>
-        <div className="card-title ellipsis" title="Dois cliques abrem o arquivo">
-          {titleOf(card)}
-        </div>
-        {isNote(card.file) && (editing ? <NoteEditor path={card.file!} /> : <NoteContent path={card.file!} />)}
-      </>
+      <div className="card-title card-file ellipsis" title="Dois cliques abrem o arquivo">
+        {titleOf(card)}
+      </div>
     )
   }
   if (card.type === 'text') return editing ? <TextEditor id={card.id} /> : <TextContent text={card.text ?? ''} />
@@ -185,12 +250,25 @@ function Frame({ id, selected, small }: { id: string; selected: boolean; small?:
   )
 }
 
+/** De longe não aparece: não daria para ler, e tomaria o clique do que está atrás. */
+function NameAbove({ name }: { name: string }) {
+  const detailed = useViewportStore((state) => state.transform[2] >= DETAIL_ZOOM)
+  return (
+    detailed && (
+      <div className="card-name card-title ellipsis" title="Dois cliques abrem a nota">
+        {name}
+      </div>
+    )
+  )
+}
+
 export const Card = memo(function Card({ id, selected, data: { card } }: NodeProps<CardNode>) {
   const live = useContext(LiveContext)
   const editing = live.editing === id
   const color = colorOf(card.color)
   return (
     <>
+      {isNote(card.file) && <NameAbove name={titleOf(card)} />}
       {/* A roda do mouse rola o texto de um cartão escolhido e move o quadro nos outros. */}
       <div className={selected && !editing ? 'card nowheel' : 'card'} style={color ? { borderColor: color } : undefined}>
         <Content card={card} editing={editing} missing={card.type === 'file' && live.missing.has(card.file ?? '')} />

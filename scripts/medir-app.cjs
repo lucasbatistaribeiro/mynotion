@@ -124,6 +124,8 @@ async function board(t) {
 }
 
 async function useBoard(t) {
+  // Sempre com o mesmo espaço, para as medidas valerem e o ponto de arrastar ser o do grupo.
+  await t.run(`document.querySelector('aside.right') && document.querySelector('[aria-label="Painel direito"]').click(); 0`)
   const s = Date.now()
   await t.open('Canvas de 500')
   await t.waitFor(`document.querySelectorAll('.card').length > 0`, 'canvas')

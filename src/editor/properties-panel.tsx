@@ -1,7 +1,9 @@
-import { Annotation, EditorState, type Extension, StateEffect, StateField, Transaction } from '@codemirror/state'
+import { Annotation, EditorState, Facet, type Extension, StateEffect, StateField, Transaction } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view'
 import { createRoot, type Root } from 'react-dom/client'
+import { type Cover, coverOf, setCover } from '../vault/cover'
 import { type Property, readProperties } from '../vault/properties'
+import { type Attach, pickFiles } from './attachments'
 import { frontmatterEnd } from './live-preview'
 import { Properties } from './Properties'
 
@@ -23,22 +25,28 @@ interface Panel {
 }
 
 const roots = new WeakMap<HTMLElement, Root>()
-type LoadTags = () => Promise<string[]>
-let loadTags: LoadTags = async () => []
+interface Options {
+  tags(): Promise<string[]>
+  /** Endereço de uma imagem do cofre, ou null se ela não existir. */
+  imageUrl(target: string): string | null
+  attach: Attach
+}
+const options = Facet.define<Options, Options>({ combine: ([first]) => first })
 
 class PanelWidget extends WidgetType {
   constructor(
     readonly yaml: string,
     readonly items: Property[],
-    readonly adding: boolean
+    readonly adding: boolean,
+    readonly cover: (Cover & { url: string | null }) | null
   ) {
     super()
   }
   eq(other: PanelWidget) {
-    return other.yaml === this.yaml && other.adding === this.adding
+    return other.yaml === this.yaml && other.adding === this.adding && other.cover?.url === this.cover?.url
   }
   get estimatedHeight() {
-    return 80 + this.items.length * 32
+    return 80 + this.items.length * 32 + (this.cover ? 220 : 0)
   }
   toDOM(view: EditorView) {
     const box = document.createElement('div')
@@ -54,6 +62,8 @@ class PanelWidget extends WidgetType {
       <Properties
         items={this.items}
         adding={this.adding}
+        cover={this.cover}
+        chooseCover={() => chooseCover(view)}
         edit={(change) => editYaml(view, change)}
         stopAdding={() => {
           view.dispatch({ effects: setAdding.of(false) })
@@ -64,7 +74,7 @@ class PanelWidget extends WidgetType {
           view.focus()
         }}
         onLayout={() => view.requestMeasure()}
-        loadTags={() => loadTags()}
+        loadTags={() => view.state.facet(options).tags()}
       />
     )
     return true
@@ -117,7 +127,8 @@ const decorate = (value: Omit<Panel, 'decorations'>, state: EditorState): Panel 
     const { end, items, raw, adding, yaml } = value
     let decorations = Decoration.none
     if (items && !raw && (end || adding)) {
-      const widget = new PanelWidget(yaml, items, adding)
+      const cover = coverOf(items)
+      const widget = new PanelWidget(yaml, items, adding, cover && { ...cover, url: state.facet(options).imageUrl(cover.target) })
       decorations = Decoration.set(end ? Decoration.replace({ widget, block: true }).range(0, end) : Decoration.widget({ widget, block: true, side: -1 }).range(0))
     } else if (end && !items && !raw) {
       decorations = Decoration.set(Decoration.widget({ widget: new WarningWidget(), block: true, side: -1 }).range(0))
@@ -189,9 +200,19 @@ const guard = EditorState.transactionFilter.of((tr: Transaction) => {
   return [tr, { selection: { anchor: Math.max(anchor, body), head: Math.max(head, body) }, sequential: true }]
 })
 
-export function propertiesPanel(tags: LoadTags): Extension {
-  loadTags = tags
-  return [panel, guard]
+export const propertiesPanel = (given: Options): Extension => [options.of(given), panel, guard]
+
+/** Escolhe uma imagem do computador, que é copiada para os anexos e vira a capa. */
+export function chooseCover(view: EditorView) {
+  if (!view.state.field(panel).items) return
+  pickFiles(async ([file]) => {
+    if (!file || !/\.(png|jpe?g|gif|webp|svg)$/i.test(file.name)) return
+    const link = await view.state.facet(options).attach(file)
+    // A nota pode ter sido fechada enquanto isso. A imagem continua na pasta de anexos.
+    if (!link || !view.dom.isConnected) return
+    editYaml(view, (yaml) => setCover(yaml, link.replace(/^!/, '')))
+    view.scrollDOM.scrollTop = 0
+  }, true)
 }
 
 /** Uma nota que termina no --- precisa de uma linha para escrever. Ela só vai para o arquivo com a primeira edição. */

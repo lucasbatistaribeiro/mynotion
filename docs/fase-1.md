@@ -60,6 +60,7 @@ Para criar um cofre, por enquanto, crie uma pasta vazia na janela de "Abrir past
 - **Links:** `[[` sugere notas e canvas, e `![[` também sugere imagens. `[[Nota#` sugere os títulos dela. Clicar nesse link leva ao título.
 - **Tags:** `#` e uma letra sugerem as tags do cofre.
 - **Botão `+`:** aparece à esquerda da linha com o mouse ou o cursor. Clique para adicionar um bloco abaixo, ou `Alt`+clique para adicionar acima. Abre a mesma lista do menu `/`. Se você desistir com `Esc`, sobra só a linha vazia. Tabelas, códigos, citações e itens de lista não são cortados ao meio. Nos cartões do canvas, use o `/`.
+- **Capa da página:** adicione pelo menu `⋮` da nota, pelo menu `/` ou ao passar o mouse em Propriedades. A imagem vai para a pasta de anexos e o link fica na propriedade `capa`. Notas que já usam `cover` ou `banner` também funcionam. Imagens da internet não são carregadas.
 - **Imagens e arquivos:** cole, arraste ou escolha pelo menu `/`. Uma cópia vai para a pasta de anexos e o link entra no texto. Nomes repetidos ganham um número. O limite é de 200 MB por arquivo.
 - **Formatação:** `Ctrl+B` para negrito e `Ctrl+I` para itálico.
 - **Rodapé:** palavras, caracteres e links inversos.
@@ -75,6 +76,7 @@ A pasta de anexos começa como `Anexos/` e muda nas [configurações](#configura
 
 ## Canvas
 
+- **Cartões de nota:** mostram a capa, o nome, as propriedades e o começo do texto. O nome também fica acima do cartão.
 - **Cartões de texto:** dois cliques no quadro, ou pela barra de baixo. O texto usa o mesmo editor das notas, com menu `/` e sugestões.
 - **Cartões de nota:** pela barra, pelo botão direito ou arrastando da árvore. Dois cliques editam o próprio arquivo da nota. Dois cliques no título abrem a nota.
 - **Imagens e arquivos:** arraste do computador, cole ou escolha pela barra. Uma cópia vai para a pasta de anexos.

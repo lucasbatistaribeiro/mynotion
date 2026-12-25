@@ -349,6 +349,14 @@ export function App() {
     'line',
     { label: 'Excluir', run: () => trash(item), danger: true }
   ]
+  /** Só no menu da nota aberta. */
+  const pageMenu: MenuState['items'] = /\.md$/i.test(path ?? '')
+    ? [
+        { label: 'Adicionar ou trocar a capa', run: () => editor.current?.addCover() },
+        { label: 'Adicionar propriedade', run: () => editor.current?.addProperty() },
+        'line'
+      ]
+    : []
   const treeMenu = (event: React.MouseEvent, item: TreeItem | null) => {
     event.preventDefault()
     event.stopPropagation()
@@ -408,7 +416,10 @@ export function App() {
           { label: 'Mover para…', run: () => setMoving(openItem) },
           { label: 'Duplicar', run: () => void run(async () => void (await platform.duplicate(openItem.path))) },
           ...(/\.md$/i.test(openItem.path)
-            ? [{ label: 'Adicionar propriedade', shortcut: 'Ctrl+;', run: () => editor.current?.addProperty() }]
+            ? [
+                { label: 'Adicionar propriedade', shortcut: 'Ctrl+;', run: () => editor.current?.addProperty() },
+                { label: 'Adicionar ou trocar a capa', run: () => editor.current?.addCover() }
+              ]
             : []),
           { label: 'Mostrar na árvore', run: () => showInTree(openItem.path) },
           { label: 'Mostrar na pasta', run: () => void run(() => platform.showInFolder(openItem.path)) },
@@ -740,7 +751,7 @@ export function App() {
                 title="Mais opções"
                 aria-label="Mais opções"
                 aria-haspopup="menu"
-                onClick={(event) => setMenu({ ...below(event), items: itemMenu({ path: path, folder: false }, editTitle) })}
+                onClick={(event) => setMenu({ ...below(event), items: [...pageMenu, ...itemMenu({ path, folder: false }, editTitle)] })}
               >
                 <MoreIcon />
               </button>

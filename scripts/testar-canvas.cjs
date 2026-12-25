@@ -271,6 +271,17 @@ async function main() {
   key('Delete')
   check('remover um cartão tira as setas dele', await file('Mapa.canvas', (d) => !find(d, 'fora') && !d.edges.some((e) => e.fromNode === 'fora')), read('Mapa.canvas'))
 
+  // Propriedades e capa no cartão
+  await canvas('Ficha')
+  await waitFor(`document.querySelector('.card-props')`, 'propriedades no cartão')
+  const rows = await run(`[...document.querySelectorAll('.card-props dl > div')].map((d) => d.querySelector('dt').textContent + '=' + (d.querySelector('input') ? d.querySelector('input').checked : [...d.querySelectorAll('dd span:not(:has(span))')].map((s) => s.textContent).join('+'))).join()`)
+  check('o cartão mostra as propriedades', rows === 'nascimento=17/06/1907,viva=true,livro=Livro,vazia=Vazio,estilos=Um+Dois,tags=design', rows)
+  check('a capa fica acima do nome', await soon(() => run(`(() => { const c = document.querySelector('.card-cover'), h = document.querySelector('.card-body h1'); return c?.naturalWidth === 1 && c.getBoundingClientRect().bottom <= h.getBoundingClientRect().top && h.textContent === 'Ficha' })()`)))
+  check('o título igual ao nome não se repete', (await run(`document.querySelectorAll('.card-body h1').length`)) === 1 && (await t.text('.card-body')).includes('corpo'))
+  check('o nome aparece acima do cartão', await run(`document.querySelector('.card-name').getBoundingClientRect().bottom <= document.querySelector('.card').getBoundingClientRect().top + 1`))
+  writeFileSync(join(vault, 'Ficha.md'), '---\na: [\n---\ntexto simples\n')
+  check('propriedades com erro não escondem o texto', await soon(() => run(`document.querySelector('.card-body').textContent.trim() === 'Fichatexto simples'`)), await t.text('.card-body'))
+
   // Cartões de nota
   await canvas('Notas')
   const before = read('Notas.canvas')

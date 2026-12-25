@@ -237,6 +237,37 @@ async function main() {
   const refused = await run(`Promise.all(['../fora.png', 'a/b.png', '..', ''].map((n) => window.mynotion.attach(n, new ArrayBuffer(1)).then(() => n, () => null))).then((r) => r.filter((x) => x !== null).join('|'))`)
   check('anexos não saem da pasta', refused === '' && !existsSync(join(vault, '../fora.png')), refused)
 
+  // Capa da página
+  const chooseImage = async (name, action) => {
+    // No lugar da janela do sistema.
+    await run(`(() => { const old = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () {
+      HTMLInputElement.prototype.click = old
+      const data = new DataTransfer(); data.items.add(new File([Uint8Array.from(atob(${q(png)}), (c) => c.charCodeAt(0))], ${q(name)}))
+      this.files = data.files; this.onchange() } })()`)
+    await action()
+  }
+  const cover = (code) => soon(() => run(`(() => { const c = document.querySelector('.cover'); return ${code} })()`))
+  await open('Capa')
+  await body()
+  await chooseImage('praia.png', () => slash('/capa'))
+  await fileIs('a capa vira uma propriedade da nota', 'Capa.md', '---\ncapa: "[[praia.png]]"\n---\ntexto\n')
+  check('e aparece no topo, na largura toda', await cover(`c?.querySelector('img')?.naturalWidth === 1 && Math.abs(c.getBoundingClientRect().width - document.querySelector('.cm-scroller').clientWidth) < 2 && document.querySelector('.cm-scroller').scrollWidth <= document.querySelector('.cm-scroller').clientWidth`))
+  await chooseImage('serra.png', () => click('Trocar capa'))
+  await fileIs('dá para trocar', 'Capa.md', '---\ncapa: "[[serra.png]]"\n---\ntexto\n')
+  await run(`window.mynotion.move('Anexos/serra.png', 'Anexos/monte.png')`)
+  await fileIs('renomear a imagem corrige a capa', 'Capa.md', '---\ncapa: "[[monte.png]]"\n---\ntexto\n')
+  check('e ela continua na tela', await cover(`c?.querySelector('img')?.src.endsWith('monte.png')`))
+  await click('Remover capa')
+  await fileIs('e remover', 'Capa.md', 'texto\n')
+  check('a capa some da página', await cover(`!c`))
+  await run(`document.querySelector('[aria-label="Mais opções"]').click()`)
+  await chooseImage('lago.png', () => click('Adicionar ou trocar a capa'))
+  await fileIs('também pelo menu da nota', 'Capa.md', '---\ncapa: "[[lago.png]]"\n---\ntexto\n')
+  await open('Capa antiga')
+  await run(`document.querySelector('[aria-label="Mais opções"]').click()`)
+  await chooseImage('rio.png', () => click('Adicionar ou trocar a capa'))
+  check('uma nota com banner continua com o nome dela', await soon(() => read('Capa antiga.md').includes('Banner: "[[rio.png]]"') && read('Capa antiga.md').includes('ano: 2020 # nota')), q(read('Capa antiga.md')))
+
   // Botão + ao lado da linha
   const plus = () => run(`(() => { const b = document.querySelector('.add-block'); if (!b || b.hidden) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, right: r.right } })()`)
   const lineBox = (text) => run(`(() => { const l = [...document.querySelectorAll('.cm-line')].find((l) => l.textContent.includes(${q(text)})); if (!l) return null; const r = l.getBoundingClientRect(); return { x: r.x + 60, y: r.y + r.height / 2, left: r.x, top: r.top, bottom: r.bottom } })()`)
