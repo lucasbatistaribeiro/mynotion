@@ -56,6 +56,7 @@ Os motivos de cada escolha estão em [docs/arquitetura.md](docs/arquitetura.md).
 | [Arquitetura](docs/arquitetura.md) | Stack, formato dos arquivos, sincronização, servidor e riscos |
 | [Fase 0](docs/fase-0.md) | Resultados dos testes técnicos |
 | [Fase 1](docs/fase-1.md) | Andamento do cofre local no Windows |
+| [Releases](docs/releases.md) | Como publicar uma versão e o modelo da descrição |
 | [Sitemap](docs/sitemap.md) | Telas, painéis, abas, canvas e atalhos |
 | [Jornadas](docs/jornadas.md) | Fluxograma de cada jornada do usuário |
 
