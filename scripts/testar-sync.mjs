@@ -329,6 +329,66 @@ const tests = {
     await sameEverywhere('trocar os nomes de duas notas não cria cópias', [cel, pc], () => cel.names().join() === 'A.md,B.md,C.md' && cel.read('A.md') === 'b\n')
   },
 
+  async 'arquivos parecidos'() {
+    const [pc, cel] = await vault()
+    // Mesmo tamanho e mesma data, como em arquivos gravados no mesmo instante.
+    const date = new Date(Date.now() - 60_000)
+    for (const name of ['A.md', 'B.md']) {
+      pc.write(name, `texto ${name[0]}\n`)
+      utimesSync(pc.path(name), date, date)
+    }
+    await settle([pc, cel])
+    pc.rename('A.md', 'C.md')
+    pc.rename('B.md', 'A.md')
+    await sameEverywhere('trocar nomes entre arquivos com o mesmo tamanho e a mesma data', [pc, cel], () => {
+      const files = cel.files()
+      return files['A.md'] === 'texto B\n' && files['C.md'] === 'texto A\n' && !files['B.md']
+    })
+  },
+
+  async 'cópias com o mesmo nome'() {
+    const [pc, cel] = await vault()
+    const date = new Date(2026, 0, 2, 3, 4)
+    for (let n = 0; n < 8; n++) {
+      pc.write(`Nota ${n}.md`, 'do pc\n')
+      pc.write(`Nota ${n} (conflito 2026-01-02 0304).md`, `cópia ${n}\n`)
+      cel.write(`Nota ${n}.md`, `do celular ${n}\n`)
+      utimesSync(cel.path(`Nota ${n}.md`), date, date)
+    }
+    // Se um arquivo muda de nome durante a gravação de outro, os dois podem escolher o mesmo lugar.
+    let writing = 0
+    let crossed = 0
+    const { replace, moveFile } = Object.getPrototypeOf(cel.engine)
+    cel.engine.replace = async function (...args) {
+      writing++
+      await replace.apply(this, args).finally(() => writing--)
+    }
+    cel.engine.moveFile = async function (...args) {
+      if (writing) crossed++
+      await moveFile.apply(this, args)
+    }
+    await sameEverywhere('uma cópia de conflito não é gravada por cima de outra que está chegando', [pc, cel], () => {
+      const texts = Object.values(cel.files())
+      return !crossed && texts.length === 24 && new Set(texts).size === 17
+    })
+  },
+
+  async 'apagado durante o envio'() {
+    const [pc, cel] = await vault()
+    pc.write('Nota.md', 'um\n')
+    await settle([pc, cel])
+    pc.write('Nota.md', 'um\neditado aqui\n')
+    cel.remove('Nota.md')
+    // O outro aparelho apaga depois de este receber as mudanças e antes de enviar as dele.
+    const push = pc.engine.push.bind(pc.engine)
+    pc.engine.push = async (...args) => {
+      pc.engine.push = push
+      await cel.sync()
+      return push(...args)
+    }
+    await sameEverywhere('apagar em um durante o envio do outro não perde a edição', [pc, cel], () => cel.read('Nota.md') === 'um\neditado aqui\n')
+  },
+
   async 'proteções'() {
     const [pc, cel] = await vault()
     for (let i = 0; i < 30; i++) pc.write(`${i}.md`, `nota ${i}\n`)
@@ -486,19 +546,16 @@ async function random(seed) {
   const tokens = (text) => text.match(/#\d+#/g) ?? []
   const log = []
   let token = 0
-  // RASTRO="#38#" mostra por onde um texto passou.
-  const trace = (what) => {
-    if (!process.env.RASTRO) return
-    const where = devices.map((d) => `${d.name}: ${Object.entries(d.files()).filter(([, t]) => t.includes(process.env.RASTRO)).map(([n]) => n)}`)
-    console.log(what, '|', where.join(' | '))
-  }
+  // Os arquivos depois de cada passo, para mostrar por onde passou um texto perdido.
+  const history = []
+  const trace = (what) => history.push({ what, files: devices.map((d) => d.files()) })
   for (let step = 0; step < 120; step++) {
     const device = devices[next(3)]
     const names = device.names()
     const name = names[next(names.length)]
     const folder = ['', 'P/', 'Q/'][next(3)]
     const action = next(10)
-    trace(log.at(-1))
+    trace(log.at(-1) ?? 'início')
     log.push(`${step} ${device.name} ${action} ${name}`)
     if (action < 2 || !name) {
       const mark = `#${++token}#`
@@ -535,6 +592,14 @@ async function random(seed) {
   const lost = [...written].filter((mark) => !kept.has(mark) && !removed.has(mark))
   const ok = quiet && !different.length && !lost.length
   if (!ok) console.log(`semente ${seed}`, { quiet, different, lost, names: devices.map((d) => d.names()) }, log.join('\n'))
+  for (const mark of lost) {
+    let before = ''
+    for (const { what, files } of history) {
+      const where = files.map((all, i) => `${devices[i].name}: ${Object.keys(all).filter((name) => all[name].includes(mark))}`).join(' | ')
+      if (where !== before) console.log(`${mark} ${what} → ${where}`)
+      before = where
+    }
+  }
   return { ok, written: written.size }
 }
 

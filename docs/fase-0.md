@@ -59,14 +59,17 @@ O comando `npm run test:sync` confere:
 - encerrar o processo à força no meio do trabalho;
 - cada caso da [tabela de conflitos](arquitetura.md#conflitos) e as [proteções](arquitetura.md#proteções);
 - o app aberto recebendo e enviando mudanças em tempo real;
-- sequências aleatórias em 3 aparelhos com quedas de rede: no fim, todos ficam iguais e nenhum texto some.
+- sequências aleatórias em 3 aparelhos com quedas de rede: no fim, todos ficam iguais e nenhum texto some;
+- arquivos com o mesmo tamanho e a mesma data que trocam de nome;
+- uma nota apagada em um aparelho enquanto o outro envia a edição dela;
+- cópias de conflito que receberiam o nome de um arquivo que está chegando.
 
 O teste aleatório encontrou uma perda de texto, já corrigida: um conflito numa nota que já era cópia de conflito podia sobrescrever a própria nota.
 
 | Ação, com o cofre de 10 mil notas | Medido |
 |---|---|
 | Primeiro envio | 9 s |
-| Primeira cópia em outro aparelho | 34 s |
+| Primeira cópia em outro aparelho | 37 s |
 | Conferir sem mudanças | 0,4 s |
 | Enviar uma nota editada | 0,5 s |
 | Enviar 100 notas editadas | 0,8 s |

@@ -14,9 +14,9 @@ export interface Row {
   /** Hash e conteúdo da última versão em comum com o servidor. */
   hash: string
   base: Buffer | null
-  /** Tamanho e data do arquivo no disco quando ele tinha esse hash. */
+  /** Tamanho e data de alteração (ctime) do arquivo no disco quando ele tinha esse hash. */
   size: number
-  mtime: number
+  ctime: number
   /** Versão enviada que ainda pode não ter sido confirmada. */
   sentHash: string
   sentBase: Buffer | null
@@ -25,7 +25,7 @@ export interface Row {
 /** Windows e Android tratam maiúsculas e acentos de formas diferentes. A comparação ignora isso. */
 export const keyOf = (path: string) => path.normalize('NFC').toLowerCase()
 
-const COLUMNS = 'id, path, remotePath, rev, hash, base, size, mtime, sentHash, sentBase'
+const COLUMNS = 'id, path, remotePath, rev, hash, base, size, ctime, sentHash, sentBase'
 const LIGHT = COLUMNS.replace('base,', 'NULL AS base,').replace('sentBase', 'NULL AS sentBase')
 
 export class SyncState {
@@ -40,11 +40,13 @@ export class SyncState {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS files (
         id TEXT PRIMARY KEY, key TEXT UNIQUE NOT NULL, path TEXT NOT NULL, remotePath TEXT NOT NULL,
-        rev TEXT NOT NULL, hash TEXT NOT NULL, base BLOB, size INTEGER NOT NULL, mtime REAL NOT NULL,
+        rev TEXT NOT NULL, hash TEXT NOT NULL, base BLOB, size INTEGER NOT NULL, ctime REAL NOT NULL,
         sentHash TEXT NOT NULL, sentBase BLOB
       );
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `)
+    // Antes guardava a data de modificação. Com o valor antigo, cada arquivo é lido de novo uma vez.
+    if ((this.db.pragma('table_info(files)') as { name: string }[]).some(({ name }) => name === 'mtime')) this.db.exec('ALTER TABLE files RENAME COLUMN mtime TO ctime')
   }
 
   private prepare(sql: string) {
@@ -77,9 +79,9 @@ export class SyncState {
   save(row: Row) {
     this
       .prepare(
-        `INSERT INTO files (${COLUMNS}, key) VALUES (@id, @path, @remotePath, @rev, @hash, @base, @size, @mtime, @sentHash, @sentBase, @key)
+        `INSERT INTO files (${COLUMNS}, key) VALUES (@id, @path, @remotePath, @rev, @hash, @base, @size, @ctime, @sentHash, @sentBase, @key)
          ON CONFLICT (id) DO UPDATE SET path = @path, remotePath = @remotePath, rev = @rev, hash = @hash, base = @base,
-           size = @size, mtime = @mtime, sentHash = @sentHash, sentBase = @sentBase, key = @key`
+           size = @size, ctime = @ctime, sentHash = @sentHash, sentBase = @sentBase, key = @key`
       )
       .run({ ...row, key: keyOf(row.path) })
   }
@@ -89,8 +91,8 @@ export class SyncState {
   }
 
   /** O arquivo foi tocado, mas o conteúdo é o mesmo. */
-  touch(id: string, size: number, mtime: number) {
-    this.prepare('UPDATE files SET size = ?, mtime = ? WHERE id = ?').run(size, mtime, id)
+  touch(id: string, size: number, ctime: number) {
+    this.prepare('UPDATE files SET size = ?, ctime = ? WHERE id = ?').run(size, ctime, id)
   }
 
   remove(id: string) {
