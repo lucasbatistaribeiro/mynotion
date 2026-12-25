@@ -1,8 +1,8 @@
 # Visão geral do produto
 
-**mynotion** é um app pessoal de notas para **Windows** e **Android** que funciona como o Obsidian: as notas são arquivos Markdown dentro de **cofres**, que podem ficar só no aparelho ou sincronizar por um servidor próprio. Também tem **canvas**, um quadro infinito para organizar notas, textos e imagens.
+**mynotion** é um app pessoal de notas para **Windows** que funciona como o Obsidian: as notas são arquivos Markdown dentro de **cofres**, que podem ficar só no aparelho ou sincronizar por um servidor próprio. Também tem **canvas**, um quadro infinito para organizar notas, textos e imagens. O app para **Android** fica para depois do MVP.
 
-> **Status:** fase 0. Este documento descreve o produto que vamos construir. Por enquanto existe só um [protótipo no Windows](fase-0.md).
+> **Status:** fase 0 concluída. Este documento descreve o produto que vamos construir. Por enquanto existe só um [protótipo no Windows](fase-0.md).
 
 ## Objetivo
 
@@ -56,7 +56,6 @@ Ter um app de notas próprio, para uma única pessoa, que:
 - Editar um cartão de nota altera o arquivo original
 - Setas entre cartões, com texto e cor
 - Grupos para organizar cartões
-- No Android: ver, mover cartões e editar textos
 
 ### Busca, lixeira e sincronização
 - Busca rápida por nome e busca no texto do cofre
@@ -66,6 +65,7 @@ Ter um app de notas próprio, para uma única pessoa, que:
 
 ## Fora do MVP
 
+- App para Android, adiado para depois do MVP
 - Login e várias contas
 - Colaboração com outras pessoas
 - Plugins, inclusive os da comunidade do Obsidian
@@ -75,11 +75,12 @@ Ter um app de notas próprio, para uma única pessoa, que:
 
 | Fase | Entrega | Principais itens |
 |---|---|---|
-| 0 | Testes técnicos | Editor com formatação ao vivo, índice em SQLite com cofre grande, canvas, acesso a pastas no Android e ida e volta de um arquivo pela sincronização |
+| 0 | Testes técnicos | Editor com formatação ao vivo, índice em SQLite com cofre grande, canvas e ida e volta de um arquivo pela sincronização. **Concluída** |
 | 1 | MVP: cofre local no Windows | Cofres, interface, editor, propriedades, links, busca, lixeira e canvas |
-| 2 | MVP: nuvem e Android | Servidor na VPS, cofres na nuvem, conflitos e app Android |
-| 3 | Organização | Grafo de links, nota do dia, modelos, favoritos, tabelas a partir das propriedades e canvas completo no Android |
+| 2 | MVP: nuvem | Servidor na VPS, cofres na nuvem entre computadores e telas de conflito |
+| 3 | Organização | Grafo de links, nota do dia, modelos, favoritos, tabelas a partir das propriedades |
 | 4 | Extras | Histórico de versões, criptografia dos cofres na nuvem, exportar para PDF e publicar uma nota na web |
+| Sem data | App Android | Testes de acesso a pastas, teclado e SQLite no celular. Depois, o app com as mesmas notas e um canvas simplificado |
 
 A fase 0 vem antes porque o resultado dela pode mudar a [arquitetura](arquitetura.md#riscos-e-testes-da-fase-0).
 

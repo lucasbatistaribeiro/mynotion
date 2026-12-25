@@ -101,6 +101,8 @@ O status da sincronização só aparece em cofres na nuvem.
 
 ## Diferenças no Android
 
+O app para Android fica para depois do MVP. Este é o plano.
+
 | | Windows | Android |
 |---|---|---|
 | Painéis | Fixos, com largura ajustável | Gavetas abertas pelo botão ou pelo gesto a partir da borda |

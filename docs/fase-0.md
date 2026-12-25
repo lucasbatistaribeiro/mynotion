@@ -1,6 +1,6 @@
 # Fase 0: resultados dos testes
 
-Os testes no Windows e os de sincronização foram feitos em 24/12/2026. Os de Android ainda não começaram.
+Os testes no Windows e os de sincronização foram feitos em 24/12/2026. A fase 0 está concluída. O Android foi adiado para depois do MVP, então os testes dele não foram feitos.
 
 **Conclusão no Windows:** a stack atende às metas. Não é preciso escrever a indexação em Rust.
 
@@ -91,7 +91,7 @@ Cada teste inicia um servidor com senha aleatória, acessível só neste computa
 - **Arquivos que não são UTF-8** não são abertos, para não serem corrompidos.
 - **Canvas:** rolar move o quadro, e `Ctrl` + rolar muda o zoom.
 
-## O que falta na fase 0
+## Adiado: Android
 
 | Teste | Do que precisa |
 |---|---|

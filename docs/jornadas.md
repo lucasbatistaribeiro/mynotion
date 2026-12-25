@@ -1,6 +1,6 @@
 # Jornadas do usuário
 
-Cada jornada tem um fluxograma e as regras que valem para ela. As jornadas são iguais no Windows e no Android, salvo quando indicado.
+Cada jornada tem um fluxograma e as regras que valem para ela. O MVP é só para Windows. As observações sobre Android valem para o app que vem depois.
 
 Toda edição é gravada primeiro no arquivo do aparelho. Nos cofres na nuvem, a [jornada 8](#8-sincronizar-e-resolver-conflitos) acontece em seguida.
 
@@ -216,7 +216,7 @@ flowchart TD
 
 - Se a nota de um cartão não existe mais, o cartão mostra o caminho e a opção de escolher outra nota.
 - Desfazer vale para o canvas. O texto de um cartão de nota tem o histórico do próprio editor.
-- No Android, o MVP permite ver, mover cartões e editar textos. O resto entra na fase 3.
+- No Android, a primeira versão vai permitir ver, mover cartões e editar textos.
 
 ## 8. Sincronizar e resolver conflitos
 

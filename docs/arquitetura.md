@@ -1,6 +1,6 @@
 # Arquitetura
 
-> **Status:** proposta em teste. Os riscos no Windows e na sincronização já foram testados num protótipo ([resultados](fase-0.md)). Faltam os de Android.
+> **Status:** proposta em teste. Os riscos no Windows e na sincronização já foram testados num protótipo ([resultados](fase-0.md)). O Android ficou para depois do MVP, e os riscos dele ainda não foram testados. As partes sobre Android neste documento são um plano.
 
 ## Princípios
 
@@ -17,7 +17,7 @@
 |---|---|---|
 | Front-end | React, TypeScript, Vite | Interface e lógica, compartilhadas pelos dois apps |
 | App Windows | Electron | Empacota o front-end e dá acesso a arquivos, senhas e janelas |
-| App Android | Capacitor | Faz o mesmo papel no celular |
+| App Android, depois do MVP | Capacitor | Faz o mesmo papel no celular |
 | UI | Tailwind CSS, shadcn/ui, lucide-react | Componentes e ícones |
 | Editor | CodeMirror 6 | Edição de Markdown com formatação ao vivo |
 | Canvas | React Flow (`@xyflow/react`) | Zoom, cartões, setas e seleção |
@@ -302,7 +302,7 @@ Sincronização não substitui backup: uma exclusão também sincroniza. A lixei
 
 ## Riscos e testes da fase 0
 
-Os testes de editor, indexação, nota grande, canvas e sincronização já passaram no Windows. Veja os [resultados](fase-0.md).
+Os testes de editor, indexação, nota grande, canvas e sincronização já passaram no Windows. Os de Android só serão feitos quando o app para celular entrar no plano. Veja os [resultados](fase-0.md).
 
 | Risco | Teste | Alternativa |
 |---|---|---|
