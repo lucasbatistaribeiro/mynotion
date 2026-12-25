@@ -139,7 +139,9 @@ async function sizeOf(path: string) {
 
 const HELP: [string, string][] = [
   ['Criar um cartão de texto', 'Dois cliques no quadro'],
-  ['Editar um cartão, um grupo ou uma seta', 'Dois cliques, ou Enter'],
+  ['Abrir uma nota em outra aba', 'Dois cliques no cartão'],
+  ['Editar uma nota no cartão', 'Enter'],
+  ['Editar um texto, um grupo ou uma seta', 'Dois cliques, ou Enter'],
   ['Terminar de editar', 'Esc, ou clique fora'],
   ['Ligar cartões', 'Arraste da borda de um cartão até outro, ou até o vazio'],
   ['Escolher vários', 'Arraste no vazio, ou Shift + clique'],
@@ -534,15 +536,16 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     } else if (card.type === 'group') {
       if (target.closest('.group > span')) edit(card.id)
       else addText(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }))
-    } else openOrEdit(card, !!target.closest('.card-title'))
+    } else openOrEdit(card, true)
   }
+  /** Uma nota abre em outra aba com dois cliques. Com Enter, é editada no cartão. */
   const openOrEdit = (card: CanvasNode, open = false) => {
     const path = card.file ?? ''
     if (card.type === 'text') edit(card.id)
     else if (card.type === 'link') /^https?:\/\//i.test(card.url ?? '') && window.open(card.url)
     else if (card.type === 'file' && !live.missing.has(path)) {
       if (isNote(path) && !open) edit(card.id)
-      else if (/\.(md|canvas)$/i.test(path)) openFile(path)
+      else if (/\.(md|canvas)$/i.test(path)) openFile(path, true)
     }
   }
 

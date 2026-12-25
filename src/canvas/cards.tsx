@@ -116,7 +116,7 @@ function Note({ path, text }: { path: string; text: string }) {
   return (
     <div className="card-body">
       {url && <img className="card-cover" src={url} alt="" draggable={false} />}
-      <h1 className="card-title" title="Dois cliques abrem a nota">
+      <h1 className="card-title" title="Dois cliques abrem a nota em outra aba">
         {name}
       </h1>
       {shown.length > 0 && (
@@ -227,7 +227,7 @@ function Content({ card, editing, missing }: { card: CanvasNode; editing: boolea
   if (card.type === 'file') {
     if (isNote(card.file)) return editing ? <NoteEditor path={card.file!} /> : <NoteContent path={card.file!} />
     return (
-      <div className="card-title card-file ellipsis" title="Dois cliques abrem o arquivo">
+      <div className="card-title card-file ellipsis" title="Dois cliques abrem o arquivo em outra aba">
         {titleOf(card)}
       </div>
     )
@@ -255,7 +255,7 @@ function NameAbove({ name }: { name: string }) {
   const detailed = useViewportStore((state) => state.transform[2] >= DETAIL_ZOOM)
   return (
     detailed && (
-      <div className="card-name card-title ellipsis" title="Dois cliques abrem a nota">
+      <div className="card-name card-title ellipsis" title="Dois cliques abrem a nota em outra aba">
         {name}
       </div>
     )
