@@ -224,6 +224,9 @@ aside { position: relative; min-width: 0; }
 aside.right { margin-top: 0; background: none; isolation: isolate; }
 aside.right::before, .shell > main::before { content: ''; position: absolute; z-index: -1; inset: var(--bar) 0 0; background: var(--side); border-radius: 14px; }
 .shell > main::before { background: var(--bg); }
+/* No canvas, o quadro tem a cor da moldura, e as barras de cima e de baixo ficam soltas sobre ele. */
+.shell > main:has(.canvas)::before { background: var(--board); }
+.shell > main:has(.canvas) > :is(header, footer) { background: var(--bg); border-radius: 14px; }
 aside.right .hint { margin: 6px 16px; }
 .splitter { position: absolute; z-index: 6; top: 0; bottom: 0; width: 6px; cursor: col-resize; touch-action: none; }
 .splitter.left { right: -7px; }
