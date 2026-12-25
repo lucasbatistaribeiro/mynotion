@@ -10,7 +10,7 @@ import { readText, resolveInVault, writeText } from './files'
 import type { IndexerMessage, IndexerRequest, Linking } from './indexer'
 import type { SyncMessage, SyncRequest } from './sync'
 import { forgetVault, isFolder, knownVaults, listVaults, rememberVault } from './vaults'
-import { createFile, createFolder, duplicate, listTrash, moveItem, moveToTrash, purge, restore } from './vault-files'
+import { attach, createFile, createFolder, duplicate, listTrash, moveItem, moveToTrash, purge, restore } from './vault-files'
 
 const IMAGES: Record<string, string> = {
   '.png': 'image/png',
@@ -231,6 +231,13 @@ function registerHandlers() {
     })
   )
   ipcMain.handle('file:create', (_, path: unknown) => change((root) => createFile(root, String(path))))
+  ipcMain.handle('file:attach', (_, name: unknown, data: unknown) =>
+    change(async (root) => {
+      const path = await attach(root, String(name), data)
+      vault?.indexer.postMessage({ type: 'paths', paths: [path] } satisfies IndexerRequest)
+      return path
+    })
+  )
   ipcMain.handle('folder:create', (_, parent: unknown) => change((root) => createFolder(root, String(parent))))
   ipcMain.handle('file:duplicate', (_, path: unknown) => change((root) => duplicate(root, String(path))))
   ipcMain.handle('item:move', (_, from: unknown, to: unknown) => change((root) => move(root, String(from), String(to))))

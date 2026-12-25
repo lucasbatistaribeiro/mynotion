@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('mynotion', {
   writeFile: (path: string, text: string, expectedHash: string) =>
     ipcRenderer.invoke('file:write', path, text, expectedHash),
   createFile: (path: string) => ipcRenderer.invoke('file:create', path),
+  attach: (name: string, data: ArrayBuffer) => ipcRenderer.invoke('file:attach', name, data),
   createFolder: (parent: string) => ipcRenderer.invoke('folder:create', parent),
   duplicate: (path: string) => ipcRenderer.invoke('file:duplicate', path),
   move: (from: string, to: string) => ipcRenderer.invoke('item:move', from, to),

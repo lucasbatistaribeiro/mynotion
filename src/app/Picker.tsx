@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import type { FileEntry } from '../platform'
+import { findPaths, toEntries } from '../vault/find'
 import { baseOf, folderOf, nameProblem, plain, titleOf } from '../vault/names'
 
 export interface Choice {
@@ -82,16 +83,6 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
 
 const SHOWN = 50
 
-/** Nota menor vem primeiro. null se não serve. */
-function score(name: string, path: string, query: string, terms: string[]): number | null {
-  if (name === query) return 0
-  if (name.startsWith(query)) return 1
-  if (name.includes(` ${query}`)) return 2
-  if (name.includes(query)) return 3
-  if (terms.every((term) => name.includes(term))) return 4
-  return terms.every((term) => path.includes(term)) ? 5 : null
-}
-
 interface QuickProps {
   files: FileEntry[]
   recent: string[]
@@ -102,31 +93,9 @@ interface QuickProps {
 
 export function QuickOpen({ files, recent, onOpen, onCreate, onClose }: QuickProps) {
   const [query, setQuery] = useState('')
-  const entries = useMemo(
-    () =>
-      files
-        .filter(({ path }) => /\.(md|canvas)$/i.test(path))
-        .map(({ path, mtime }) => ({ path, mtime, name: plain(titleOf(path)), full: plain(path) })),
-    [files]
-  )
+  const entries = useMemo(() => toEntries(files.filter(({ path }) => /\.(md|canvas)$/i.test(path))), [files])
   const text = query.trim()
-  const paths = useMemo(() => {
-    const wanted = plain(text)
-    if (!wanted) {
-      // Sem texto: as abertas por último e depois as alteradas por último.
-      const known = new Set(entries.map((entry) => entry.path))
-      const first = recent.filter((path) => known.has(path))
-      const rest = [...entries].sort((a, b) => b.mtime - a.mtime).map((entry) => entry.path)
-      return [...new Set([...first, ...rest])].slice(0, SHOWN)
-    }
-    const terms = wanted.split(/\s+/)
-    return entries
-      .map((entry) => ({ ...entry, score: score(entry.name, entry.full, wanted, terms) }))
-      .filter((entry) => entry.score !== null)
-      .sort((a, b) => a.score! - b.score! || a.name.length - b.name.length || (a.path < b.path ? -1 : 1))
-      .slice(0, SHOWN)
-      .map((entry) => entry.path)
-  }, [entries, recent, text])
+  const paths = useMemo(() => findPaths(entries, recent, text, SHOWN), [entries, recent, text])
 
   const choices: Choice[] = paths.map((path) => ({
     key: path,

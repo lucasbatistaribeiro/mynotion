@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { defaultKeymap, history, historyField, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
@@ -6,7 +6,11 @@ import { EditorState, type Extension, type StateEffect } from '@codemirror/state
 import { drawSelection, EditorView, keymap } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import type { OpenFile } from '../vault/open-file'
-import { livePreview, type PreviewOptions } from './live-preview'
+import { type Attach, attachments, chooseFiles } from './attachments'
+import { type Suggestions, suggestions } from './complete'
+import { toggleBold, toggleItalic } from './format'
+import { livePreview, type PreviewOptions, refresh } from './live-preview'
+import { propertiesPanel, startAdding, withBody } from './properties-panel'
 import { wikiLink } from './wiki-link'
 
 const style = HighlightStyle.define([
@@ -18,9 +22,11 @@ const style = HighlightStyle.define([
 ])
 
 export interface EditorHandle {
+  file: OpenFile
   text(): string
   /** Leva o cursor para uma posição e a põe no alto da tela. */
   goTo(pos: number): void
+  addProperty(): void
 }
 
 interface Memory {
@@ -31,57 +37,82 @@ interface Memory {
 /** Volta com cursor e desfazer. Se o arquivo mudou no disco, só com o cursor. */
 function restoreState(file: OpenFile, extensions: Extension): EditorState {
   const memory = file.memory.view as Memory | undefined
-  if (!memory) return EditorState.create({ doc: file.text, extensions })
-  if (file.dirty || memory.state.doc === file.text) return EditorState.fromJSON(memory.state, { extensions }, { history: historyField })
+  const text = withBody(file.text)
+  if (!memory) return EditorState.create({ doc: text, extensions })
+  if (file.dirty || memory.state.doc === text) return EditorState.fromJSON(memory.state, { extensions }, { history: historyField })
   const { main, ranges } = memory.state.selection
-  const text = file.text
   return EditorState.create({ doc: text, extensions, selection: { anchor: Math.min(ranges[main].head, text.length) } })
 }
 
 interface Props {
   file: OpenFile
   preview: PreviewOptions
+  suggest: Suggestions
+  attach: Attach
   onReady(handle: EditorHandle | null): void
   onEdit(): void
 }
 
-export function Editor({ file, preview, onReady, onEdit }: Props) {
+export function Editor({ file, preview, suggest, attach, onReady, onEdit }: Props) {
   const host = useRef<HTMLDivElement>(null)
-  const latest = useRef({ ...preview, onReady, onEdit })
-  latest.current = { ...preview, onReady, onEdit }
+  const current = useRef<EditorView | null>(null)
+  const latest = useRef({ ...preview, suggest, attach, onReady, onEdit })
+  latest.current = { ...preview, suggest, attach, onReady, onEdit }
 
   // Antes de a tela mudar, enquanto a rolagem ainda pode ser lida.
   useLayoutEffect(() => {
-    const view: EditorView = new EditorView({
+    const attachFile: Attach = (item) => latest.current.attach(item)
+    const state = restoreState(file, [
+      history(),
+      drawSelection(),
+      EditorView.lineWrapping,
+      EditorView.contentAttributes.of({ spellcheck: 'false', 'aria-label': 'Texto da nota' }),
+      // Antes dos atalhos padrão, que usam Tab e Ctrl+I para outras coisas.
+      suggestions(
+        {
+          paths: (text, embed) => latest.current.suggest.paths(text, embed),
+          linkTo: (path) => latest.current.suggest.linkTo(path),
+          headings: (target) => latest.current.suggest.headings(target),
+          tags: () => latest.current.suggest.tags()
+        },
+        { attach: (view) => chooseFiles(view, attachFile), addProperty: startAdding }
+      ),
+      keymap.of([
+        { key: 'Mod-b', run: toggleBold },
+        { key: 'Mod-i', run: toggleItalic }
+      ]),
+      keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+      markdown({ base: markdownLanguage, extensions: wikiLink }),
+      syntaxHighlighting(style),
+      propertiesPanel(() => latest.current.suggest.tags()),
+      attachments(attachFile),
+      livePreview({
+        imageUrl: (target) => latest.current.imageUrl(target),
+        linkExists: (target) => latest.current.linkExists(target),
+        openLink: (target, newTab) => latest.current.openLink(target, newTab)
+      }),
+      EditorView.updateListener.of((update) => {
+        if (!update.docChanged) return
+        file.edit(() => update.view.state.doc.toString())
+        latest.current.onEdit()
+      })
+    ])
+    const view = new EditorView({
       parent: host.current!,
       scrollTo: (file.memory.view as Memory | undefined)?.scroll,
-      state: restoreState(file, [
-          history(),
-          drawSelection(),
-          EditorView.lineWrapping,
-          EditorView.contentAttributes.of({ spellcheck: 'false', 'aria-label': 'Texto da nota' }),
-          keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
-          markdown({ base: markdownLanguage, extensions: wikiLink }),
-          syntaxHighlighting(style),
-          livePreview({
-            imageUrl: (target) => latest.current.imageUrl(target),
-            linkExists: (target) => latest.current.linkExists(target),
-            openLink: (target, newTab) => latest.current.openLink(target, newTab)
-          }),
-          EditorView.updateListener.of((update) => {
-            if (!update.docChanged) return
-            file.edit(() => view.state.doc.toString())
-            latest.current.onEdit()
-          })
-      ])
+      // Tira o cursor de dentro das propriedades, que o painel esconde.
+      state: state.update({ selection: state.selection }).state
     })
+    current.current = view
     latest.current.onReady({
+      file,
       text: () => view.state.doc.toString(),
       goTo(pos) {
         const anchor = Math.min(pos, view.state.doc.length)
         view.dispatch({ selection: { anchor }, effects: EditorView.scrollIntoView(anchor, { y: 'start' }) })
         view.focus()
-      }
+      },
+      addProperty: () => startAdding(view)
     })
     // Numa nota nova, o título é escrito primeiro.
     if (!document.activeElement?.closest('.name-input')) view.focus()
@@ -90,8 +121,10 @@ export function Editor({ file, preview, onReady, onEdit }: Props) {
       file.memory.view = { state: view.state.toJSON({ history: historyField }), scroll: view.scrollSnapshot() } satisfies Memory
       void file.flush()
       view.destroy()
+      current.current = null
     }
   }, [file])
+  useEffect(() => current.current?.dispatch({ effects: refresh.of(null) }), [preview])
 
   return <div className="editor" ref={host} />
 }

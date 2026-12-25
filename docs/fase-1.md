@@ -6,7 +6,7 @@ A meta é usar o app no dia a dia, só com cofres locais. Cada parte entra num P
 |---|---|---|
 | 1. Arquivos | Criar, renomear, mover, duplicar, excluir, lixeira e links atualizados | Pronta |
 | 2. Interface | Abas, painel direito, busca rápida, paleta de comandos e cofres recentes | Pronta |
-| 3. Editor | Propriedades, menu `/`, sugestões ao digitar `[[` e colar imagens | A fazer |
+| 3. Editor | Propriedades, menu `/`, sugestões ao digitar `[[` e colar imagens | Pronta |
 | 4. Canvas | Criar cartões, setas e grupos, desfazer e refazer | A fazer |
 | 5. Acabamento | Tema claro, configurações e instalador | A fazer |
 
@@ -51,3 +51,23 @@ O tempo maior aparece quando o índice ainda está ocupado com a mudança anteri
 - **Links inversos** agora distinguem notas com o mesmo nome em pastas diferentes.
 
 Para criar um cofre, por enquanto, crie uma pasta vazia na janela de "Abrir pasta".
+
+## Editor
+
+- **Propriedades:** aparecem num painel no topo da nota, que pode ser recolhido. Adicione com `Ctrl+;`, pelo menu `/` ou pelo menu da nota.
+- **Tipos:** texto, lista, número, caixa de seleção e data. As tags são uma lista chamada `tags`, com sugestões das que já existem.
+- **Menu `/`:** títulos, listas, tarefas, citação, tabela, código, linha divisória, link, imagem ou arquivo, propriedade e data de hoje.
+- **Links:** `[[` sugere notas e canvas, e `![[` também sugere imagens. `[[Nota#` sugere os títulos dela. Clicar nesse link leva ao título.
+- **Tags:** `#` e uma letra sugerem as tags do cofre.
+- **Imagens e arquivos:** cole, arraste ou escolha pelo menu `/`. Uma cópia vai para `Anexos/` e o link entra no texto. Nomes repetidos ganham um número. O limite é de 200 MB por arquivo.
+- **Formatação:** `Ctrl+B` para negrito e `Ctrl+I` para itálico.
+- **Rodapé:** palavras, caracteres e links inversos.
+
+### Como as propriedades são gravadas
+
+- Só a propriedade alterada é reescrita. O resto, com comentários e formatação, fica igual.
+- Um objeto dentro de outro só pode ser editado como texto.
+- Se o YAML tiver um erro, ele aparece como texto, com um aviso, e o app não o altera.
+- Com o painel na tela, apagar todo o texto da nota não apaga as propriedades.
+
+A pasta de anexos ainda é sempre `Anexos/`. A escolha dela entra na parte 5, com as configurações.

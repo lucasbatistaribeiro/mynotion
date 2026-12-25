@@ -47,6 +47,22 @@ export function createFile(root: string, path: string): Promise<string> {
   })
 }
 
+const ATTACHMENTS = 'Anexos'
+const MAX_ATTACHMENT = 200 * 1024 * 1024
+
+export function attach(root: string, name: string, data: unknown): Promise<string> {
+  if (!(data instanceof ArrayBuffer)) throw new Error('Arquivo inválido')
+  if (data.byteLength > MAX_ATTACHMENT) throw new Error('O arquivo passa de 200 MB. Copie-o direto para a pasta do cofre.')
+  // Estes caracteres são aceitos pelo Windows, mas quebrariam o link.
+  const safe = name.replace(/[#^[\]|]/g, '-').replace(/^\.+/, '')
+  const problem = nameProblem(safe)
+  if (problem) throw new Error(problem)
+  return firstFree(root, candidates(joinPath(ATTACHMENTS, safe)), async (file) => {
+    await mkdir(dirname(file), { recursive: true })
+    await writeFile(file, Buffer.from(data), { flag: 'wx' })
+  })
+}
+
 export const createFolder = (root: string, parent: string) =>
   firstFree(root, candidates(joinPath(parent, 'Nova pasta'), true), (file) => mkdir(file))
 

@@ -68,6 +68,25 @@ const interfaceFiles = {
 for (const [name, text] of Object.entries(interfaceFiles)) writeFileSync(join(tabsVault, name), text)
 writeFileSync(join(otherVault, 'Do outro.md'), 'outro cofre')
 
+// Cofre dos testes do editor.
+const editorVault = join(base, 'cofre-editor')
+mkdirSync(join(editorVault, 'Pasta'), { recursive: true })
+const editorFiles = {
+  'Props.md':
+    "---\n# topo\ntítulo:   'Uma nota'  # comentário\nnota: 7\nlida: false\nquando: 2026-01-31\ntags:\n- um\n- dois # segundo\n\n# do objeto\nobjeto:\n  a: 1\nlink: \"[[Outra]]\"\n---\n# Corpo\n",
+  'Quebrada.md': '---\na: [1\nb: 2\n---\ntexto\n',
+  'Grudada.md': '---\na: b\n---',
+  'Vazia.md': '',
+  'Escrita.md': '',
+  'Forma.md': '',
+  'Anexo.md': '',
+  'Água.md': '# Rio\n\n## Mar aberto\n#natureza\n',
+  'Água parada.md': '',
+  'Igual.md': '',
+  'Pasta/Igual.md': ''
+}
+for (const [name, text] of Object.entries(editorFiles)) writeFileSync(join(editorVault, name), text)
+
 /** Roda um teste no app e devolve o que ele escreveu. */
 const play = (script, env) =>
   new Promise((done) => {
@@ -81,6 +100,7 @@ const data = (name) => join(base, `dados-${name}`)
 const suites = {
   app: () => play('testar-app.cjs', { MYNOTION_COFRE: vault, MYNOTION_DADOS: data('app') }),
   arquivos: () => play('testar-arquivos.cjs', { MYNOTION_COFRE: organize, MYNOTION_DADOS: data('arquivos') }),
+  editor: () => play('testar-editor.cjs', { MYNOTION_COFRE: editorVault, MYNOTION_DADOS: data('editor') }),
   async interface() {
     const env = { MYNOTION_OUTRO: otherVault, MYNOTION_DADOS: data('interface') }
     const first = await play('testar-interface.cjs', { ...env, MYNOTION_COFRE: tabsVault })
