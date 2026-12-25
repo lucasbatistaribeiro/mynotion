@@ -332,7 +332,7 @@ export const Card = memo(function Card({ id, selected, data: { card } }: NodePro
     const size = textSize(card, box.current!)
     if (size.height !== card.height || (size.width ?? card.width) !== card.width) fit(id, size)
   }, [look, selected, editing, resizing, card, id, fit])
-  const style = look === 'sticky' ? { background: paperOf(card.color), ...letters(card) } : look === 'free' ? { color, ...letters(card) } : color ? { borderColor: color } : undefined
+  const style = look === 'sticky' ? { background: paperOf(card.color), ...letters(card) } : look === 'free' ? { color, ...letters(card) } : color ? { borderColor: color, borderWidth: 2 } : undefined
   return (
     <>
       {isNote(card.file) && <NameAbove name={titleOf(card)} />}
