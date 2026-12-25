@@ -28,7 +28,7 @@ async function main() {
     const { width, height } = win.getNormalBounds()
     check('a janela volta com o mesmo tamanho', Math.abs(width - 900) <= 2 && Math.abs(height - 640) <= 2, `${width}x${height}`)
     await open('Nota')
-    check('a fonte e a largura continuam', (await color('.cm-scroller', 'fontFamily')).startsWith('Georgia') && (await color('.cm-content', 'maxWidth')) === '960px')
+    check('a fonte e a largura continuam', (await color('.cm-scroller', 'fontFamily')).startsWith('Georgia') && (await color('.cm-content', 'maxWidth')) === '1008px')
     check('sem erros no console', !errors.length, errors.join(' | '))
     return
   }
@@ -104,10 +104,10 @@ async function main() {
   await soon(() => saved().newNotesFolder === 'Pasta/Entrada' && saved().attachmentsFolder === 'Pasta')
   await hide()
   await open('Nota')
-  check('a fonte e a largura valem na nota', (await color('.cm-scroller', 'fontFamily')).startsWith('Georgia') && (await color('.cm-content', 'maxWidth')) === '960px')
+  check('a fonte e a largura valem na nota', (await color('.cm-scroller', 'fontFamily')).startsWith('Georgia') && (await color('.cm-content', 'maxWidth')) === '1008px')
   win.setBounds({ width: 1800, height: 800 })
   const gaps = () => run(`(() => { const [a, b] = ['.editor', '.cm-content'].map((s) => document.querySelector(s).getBoundingClientRect()); return [b.left - a.left, a.right - b.right, b.width] })()`)
-  check('numa janela larga, o texto fica no centro', await soon(async () => { const [left, right, width] = await gaps(); return left > 100 && Math.abs(left - right) <= 20 && Math.round(width) === 960 }), q(await gaps()))
+  check('numa janela larga, o texto fica no centro', await soon(async () => { const [left, right, width] = await gaps(); return left > 100 && Math.abs(left - right) <= 20 && Math.round(width) === 1008 }), q(await gaps()))
   key('n', ['control'])
   await fill('Nova')
   check('a nota nova vai para a pasta escolhida', await soon(() => existsSync(at('Pasta/Entrada/Nova.md'))))

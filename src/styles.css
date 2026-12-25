@@ -71,12 +71,19 @@ header { font-size: 13px; }
 .cm-scroller { container-type: inline-size; overflow-x: hidden !important; }
 .cm-scroller { font: 16px/1.6 var(--note-font, 'Segoe UI', system-ui, sans-serif) !important; padding: 24px 0; }
 /* O CodeMirror zera a margem com um seletor mais forte. */
-.cm-content { max-width: var(--note-width, 760px); margin: 0 auto !important; padding: 0 24px !important; caret-color: var(--text); }
+.cm-content { max-width: var(--note-width, 808px); margin: 0 auto !important; padding: 0 48px !important; caret-color: var(--text); }
 .cm-cursor { border-left-color: var(--text) !important; }
 .cm-selectionBackground { background: var(--select) !important; }
 /* À esquerda do texto, no centro da primeira linha do bloco. */
-.add-block.icon { position: absolute; z-index: 1; width: 22px; height: 24px; margin: -12px 0 0 -24px; }
-.add-block.icon[hidden] { display: none; }
+.block-tools { position: absolute; z-index: 1; display: flex; width: 48px; margin: -13px 0 0 -48px; }
+.block-tools[hidden], .drop-line[hidden] { display: none; }
+.block-tools .icon { width: 24px; height: 26px; padding: 0; display: grid; place-items: center; }
+.add-block path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.drag-block { cursor: grab; touch-action: none; }
+.drag-block circle { fill: currentColor; }
+.drag-block:active { cursor: grabbing; }
+.drop-line { position: absolute; z-index: 2; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+.drag-ghost { position: fixed; z-index: 30; top: 0; left: 0; opacity: 0.55; pointer-events: none; }
 .cm-focused .cm-line[data-hint]::before { content: attr(data-hint); position: absolute; color: var(--muted); opacity: 0.7; pointer-events: none; }
 .lp-h { font-weight: 700; line-height: 1.35; padding-top: 0.5em !important; }
 .lp-h1 { font-size: 1.8em; }

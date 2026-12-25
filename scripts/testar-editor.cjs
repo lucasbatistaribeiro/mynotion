@@ -269,7 +269,7 @@ async function main() {
   check('uma nota com banner continua com o nome dela', await soon(() => read('Capa antiga.md').includes('Banner: "[[rio.png]]"') && read('Capa antiga.md').includes('ano: 2020 # nota')), q(read('Capa antiga.md')))
 
   // Botão + ao lado da linha
-  const plus = () => run(`(() => { const b = document.querySelector('.add-block'); if (!b || b.hidden) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, right: r.right } })()`)
+  const plus = () => run(`(() => { const b = document.querySelector('.add-block'); if (!b || b.parentElement.hidden) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, right: r.right } })()`)
   const lineBox = (text) => run(`(() => { const l = [...document.querySelectorAll('.cm-line')].find((l) => l.textContent.includes(${q(text)})); if (!l) return null; const r = l.getBoundingClientRect(); return { x: r.x + 60, y: r.y + r.height / 2, left: r.x, top: r.top, bottom: r.bottom } })()`)
   const point = (type, at, more = {}) => t.page.sendInputEvent({ type, x: Math.round(at.x), y: Math.round(at.y), ...more })
   const hover = async (text) => {
@@ -329,6 +329,63 @@ async function main() {
   await press('const x')
   await pick('separador')
   await fileIs('o código não é cortado ao meio', 'Blocos.md', gave.replace('y = 2\n```\n', 'y = 2\n```\n\n---\n\n\n\n'))
+
+  // Arrastar pela alça
+  const grip = () => run(`(() => { const b = document.querySelector('.drag-block'); if (!b || b.parentElement.hidden || b.style.visibility) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+  /** Leva o bloco de uma linha para antes ou depois de outra. dx: quanto para a direita do começo do texto. */
+  const drag = async (text, onto, { after = true, dx = -20, drop = true } = {}) => {
+    await hover(text)
+    const from = await grip()
+    const line = await lineBox(onto)
+    const to = { x: line.left + 6 + dx, y: after ? line.bottom - 3 : line.top + 3 }
+    point('mouseMove', from)
+    point('mouseDown', from, { button: 'left', clickCount: 1 })
+    for (const part of [0.3, 0.7, 1]) {
+      point('mouseMove', { x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part }, { button: 'left', modifiers: ['leftButtonDown'] })
+      await sleep(30)
+    }
+    const shown = await soon(() => run(`!!document.querySelector('.drag-ghost') && !!document.querySelector('.drop-line:not([hidden])')`))
+    if (drop) point('mouseUp', to, { button: 'left', clickCount: 1 })
+    return { shown, to }
+  }
+  const original = read('Arrastar.md')
+  let text = original
+  const dragged = (name, to) => fileIs(name, 'Arrastar.md', (text = to(text)))
+  await open('Arrastar')
+  await hover('segunda')
+  const drawn = await run(`['.add-block path', '.drag-block svg'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return Math.min(r.height, 99) })`)
+  check('os ícones têm pelo menos 16 px', drawn.every((size) => size >= 16), q(drawn))
+  const first = await drag('segunda', 'primeira', { after: false })
+  await dragged('arrastar pela alça muda a linha de lugar', (s) => s.replace('primeira\nsegunda', 'segunda\nprimeira'))
+  check('a sombra e a linha de destino aparecem', first.shown)
+  check('e somem ao soltar', await run(`!document.querySelector('.drag-ghost, .drop-line')`))
+  await drag('um', 'dois')
+  await dragged('um item leva os filhos', (s) => s.replace('- um\n  - filho\n- dois', '- dois\n- um\n  - filho'))
+  await drag('dois', 'filho', { dx: 60 })
+  await dragged('para a direita, ele entra no item de cima', (s) => s.replace('- dois\n- um\n  - filho', '- um\n  - filho\n    - dois'))
+  await drag('const x', 'fim')
+  await dragged('um código vai inteiro', (s) => s.replace('```\nconst x = 1\n\ny = 2\n```\n\nfim', 'fim\n\n```\nconst x = 1\n\ny = 2\n```'))
+  await drag('terceiro', 'primeiro', { after: false })
+  await dragged('a lista numerada é renumerada', (s) => s.replace('1. primeiro\n2. segundo\n3. terceiro', '1. terceiro\n2. primeiro\n3. segundo'))
+  const { to } = await drag('segunda', 'fim', { drop: false })
+  key('Escape')
+  await soon(() => run(`!document.querySelector('.drag-ghost')`))
+  point('mouseUp', to, { button: 'left', clickCount: 1 })
+  await sleep(900)
+  check('Esc cancela', read('Arrastar.md') === text, q(read('Arrastar.md')))
+  await hover('um')
+  const handle = await grip()
+  point('mouseDown', handle, { button: 'left', clickCount: 1 })
+  point('mouseUp', handle, { button: 'left', clickCount: 1 })
+  check('clicar na alça seleciona o bloco', await soon(async () => (await run(`getSelection().toString()`)).replace(/\s+/g, ' ').includes('filho')), await run(`getSelection().toString()`))
+  await drag('um', 'segunda', { after: false })
+  await dragged('uma seleção vai junta', (s) => `- um\n  - filho\n    - dois\n\n${s.replace('- um\n  - filho\n    - dois\n\n', '')}`)
+  for (let n = 0; n < 12 && read('Arrastar.md') !== original; n++) {
+    key('z', ['control'])
+    await sleep(450)
+  }
+  check('desfazer volta cada arrasto', read('Arrastar.md') === original, q(read('Arrastar.md')))
+
   await open('Props')
   const panel = await run(`(() => { const r = document.querySelector('.props').getBoundingClientRect(); return { x: r.x + 60, y: r.y + r.height / 2 } })()`)
   point('mouseMove', panel)

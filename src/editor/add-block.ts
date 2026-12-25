@@ -1,9 +1,11 @@
-/** O + ao lado da linha, que abre a lista do menu / numa linha nova, e a dica na linha vazia. */
+/** Ao lado da linha, o + abre a lista do menu / numa linha nova, e a alça arrasta o bloco. E a dica na linha vazia. */
 import { completionStatus, startCompletion } from '@codemirror/autocomplete'
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import type { EditorState, Extension } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view'
+import { draggedBlock, startDrag } from './drag-block'
 import { frontmatterEnd } from './live-preview'
+import { blockOf } from './move-block'
 
 const blank = (text: string) => !text.trim()
 
@@ -38,9 +40,25 @@ function newBlock(state: EditorState, pos: number, above: boolean): { from: numb
   return { from: block.to, to: block.to, insert: next && !blank(next.text) ? '\n\n/\n' : '\n\n/', slash: block.to + 2 }
 }
 
+/** O desenho tem 16 px de altura. */
+const tool = (name: string, label: string, title: string, drawing: string) => {
+  const dom = document.createElement('button')
+  Object.assign(dom, { className: `${name} icon`, type: 'button', tabIndex: -1, title })
+  dom.setAttribute('aria-label', label)
+  dom.innerHTML = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">${drawing}</svg>`
+  return dom
+}
+
 const button = ViewPlugin.fromClass(
   class {
-    readonly dom = document.createElement('button')
+    readonly dom = document.createElement('div')
+    private readonly grip = tool(
+      'drag-block',
+      'Arrastar bloco',
+      'Arraste para mudar de lugar\nClique para selecionar',
+      [3, 9, 15].map((y) => `<circle cx="6" cy="${y}" r="1.6"/><circle cx="12" cy="${y}" r="1.6"/>`).join('')
+    )
+    private cancelDrag: (() => void) | null = null
     /** Onde o mouse está. Fora do texto, vale a linha do cursor. */
     private mouse: { y: number } | null = null
     private line = -1
@@ -52,15 +70,13 @@ const button = ViewPlugin.fromClass(
     private readonly measure = { key: this, read: () => this.place(), write: (at: { top: number; left: number } | null) => this.show(at) }
 
     constructor(readonly view: EditorView) {
-      this.dom.className = 'add-block icon'
-      this.dom.type = 'button'
-      this.dom.tabIndex = -1
-      this.dom.title = 'Clique para adicionar abaixo\nAlt e clique para adicionar acima'
-      this.dom.setAttribute('aria-label', 'Adicionar bloco')
-      this.dom.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9"/></svg>'
+      this.dom.className = 'block-tools'
+      const plus = tool('add-block', 'Adicionar bloco', 'Clique para adicionar abaixo\nAlt e clique para adicionar acima', '<path d="M9 1v16M1 9h16"/>')
+      this.dom.append(plus, this.grip)
       // Sem isto, o clique tiraria o foco do texto.
       this.dom.onmousedown = (event) => event.preventDefault()
-      this.dom.onclick = (event) => this.add(event.altKey)
+      plus.onclick = (event) => this.add(event.altKey)
+      this.grip.onpointerdown = (event) => this.drag(event)
       this.show(null)
       view.scrollDOM.append(this.dom)
       view.scrollDOM.addEventListener('mousemove', this.move)
@@ -84,6 +100,8 @@ const button = ViewPlugin.fromClass(
     }
 
     update(update: ViewUpdate) {
+      // A nota mudou por fora no meio do arrasto: as linhas já não são as mesmas.
+      if (update.docChanged) this.cancelDrag?.()
       if (update.docChanged && this.slash >= 0) this.slash = update.changes.mapPos(this.slash, -1)
       if (update.docChanged) {
         this.writing = true
@@ -111,7 +129,7 @@ const button = ViewPlugin.fromClass(
       const { view } = this
       const { state } = view
       this.line = -1
-      if (this.writing) return null
+      if (this.writing || this.cancelDrag) return null
       let pos: number
       if (this.mouse) {
         const height = this.mouse.y - view.documentTop
@@ -125,6 +143,8 @@ const button = ViewPlugin.fromClass(
       const at = view.coordsAtPos(line.from, 1)
       if (!at) return null
       this.line = line.from
+      // Uma linha vazia não tem o que arrastar.
+      this.grip.style.visibility = blockOf(state, line.number) ? '' : 'hidden'
       const scroller = view.scrollDOM.getBoundingClientRect()
       const content = view.contentDOM
       return {
@@ -135,6 +155,18 @@ const button = ViewPlugin.fromClass(
     private show(at: { top: number; left: number } | null) {
       this.dom.hidden = !at
       if (at) Object.assign(this.dom.style, { top: `${at.top}px`, left: `${at.left}px` })
+    }
+
+    private drag(event: PointerEvent) {
+      const { view } = this
+      if (event.button !== 0 || this.cancelDrag || this.line < 0 || this.line > view.state.doc.length) return
+      const block = draggedBlock(view, view.state.doc.lineAt(this.line).number)
+      if (!block) return
+      this.cancelDrag = startDrag(view, event, this.grip, block, () => {
+        this.cancelDrag = null
+        this.mouse = null
+        view.requestMeasure(this.measure)
+      })
     }
 
     private add(above: boolean) {
@@ -150,6 +182,7 @@ const button = ViewPlugin.fromClass(
     }
 
     destroy() {
+      this.cancelDrag?.()
       this.dom.remove()
       this.view.scrollDOM.removeEventListener('mousemove', this.move)
       this.view.scrollDOM.removeEventListener('mouseleave', this.leave)

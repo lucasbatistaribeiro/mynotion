@@ -61,6 +61,7 @@ Para criar um cofre, por enquanto, crie uma pasta vazia na janela de "Abrir past
 - **Links:** `[[` sugere notas e canvas, e `![[` também sugere imagens. `[[Nota#` sugere os títulos dela. Clicar nesse link leva ao título.
 - **Tags:** `#` e uma letra sugerem as tags do cofre.
 - **Botão `+`:** aparece à esquerda da linha com o mouse ou o cursor. Clique para adicionar um bloco abaixo, ou `Alt`+clique para adicionar acima. Abre a mesma lista do menu `/`. Se você desistir com `Esc`, sobra só a linha vazia. Tabelas, códigos, citações e itens de lista não são cortados ao meio. Nos cartões do canvas, use o `/`.
+- **Arrastar blocos:** a alça ao lado do `+` leva a linha para outro lugar. Uma linha mostra onde ela vai ficar, e `Esc` cancela. Tabelas, códigos e citações vão inteiros, e um item de lista leva os filhos. Levar o mouse para a direita põe o item dentro do de cima. Listas numeradas são renumeradas. Com um trecho selecionado, ele vai junto. Um clique na alça seleciona o bloco. Pelo teclado, `Alt+↑` e `Alt+↓` movem a linha.
 - **Capa da página:** adicione pelo menu `⋮` da nota, pelo menu `/` ou ao passar o mouse em Propriedades. A imagem vai para a pasta de anexos e o link fica na propriedade `capa`. Notas que já usam `cover` ou `banner` também funcionam. Imagens da internet não são carregadas.
 - **Imagens e arquivos:** cole, arraste ou escolha pelo menu `/`. Uma cópia vai para a pasta de anexos e o link entra no texto. Nomes repetidos ganham um número. O limite é de 200 MB por arquivo.
 - **Formatação:** `Ctrl+B` para negrito e `Ctrl+I` para itálico.

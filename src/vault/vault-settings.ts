@@ -6,10 +6,11 @@ export const FONTS = {
   serifa: { label: 'Com serifa', css: "Georgia, 'Times New Roman', serif" },
   mono: { label: 'Monoespaçada', css: 'var(--mono)' }
 }
+/** Com 48px de cada lado, onde ficam o + e a alça. */
 export const WIDTHS = {
-  estreita: { label: 'Estreita', css: '640px' },
-  normal: { label: 'Normal', css: '760px' },
-  larga: { label: 'Larga', css: '960px' },
+  estreita: { label: 'Estreita', css: '688px' },
+  normal: { label: 'Normal', css: '808px' },
+  larga: { label: 'Larga', css: '1008px' },
   total: { label: 'Toda a janela', css: 'none' }
 }
 

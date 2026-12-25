@@ -83,6 +83,7 @@ const editorFiles = {
   'Capa.md': 'texto\n',
   'Capa antiga.md': '---\nBanner: [[x.png]]\nano: 2020 # nota\n---\ntexto\n',
   'Blocos.md': 'primeira\nsegunda\n\n- item um\n  - filho\n- item dois\n\n```\nconst x = 1\ny = 2\n```\nfim\n',
+  'Arrastar.md': 'primeira\nsegunda\n\n- um\n  - filho\n- dois\n\n```\nconst x = 1\n\ny = 2\n```\n\nfim\n\n1. primeiro\n2. segundo\n3. terceiro\n',
   'Água.md': '# Rio\n\n## Mar aberto\n#natureza\n',
   'Água parada.md': '',
   'Igual.md': '',
