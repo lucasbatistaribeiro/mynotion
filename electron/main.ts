@@ -10,8 +10,9 @@ import { readText, resolveInVault, writeText } from './files'
 import type { IndexerMessage, IndexerRequest, Linking } from './indexer'
 import type { SyncMessage, SyncRequest } from './sync'
 import { forgetVault, isFolder, knownVaults, listVaults, rememberVault } from './vaults'
-import { currentTheme, loadTheme, rememberWindow, setTheme, windowColor, windowPlace } from './preferences'
+import { autoUpdate, currentTheme, loadTheme, rememberWindow, setAutoUpdate, setTheme, windowColor, windowPlace } from './preferences'
 import { setSpelling, textMenu } from './spelling'
+import { checkUpdates, installUpdate, startUpdates, updateState } from './updates'
 import { loadSettings, saveSettings } from './vault-settings'
 import { attach, createFile, createFolder, duplicate, listTrash, moveItem, moveToTrash, purge, restore } from './vault-files'
 
@@ -275,6 +276,14 @@ function registerHandlers() {
   ipcMain.handle('theme:read', () => currentTheme())
   ipcMain.handle('theme:save', (_, theme: unknown) => setTheme(theme))
   ipcMain.handle('app:version', () => app.getVersion())
+  ipcMain.handle('update:state', () => updateState())
+  ipcMain.handle('update:check', () => checkUpdates())
+  ipcMain.handle('update:install', async () => {
+    while (writes.size) await Promise.all(writes)
+    installUpdate()
+  })
+  ipcMain.handle('update:auto', () => autoUpdate())
+  ipcMain.handle('update:set-auto', (_, on: unknown) => setAutoUpdate(on))
   ipcMain.handle('app:licenses', () =>
     readFile(join(__dirname, '../licencas.txt'), 'utf8').catch(() => 'A lista é gerada ao compilar o app com npm run build.')
   )
@@ -356,6 +365,9 @@ function startApp() {
   createMenu()
   registerHandlers()
   createWindow()
+  startUpdates((state) => {
+    if (win && !win.isDestroyed()) win.webContents.send('update:event', state)
+  })
 }
 
 // Espera o que ainda está sendo gravado antes de sair.

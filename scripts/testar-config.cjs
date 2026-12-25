@@ -125,6 +125,23 @@ async function main() {
   writeFileSync(at('.mynotion/settings.json'), kept)
   check('tema inválido é recusado', (await run(`window.mynotion.setTheme('rosa').then(() => 'aceitou', () => 'recusou')`)) === 'recusou')
 
+  // Atualização. Aqui o app não está instalado, então os avisos são simulados.
+  const about = () => run(`document.querySelector('.settings [role="status"]').textContent`)
+  check('fora do app instalado, não procura versões', (await about()) === 'Só o app instalado se atualiza.', await about())
+  await toggle('Atualizar o app sozinho')
+  check('dá para desligar a atualização', await soon(() => run(`window.mynotion.autoUpdate().then((on) => on === false)`)))
+  await toggle('Atualizar o app sozinho')
+  check('e ligar de novo', await soon(() => run(`window.mynotion.autoUpdate()`)))
+  page.send('update:event', { step: 'downloading', version: '9.9.9', percent: 42 })
+  check('mostra o progresso', await soon(async () => (await about()) === 'Baixando a versão 9.9.9: 42%'))
+  page.send('update:event', { step: 'ready', version: '9.9.9' })
+  check('o rodapé avisa que a versão está pronta', await soon(() => run(`document.querySelector('footer .update')?.textContent === 'Versão 9.9.9 pronta: reiniciar'`)))
+  await run(`document.querySelector('footer .update').click()`)
+  check('sem uma versão baixada, nada é instalado', await soon(() => run(`/Nenhuma atualização pronta/.test(document.querySelector('.notice')?.textContent)`)))
+  page.send('update:event', { step: 'error', message: 'Sem conexão.' })
+  await show()
+  check('mostra o erro', (await about()) === 'Não deu para atualizar. Sem conexão.')
+
   // Sobre
   check('mostra a versão', await run(`/mynotion \\d+\\.\\d+\\.\\d+/.test(document.querySelector('.settings').textContent)`))
   await click('Licenças')

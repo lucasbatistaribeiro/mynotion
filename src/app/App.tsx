@@ -3,7 +3,7 @@ import { Canvas, type CanvasProps } from '../canvas/Canvas'
 import { parseCanvas } from '../canvas/json-canvas'
 import type { Suggestions } from '../editor/complete'
 import { Editor, type EditorHandle } from '../editor/Editor'
-import { type FileEntry, platform } from '../platform'
+import { type FileEntry, platform, type UpdateState } from '../platform'
 import { LinkResolver } from '../vault/links'
 import { baseOf, folderOf, joinPath, movedPath, plain, titleOf } from '../vault/names'
 import { toEditor } from '../vault/text'
@@ -82,6 +82,7 @@ export function App() {
   const [savedView, setRightView] = useSetting<string>('vista-direita', 'links')
   const rightView: RightView = savedView in RIGHT_VIEWS ? (savedView as RightView) : 'links'
   const [picker, setPicker] = useState<'quick' | 'commands' | 'vaults' | 'settings' | null>(null)
+  const [update, setUpdate] = useState<UpdateState>({ step: 'idle' })
   const [settings, setSettings] = useState<VaultSettings>(DEFAULTS)
   const [recent, setRecent] = useState<string[]>([])
   const [headings, setHeadings] = useState<Heading[]>([])
@@ -182,6 +183,16 @@ export function App() {
       .finally(() => setStarting(false))
     return stop
   }, [reload, moved, shown, enter])
+
+  useEffect(() => {
+    let live = false
+    const stop = platform.onUpdate((state) => {
+      live = true
+      setUpdate(state)
+    })
+    void platform.updateState().then((state) => live || setUpdate(state), () => {})
+    return stop
+  }, [])
 
   useEffect(() => {
     const flush = () => void flushAll()
@@ -524,6 +535,10 @@ export function App() {
       setError(messageOf(e))
     }
   }
+  const installUpdate = () => {
+    setPicker(null)
+    void run(() => platform.installUpdate())
+  }
   const vaultList = (
     <VaultList
       current={vault ?? undefined}
@@ -786,6 +801,11 @@ export function App() {
               {sync.text}
             </span>
           )}
+          {update.step === 'ready' && (
+            <button className="update" title="Grava tudo, fecha, instala e abre de novo" onClick={installUpdate}>
+              Versão {update.version} pronta: reiniciar
+            </button>
+          )}
           {file && size && (
             <span className="size">
               {plural(size.words, 'palavra', 'palavras')}, {plural(size.characters, 'caractere', 'caracteres')}
@@ -829,7 +849,7 @@ export function App() {
         </Dialog>
       )}
       {picker === 'settings' && (
-        <SettingsDialog vault={vault} folders={folders} settings={settings} onSettings={setSettings} onVaults={() => setPicker('vaults')} onClose={closePicker} />
+        <SettingsDialog vault={vault} folders={folders} settings={settings} update={update} onInstall={installUpdate} onSettings={setSettings} onVaults={() => setPicker('vaults')} onClose={closePicker} />
       )}
       {menu && <Menu {...menu} onClose={closeMenu} />}
       {moving && (

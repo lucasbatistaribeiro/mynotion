@@ -1,11 +1,32 @@
 import { type ReactNode, useEffect, useId, useState } from 'react'
-import { platform, type Theme } from '../platform'
+import { platform, type Theme, type UpdateState } from '../platform'
 import { DEFAULTS, FONTS, SPELLING, type VaultSettings, WIDTHS } from '../vault/vault-settings'
 import { Dialog } from './dialogs'
 import { messageOf } from './use-workspace'
 import { vaultName } from './VaultList'
 
 const THEMES: Record<Theme, string> = { system: 'Igual ao Windows', light: 'Claro', dark: 'Escuro' }
+const RELEASES = 'https://github.com/lucasbatistaribeiro/mynotion-releases/releases'
+
+function updateText(update: UpdateState) {
+  switch (update.step) {
+    case 'off':
+      return 'Só o app instalado se atualiza.'
+    case 'checking':
+      return 'Procurando…'
+    case 'current':
+      return 'Esta é a versão mais nova.'
+    case 'downloading':
+      return `Baixando a versão ${update.version}: ${update.percent}%`
+    case 'ready':
+      return `A versão ${update.version} está pronta. Ela entra quando o app fechar.`
+    case 'error':
+      return `Não deu para atualizar. ${update.message}`
+    default:
+      return ''
+  }
+}
+
 const order = new Intl.Collator('pt-BR', { numeric: true })
 
 function Setting({ label, hint, children }: { label: string; hint?: string; children(id: string): ReactNode }) {
@@ -40,14 +61,17 @@ interface Props {
   vault: string
   folders: string[]
   settings: VaultSettings
+  update: UpdateState
+  onInstall(): void
   onSettings(settings: VaultSettings): void
   onVaults(): void
   onClose(): void
 }
 
-export function SettingsDialog({ vault, folders, settings, onSettings, onVaults, onClose }: Props) {
+export function SettingsDialog({ vault, folders, settings, update, onInstall, onSettings, onVaults, onClose }: Props) {
   const [theme, setTheme] = useState<Theme | null>(null)
   const [version, setVersion] = useState('')
+  const [autoUpdate, setAutoUpdate] = useState<boolean | null>(null)
   const [licenses, setLicenses] = useState<string | null>(null)
   const [error, setError] = useState('')
   const attempt = (task: Promise<void>) => {
@@ -57,6 +81,7 @@ export function SettingsDialog({ vault, folders, settings, onSettings, onVaults,
   useEffect(() => {
     attempt(platform.theme().then(setTheme))
     attempt(platform.version().then(setVersion))
+    attempt(platform.autoUpdate().then(setAutoUpdate))
     // O arquivo pode ter mudado fora do app.
     attempt(platform.vaultSettings().then(onSettings))
   }, [onSettings])
@@ -88,6 +113,13 @@ export function SettingsDialog({ vault, folders, settings, onSettings, onVaults,
       <div className="settings">
         <h3>Neste computador</h3>
         <Setting label="Tema">{(id) => theme && <Choice id={id} value={theme} options={THEMES} onChange={(next) => attempt(platform.setTheme(next).then(setTheme))} />}</Setting>
+        <Setting label="Atualizar o app sozinho" hint="Procura versões novas no GitHub e instala quando o app fecha.">
+          {(id) =>
+            autoUpdate !== null && (
+              <input id={id} type="checkbox" checked={autoUpdate} onChange={(event) => attempt(platform.setAutoUpdate(event.target.checked).then(setAutoUpdate))} />
+            )
+          }
+        </Setting>
 
         <h3>No cofre {vaultName(vault)}</h3>
         <Setting label="Fonte das notas">{(id) => <Choice id={id} value={settings.font} options={labels(FONTS)} onChange={(font) => change({ font })} />}</Setting>
@@ -129,7 +161,18 @@ export function SettingsDialog({ vault, folders, settings, onSettings, onVaults,
 
         <h3>Sobre</h3>
         <div className="setting">
-          <span>mynotion {version}</span>
+          <div>
+            mynotion {version}
+            <small role="status">{updateText(update)}</small>
+          </div>
+          {update.step === 'ready' ? (
+            <button onClick={onInstall}>Reiniciar e atualizar</button>
+          ) : (
+            <button disabled={!['idle', 'current', 'error'].includes(update.step)} onClick={() => attempt(platform.checkUpdates())}>
+              Procurar atualização
+            </button>
+          )}
+          <button onClick={() => window.open(RELEASES)}>Novidades</button>
           <button onClick={() => attempt(platform.licenses().then(setLicenses))}>Licenças</button>
         </div>
       </div>

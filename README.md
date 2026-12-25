@@ -74,6 +74,7 @@ O app pede a pasta de um cofre. O app é novo: tenha um backup das suas notas.
 | Comando | O que faz |
 |---|---|
 | `npm run instalador` | Cria o [instalador do Windows](docs/fase-1.md#instalador) em `dist/` |
+| `node scripts/testar-atualizacao.mjs` | Testa a [atualização automática](docs/fase-1.md#atualização) numa cópia separada |
 | `npm test` | Compila e testa o app num cofre temporário |
 | `npm run gerar-cofre` | Cria um cofre fictício de 10 mil notas em `.tmp/cofre-teste` |
 | `npm run medir` | Compila e mede o app com esse cofre |
