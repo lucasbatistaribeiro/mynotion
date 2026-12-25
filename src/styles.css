@@ -67,6 +67,10 @@ footer { border-top: 1px solid var(--line); }
 .cm-content { max-width: var(--note-width, 760px); margin: 0 auto !important; padding: 0 24px !important; caret-color: var(--text); }
 .cm-cursor { border-left-color: var(--text) !important; }
 .cm-selectionBackground { background: #7256c966 !important; }
+/* À esquerda do texto, no centro da primeira linha do bloco. */
+.add-block.icon { position: absolute; z-index: 1; width: 22px; height: 24px; margin: -12px 0 0 -24px; }
+.add-block.icon[hidden] { display: none; }
+.cm-focused .cm-line[data-hint]::before { content: attr(data-hint); position: absolute; color: var(--muted); opacity: 0.7; pointer-events: none; }
 .lp-h { font-weight: 700; line-height: 1.35; padding-top: 0.5em !important; }
 .lp-h1 { font-size: 1.8em; }
 .lp-h2 { font-size: 1.5em; }

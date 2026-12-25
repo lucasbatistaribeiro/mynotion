@@ -59,6 +59,7 @@ Para criar um cofre, por enquanto, crie uma pasta vazia na janela de "Abrir past
 - **Menu `/`:** títulos, listas, tarefas, citação, tabela, código, linha divisória, link, imagem ou arquivo, propriedade e data de hoje.
 - **Links:** `[[` sugere notas e canvas, e `![[` também sugere imagens. `[[Nota#` sugere os títulos dela. Clicar nesse link leva ao título.
 - **Tags:** `#` e uma letra sugerem as tags do cofre.
+- **Botão `+`:** aparece à esquerda da linha com o mouse ou o cursor. Clique para adicionar um bloco abaixo, ou `Alt`+clique para adicionar acima. Abre a mesma lista do menu `/`. Se você desistir com `Esc`, sobra só a linha vazia. Tabelas, códigos, citações e itens de lista não são cortados ao meio. Nos cartões do canvas, use o `/`.
 - **Imagens e arquivos:** cole, arraste ou escolha pelo menu `/`. Uma cópia vai para a pasta de anexos e o link entra no texto. Nomes repetidos ganham um número. O limite é de 200 MB por arquivo.
 - **Formatação:** `Ctrl+B` para negrito e `Ctrl+I` para itálico.
 - **Rodapé:** palavras, caracteres e links inversos.

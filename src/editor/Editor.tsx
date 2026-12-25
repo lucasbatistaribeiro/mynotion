@@ -7,6 +7,7 @@ import { EditorState, type Extension, Prec, type StateEffect } from '@codemirror
 import { drawSelection, EditorView, keymap, tooltips } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import type { Editable } from '../vault/open-file'
+import { addBlock } from './add-block'
 import { type Attach, attachments, chooseFiles } from './attachments'
 import { type Suggestions, suggestions } from './complete'
 import { toggleBold, toggleItalic } from './format'
@@ -88,7 +89,7 @@ export function Editor({ file, preview, suggest, attach, onReady, onEdit, onLeav
               ])
             )
           ]
-        : [],
+        : addBlock,
       // Antes dos atalhos padrão, que usam Tab e Ctrl+I para outras coisas.
       suggestions(
         {

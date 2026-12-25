@@ -80,6 +80,7 @@ const editorFiles = {
   'Escrita.md': '',
   'Forma.md': '',
   'Anexo.md': '',
+  'Blocos.md': 'primeira\nsegunda\n\n- item um\n  - filho\n- item dois\n\n```\nconst x = 1\ny = 2\n```\nfim\n',
   'Água.md': '# Rio\n\n## Mar aberto\n#natureza\n',
   'Água parada.md': '',
   'Igual.md': '',
