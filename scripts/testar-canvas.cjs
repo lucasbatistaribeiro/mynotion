@@ -464,11 +464,16 @@ async function main() {
   await tap(spotAt(0.15, 0.2))
   await editing()
   await type('pela barra')
-  check('um clique cria o texto, e solta a ferramenta', (await file('Novo.canvas', (d) => d.nodes.length === 2 && d.nodes[1].text === 'pela barra' && d.nodes[1].width === 260 && d.nodes[1].mynotion.look === 'free')) && (await isTool(undefined)), read('Novo.canvas'))
+  check('um clique cria o texto, e solta a ferramenta', (await file('Novo.canvas', (d) => d.nodes.length === 2 && d.nodes[1].text === 'pela barra' && d.nodes[1].width < 120 && d.nodes[1].mynotion.look === 'free')) && (await isTool(undefined)), read('Novo.canvas'))
   key('Escape')
   await editing(false)
   const textId = nodesOf()[1].id
-  const low = nodesOf()[1].height
+  // O tamanho final é acertado e gravado logo depois de sair do texto.
+  await sleep(1500)
+  const { height: low, width: narrow } = nodesOf()[1]
+  // Em pontos do quadro, a caixa tem a largura das letras mais a margem.
+  const slack = () => run(`(() => { const n = ${node(textId)}; const r = document.createRange(); r.selectNodeContents(n.querySelector('.card-body')); return n.offsetWidth - r.getBoundingClientRect().width / new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')).transform).a })()`)
+  check('a caixa tem a largura do texto', await soon(async () => { const s = await slack(); return s >= 10 && s < 24 }), await slack())
   check('o texto livre não tem fundo nem borda', await run(`(() => { const s = getComputedStyle(${node(textId)}.querySelector('.card')); return s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.borderTopColor === 'rgba(0, 0, 0, 0)' })()`))
   await doubleTap(await at(textId, 0.2, 0.5))
   await editing()
@@ -496,11 +501,11 @@ async function main() {
   const styled = (d) => { const n = d.nodes[1]; return n.mynotion.size === 32 && n.mynotion.weight === 700 && n.mynotion.font === 'serifa' }
   check('fonte, tamanho e peso ficam guardados', await file('Novo.canvas', styled), read('Novo.canvas'))
   check('e valem na hora', (await lettersOf('.card-body')) === 'Georgia 32px 700', await lettersOf('.card-body'))
-  check('a caixa cresce junto', await file('Novo.canvas', (d) => d.nodes[1].width === Math.round((260 * 32) / 14) && d.nodes[1].height > low && d.nodes[1].height < low * 3), read('Novo.canvas'))
+  check('a caixa cresce junto', await file('Novo.canvas', (d) => d.nodes[1].width > narrow * 1.8 && d.nodes[1].width < narrow * 4 && d.nodes[1].height > low && d.nodes[1].height < low * 3), read('Novo.canvas'))
   undo()
   undo()
   undo()
-  check('cada mudança é desfeita num passo', await file('Novo.canvas', (d) => q(d.nodes[1].mynotion) === '{"look":"free"}' && d.nodes[1].width === 260 && d.nodes[1].height === low), read('Novo.canvas'))
+  check('cada mudança é desfeita num passo', await file('Novo.canvas', (d) => q(d.nodes[1].mynotion) === '{"look":"free"}' && d.nodes[1].width === narrow && d.nodes[1].height === low), read('Novo.canvas'))
   await doubleTap(await at(textId, 0.1, 0.5))
   await editing()
   await setStyle('Tamanho', '24')
@@ -512,7 +517,18 @@ async function main() {
   check('e o texto continua sendo gravado', await file('Novo.canvas', (d) => d.nodes[1].text === 'pela barra ok' && d.nodes[1].mynotion.size === 24), read('Novo.canvas'))
   undo()
   undo()
-  await file('Novo.canvas', (d) => d.nodes[1].text === 'pela barra' && d.nodes[1].width === 260)
+  await file('Novo.canvas', (d) => d.nodes[1].text === 'pela barra' && d.nodes[1].width === narrow)
+  await tap(await at('z', 0.5, 0.6))
+  await tap(await at(textId, 0.3, 0.5))
+  const side = await boxOf(`${node(textId)}.querySelector('.react-flow__resize-control.line.right')`)
+  const edge = { x: side.x + side.width / 2, y: side.y + side.height * 0.25 }
+  await drag(edge, { x: edge.x - (narrow - 55) * (await run(`new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')).transform).a`)), y: edge.y })
+  check('puxar a lateral fixa a largura, e o texto quebra linha', await file('Novo.canvas', (d) => d.nodes[1].mynotion.wrap === true && d.nodes[1].width < narrow - 5 && d.nodes[1].height > low + 10), read('Novo.canvas'))
+  await menu(await at(textId, 0.3, 0.5), 'Ajustar a largura ao texto')
+  check('dá para voltar à largura do texto', await file('Novo.canvas', (d) => !d.nodes[1].mynotion.wrap && d.nodes[1].width === narrow && d.nodes[1].height === low), read('Novo.canvas'))
+  undo()
+  undo()
+  await file('Novo.canvas', (d) => !d.nodes[1].mynotion.wrap && d.nodes[1].width === narrow)
   await tap(spotAt(0.05, 0.1))
   key('t')
   await isTool('text')

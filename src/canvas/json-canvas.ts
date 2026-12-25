@@ -60,6 +60,9 @@ export function lookOf({ type, mynotion }: CanvasNode): Look | undefined {
   return look === 'free' || look === 'sticky' ? look : undefined
 }
 
+/** Um texto livre tem a largura do que está escrito, até alguém puxar a lateral. */
+export const isAutoWidth = (card: CanvasNode) => lookOf(card) === 'free' && (card.mynotion as { wrap?: unknown }).wrap !== true
+
 export const TEXT_FONTS = { ...FONTS, manuscrita: { label: 'Manuscrita', css: "'Segoe Print', 'Comic Sans MS', cursive" } }
 export interface TextStyle {
   font: keyof typeof TEXT_FONTS
@@ -81,14 +84,14 @@ export function textStyleOf(card: CanvasNode): TextStyle {
   }
 }
 
-/** Muda o estilo. Num texto livre, a largura acompanha o tamanho da letra, para as linhas quebrarem no mesmo lugar. */
+/** Muda o estilo. Num texto livre de largura fixa, ela acompanha o tamanho da letra, para as linhas quebrarem no mesmo lugar. */
 export function withTextStyle(card: CanvasNode, change: Partial<TextStyle>): Partial<CanvasNode> {
   const before = textStyleOf(card)
   const next = { ...before, ...change }
   const normal = defaultStyle(card)
   const own = Object.fromEntries(Object.entries(next).filter(([name, value]) => value !== normal[name as keyof TextStyle]))
   const { font: _, size: __, weight: ___, ...others } = card.mynotion as Record<string, unknown>
-  const width = lookOf(card) === 'free' ? Math.round((card.width * next.size) / before.size) : card.width
+  const width = lookOf(card) === 'free' && !isAutoWidth(card) ? Math.round((card.width * next.size) / before.size) : card.width
   return { width, mynotion: { ...others, ...own } }
 }
 

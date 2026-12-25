@@ -1,7 +1,8 @@
 import type { Editable, OpenFile } from '../vault/open-file'
-import { type CanvasData, type CanvasSettings, parseCanvas, serializeCanvas, settingsOf, withSettings } from './json-canvas'
+import { type CanvasData, type CanvasNode, type CanvasSettings, parseCanvas, serializeCanvas, settingsOf, withSettings } from './json-canvas'
 import { type Ids, patchNodes, removeItems } from './operations'
 
+type Size = Pick<CanvasNode, 'width' | 'height'>
 const STEPS = 200
 const TOGETHER = 1000
 
@@ -105,11 +106,11 @@ export class CanvasDoc {
 
   /**
    * O texto de um cartão, para o editor. Grava enquanto se escreve e vira um só passo no histórico, ao sair.
-   * Num texto livre, a altura acompanha o que foi escrito.
+   * Num texto livre e num post-it, o tamanho acompanha o que foi escrito.
    */
-  textOf(id: string, heightOf?: () => number | undefined): Editable {
+  textOf(id: string, sizeOf?: () => Partial<Size>): Editable {
     let read: (() => string) | null = null
-    const withText = (data: CanvasData, text: string) => patchNodes(data, (node) => (node.id === id ? { text, height: heightOf?.() ?? node.height } : undefined))
+    const withText = (data: CanvasData, text: string) => patchNodes(data, (node) => (node.id === id ? { text, ...sizeOf?.() } : undefined))
     return {
       path: '',
       text: this.data.nodes.find((node) => node.id === id)?.text ?? '',

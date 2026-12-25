@@ -39,9 +39,10 @@ import {
   isImage,
   isNote,
   LiveContext,
+  textSize,
   ToolsContext
 } from './cards'
-import { type CanvasData, type CanvasEdge, type CanvasNode, COLORS, colorOf, lookOf, PAPERS, type Side, type TextStyle, withLook, withTextStyle } from './json-canvas'
+import { type CanvasData, type CanvasEdge, type CanvasNode, COLORS, colorOf, isAutoWidth, lookOf, PAPERS, type Side, type TextStyle, withLook, withTextStyle } from './json-canvas'
 import {
   addItems,
   align,
@@ -322,13 +323,14 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
           const label = text || undefined
           return patchEdges(patchNodes(data, (node) => (node.id === id ? { label } : undefined)), (edge) => (edge.id === id ? { label } : undefined))
         }),
-      resize: (id, { x, y, width, height }) =>
+      resize: (id, { x, y, width, height }, fields) =>
         doc.apply((data) =>
           patchNodes(data, (node) =>
-            node.id === id ? { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) } : undefined
+            node.id === id ? { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height), ...fields } : undefined
           )
         ),
-      textOf: (id, heightOf) => doc.textOf(id, heightOf),
+      textOf: (id, sizeOf) => doc.textOf(id, sizeOf),
+      fit: (id, size) => doc.amend((data) => patchNodes(data, (node) => (node.id === id ? size : undefined))),
       borrow,
       giveBack,
       readNote,
@@ -480,6 +482,11 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
       const [{ id, type, file: path = '', url = '' }] = cards
       const exists = !live.missing.has(path)
       if (type === 'text') own.push({ label: 'Editar', run: () => edit(id) }, { label: 'Transformar em nota', run: () => void toNote(id) })
+      if (lookOf(cards[0]) === 'free' && !isAutoWidth(cards[0]))
+        own.push({
+          label: 'Ajustar a largura ao texto',
+          run: () => doc.apply((data) => patchNodes(data, (node) => (node.id === id ? { mynotion: { ...(node.mynotion as object), wrap: undefined } } : undefined)))
+        })
       if (type === 'group') own.push({ label: 'Mudar o nome', run: () => edit(id) })
       if (type === 'link' && /^https?:\/\//i.test(url)) own.push({ label: 'Abrir no navegador', run: () => void window.open(url) })
       if (type === 'file') {
@@ -653,7 +660,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
         // O texto começa onde foi o clique, e a altura vem do que for escrito.
         const width = size?.width ?? FREE_SIZE.width
         const [left, top] = [Math.min(start.x, end.x), Math.min(start.y, end.y)]
-        addText({ x: left + width / 2, y: top + (dragged ? FREE_SIZE.height / 2 : 0) }, '', { ...FREE_SIZE, width }, withLook('free'))
+        addText({ x: left + width / 2, y: top + (dragged ? FREE_SIZE.height / 2 : 0) }, '', { ...FREE_SIZE, width }, { mynotion: { look: 'free', ...(dragged && { wrap: true }) } })
       }
       else addGroup(middle, size)
     }
@@ -788,15 +795,14 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     const ids = new Set(looseTexts.map((card) => card.id))
     doc.apply((data) => patchNodes(data, (node) => (ids.has(node.id) ? withTextStyle(node, style) : undefined)))
     focusBack()
-    // A altura nova entra na tela de uma vez, antes de a biblioteca medir os cartões.
-    const heightOf = (id: string) =>
-      box.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"] :is(.card-body, .text-editor)`)?.offsetHeight
+    // O tamanho novo entra na tela de uma vez, antes de a biblioteca medir os cartões.
+    const elementOf = (id: string) => box.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"] .card`)
     requestAnimationFrame(() =>
       flushSync(() =>
         doc.amend((data) =>
           patchNodes(data, (node) => {
-            const height = ids.has(node.id) && heightOf(node.id)
-            return height && height !== node.height ? { height } : undefined
+            const element = ids.has(node.id) && elementOf(node.id)
+            return element ? textSize(node, element) : undefined
           })
         )
       )

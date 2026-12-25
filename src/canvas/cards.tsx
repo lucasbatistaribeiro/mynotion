@@ -24,7 +24,7 @@ import { coverOf, splitNote } from '../vault/cover'
 import { plain, titleOf as fileTitle } from '../vault/names'
 import type { Editable } from '../vault/open-file'
 import type { Property } from '../vault/properties'
-import { type CanvasEdge, type CanvasNode, colorOf, lookOf, paperOf, type Side, TEXT_FONTS, textStyleOf } from './json-canvas'
+import { type CanvasEdge, type CanvasNode, colorOf, isAutoWidth, lookOf, paperOf, type Side, TEXT_FONTS, textStyleOf } from './json-canvas'
 import { renderMarkdown } from './render-markdown'
 
 export type CardNode = Node<{ card: CanvasNode }>
@@ -39,13 +39,23 @@ const SIDES: Record<Side, Position> = {
 /** Abaixo deste zoom o texto não é legível: o cartão mostra só o título. */
 export const DETAIL_ZOOM = 0.3
 
+type Size = Pick<CanvasNode, 'width' | 'height'>
+/** O tamanho que o texto ocupa. A largura só conta quando ela acompanha o texto. */
+export const textSize = (card: CanvasNode, element: HTMLElement): Partial<Size> => ({
+  height: element.offsetHeight,
+  // Um ponto a mais, porque a medida vem arredondada.
+  ...(isAutoWidth(card) && { width: element.offsetWidth + 1 })
+})
+
 export interface Actions {
   /** Começa a editar um item, ou termina com null. */
   edit(id: string | null): void
   /** O nome de um grupo ou o texto de uma seta. */
   setLabel(id: string, label: string): void
-  resize(id: string, box: ResizeParams): void
-  textOf(id: string, heightOf?: () => number | undefined): Editable
+  resize(id: string, box: ResizeParams, fields?: Partial<CanvasNode>): void
+  /** Acerta o tamanho de um texto livre, sem criar um passo no histórico. */
+  fit(id: string, size: Partial<Size>): void
+  textOf(id: string, sizeOf?: () => Partial<Size>): Editable
   borrow(path: string): Promise<Editable>
   giveBack(path: string): void
   readNote(path: string): Promise<string>
@@ -173,15 +183,21 @@ function CardEditor({ file }: { file: Editable }) {
   )
 }
 
-function TextEditor({ id, grows }: { id: string; grows: boolean }) {
+function TextEditor({ card }: { card: CanvasNode }) {
   const { textOf } = useContext(ActionsContext)!
   const box = useRef<HTMLDivElement>(null)
-  const height = useRef<number>(undefined)
-  const [file] = useState(() => textOf(id, grows ? () => box.current?.offsetHeight ?? height.current : undefined))
-  // Guarda a altura ao sair: a última gravação acontece quando o editor já não está na tela.
+  const size = useRef<Partial<Size>>({})
+  const latest = useRef(card)
+  latest.current = card
+  const measure = () => {
+    const element = box.current?.closest<HTMLElement>('.card')
+    return element ? textSize(latest.current, element) : size.current
+  }
+  const [file] = useState(() => textOf(card.id, lookOf(card) && measure))
+  // Guarda o tamanho ao sair: a última gravação acontece quando o editor já não está na tela.
   useLayoutEffect(() => {
-    const element = box.current!
-    return () => void (height.current = element.offsetHeight)
+    const element = box.current!.closest<HTMLElement>('.card')!
+    return () => void (size.current = textSize(latest.current, element))
   }, [])
   return (
     <div ref={box} className="text-editor">
@@ -234,7 +250,6 @@ function Content({ card, editing, missing }: { card: CanvasNode; editing: boolea
   }
   if (card.type === 'file' && isImage(card.file))
     return <img className="card-image" src={platform.assetUrl(card.file!)} alt={titleOf(card)} draggable={false} />
-  const loose = !!lookOf(card)
   if (!detailed && !editing && lookOf(card) !== 'free') return <div className="card-far">{titleOf(card)}</div>
   if (card.type === 'file') {
     if (isNote(card.file)) return editing ? <NoteEditor path={card.file!} /> : <NoteContent path={card.file!} />
@@ -244,16 +259,31 @@ function Content({ card, editing, missing }: { card: CanvasNode; editing: boolea
       </div>
     )
   }
-  if (card.type === 'text') return editing ? <TextEditor id={card.id} grows={loose} /> : <TextContent text={card.text ?? ''} />
+  if (card.type === 'text') return editing ? <TextEditor card={card} /> : <TextContent text={card.text ?? ''} />
   return <div className="card-body">{card.url}</div>
 }
 
-function Frame({ id, selected, small, onResize }: { id: string; selected: boolean; small?: boolean; onResize?(box: ResizeParams): ResizeParams }) {
+interface FrameProps {
+  id: string
+  selected: boolean
+  minWidth?: number
+  minHeight?: number
+  onResizeStart?(): void
+  onResizeEnd?(box: ResizeParams): void
+}
+
+function Frame({ id, selected, minWidth = 100, minHeight = 60, onResizeStart, onResizeEnd }: FrameProps) {
   const { resize } = useContext(ActionsContext)!
   return (
     <>
       {selected && (
-        <NodeResizer minWidth={small ? 60 : 100} minHeight={small ? 40 : 60} color="var(--accent)" onResizeEnd={(_, box) => resize(id, onResize?.(box) ?? box)} />
+        <NodeResizer
+          minWidth={minWidth}
+          minHeight={minHeight}
+          color="var(--accent)"
+          onResizeStart={onResizeStart}
+          onResizeEnd={(_, box) => (onResizeEnd ? onResizeEnd(box) : resize(id, box))}
+        />
       )}
       {(Object.keys(SIDES) as Side[]).map((side) => (
         <Handle key={side} id={side} type="source" position={SIDES[side]} />
@@ -285,17 +315,32 @@ export const Card = memo(function Card({ id, selected, data: { card } }: NodePro
   const color = colorOf(card.color)
   const look = lookOf(card)
   const box = useRef<HTMLDivElement>(null)
+  const { resize, fit } = useContext(ActionsContext)!
+  const [resizing, setResizing] = useState(false)
   // Um texto livre tem sempre a altura do que está escrito. Um post-it nunca fica menor que ela.
-  const fitHeight = (size: ResizeParams) => ({ ...size, y: look === 'free' ? card.y : size.y, height: box.current?.querySelector<HTMLElement>('.card-body')?.offsetHeight ?? size.height })
+  const resizeText = (size: ResizeParams) => {
+    const height = box.current!.offsetHeight
+    // Puxar a lateral fixa a largura, e o texto passa a quebrar linha nela.
+    const wrap = isAutoWidth(card) && Math.abs(size.width - card.width) > 1
+    if (look === 'free') resize(id, { ...size, y: card.y, height }, wrap ? { mynotion: { ...(card.mynotion as object), wrap: true } } : undefined)
+    else resize(id, { ...size, height })
+    setResizing(false)
+  }
+  // A caixa de um texto criado antes, ou mudado por fora, é acertada quando ele é escolhido.
+  useLayoutEffect(() => {
+    if (look !== 'free' || !selected || editing || resizing) return
+    const size = textSize(card, box.current!)
+    if (size.height !== card.height || (size.width ?? card.width) !== card.width) fit(id, size)
+  }, [look, selected, editing, resizing, card, id, fit])
   const style = look === 'sticky' ? { background: paperOf(card.color), ...letters(card) } : look === 'free' ? { color, ...letters(card) } : color ? { borderColor: color } : undefined
   return (
     <>
       {isNote(card.file) && <NameAbove name={titleOf(card)} />}
       {/* A roda do mouse rola o texto de um cartão escolhido e move o quadro nos outros. */}
-      <div ref={box} className={`card ${look ?? ''} ${selected && !editing && !look ? 'nowheel' : ''}`} style={style as React.CSSProperties}>
+      <div ref={box} className={`card ${look ?? ''} ${isAutoWidth(card) && !resizing ? 'auto' : ''} ${selected && !editing && !look ? 'nowheel' : ''}`} style={style as React.CSSProperties}>
         <Content card={card} editing={editing} missing={card.type === 'file' && live.missing.has(card.file ?? '')} />
       </div>
-      <Frame id={id} selected={!!selected && !editing} small onResize={look ? fitHeight : undefined} />
+      <Frame id={id} selected={!!selected && !editing} minWidth={look === 'free' ? 20 : 60} minHeight={look === 'free' ? 20 : 40} onResizeStart={() => setResizing(true)} onResizeEnd={look ? resizeText : (size) => { setResizing(false); resize(id, size) }} />
     </>
   )
 })

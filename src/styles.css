@@ -143,8 +143,11 @@ header { font-size: 13px; }
 .card:is(.free, .sticky) :is(.editor, .cm-editor) { height: auto; }
 /* Sem isto, uma barra de rolagem pisca ao mudar o tamanho da letra. */
 .card:is(.free, .sticky) .cm-scroller { overflow: hidden !important; }
-.card.free { background: none; border-color: transparent; border-radius: 6px; }
+.card.free { height: auto; background: none; border-color: transparent; border-radius: 6px; }
+.card.free.auto { width: max-content; min-width: 20px; }
 .card.free > * { flex: none; }
+/* A largura do editor vem do texto, e não o contrário. */
+.card.free .cm-scroller { container-type: normal; }
 .card.free .card-body { padding: 6px; }
 .card.free .cm-content { padding: 0 6px !important; }
 /* O papel muda com o tema, e o texto é sempre escuro. */
