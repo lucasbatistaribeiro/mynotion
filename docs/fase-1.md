@@ -136,7 +136,7 @@ Um arquivo `.base` mostra páginas do cofre numa tabela: cada linha é uma pági
 - **Página nova:** o botão no alto cria a página na pasta da base, já com o que os filtros simples pedem, como a tag ou `status` igual a `ler`.
 - **Nova propriedade:** o `+` no fim das colunas pede o tipo, como Data ou Texto, e o nome, que é livre. Se as páginas já têm uma propriedade com esse nome, a coluna mostra os valores dela.
 - **Exibir:** mostra e oculta as propriedades da base e o que toda página tem, como tags, pasta e datas. Ocultar não apaga nada, e a propriedade continua na lista.
-- **Colunas:** o menu da coluna ordena, muda o nome só na base, move, oculta e tira da base. Tirar da base também não muda as páginas. A largura muda arrastando a borda.
+- **Colunas:** o duplo clique no alto da coluna muda o nome dela, só na base. O menu ordena, muda o nome, move, oculta e tira da base. Tirar da base também não muda as páginas. A largura muda arrastando a borda.
 - **Filtrar e ordenar:** condições em campos, conforme o tipo da propriedade, e uma ordem com várias colunas.
 
 O que ainda não dá para fazer no app:

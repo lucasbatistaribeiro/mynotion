@@ -12,18 +12,22 @@ interface Props {
   group?: boolean
   className?: string
   disabled?: boolean
+  /** O segundo clique fecha o menu e chama isto. */
+  onDoubleClick?(): void
   children: ReactNode
 }
 
 /** Um botão que abre um menu ao lado dele. */
-export const MenuButton = ({ label, items, showMenu, above, group, className = 'icon', disabled, children }: Props) => (
+export const MenuButton = ({ label, items, showMenu, above, group, className = 'icon', disabled, onDoubleClick, children }: Props) => (
   <button
     className={className}
     title={label}
     aria-label={label}
     aria-haspopup="menu"
     disabled={disabled}
-    onClick={({ currentTarget: button }) => {
+    onDoubleClick={onDoubleClick}
+    onClick={({ currentTarget: button, detail }) => {
+      if (onDoubleClick && detail > 1) return
       const { left } = (group ? button.parentElement! : button).getBoundingClientRect()
       const { top, bottom } = (button.closest('.bar') ?? button).getBoundingClientRect()
       const y = above ? top - 8 : bottom + 4

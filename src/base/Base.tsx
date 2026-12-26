@@ -17,7 +17,7 @@ import { type Property, type PropertyType, type PropertyValue, putProperty, remo
 import { BaseDoc, parseBase } from './base-doc'
 import { CellEditor, CellValue, type Step } from './Cell'
 import { FILE_FIELDS, GENERAL, keyOf, kindOfColumn, labelOf, NAME, sorted, typesOf, valueAt } from './columns'
-import { type Column, FilterDialog, LabelDialog, NewPropertyDialog, ShowDialog, SortDialog } from './dialogs'
+import { type Column, FilterDialog, NewPropertyDialog, ShowDialog, SortDialog } from './dialogs'
 import { isEmpty, type Scope, toText } from './expression'
 import { demands, type Group, passes, sourceOf, withSource } from './filters'
 import { type Pages, usePages } from './use-pages'
@@ -470,12 +470,27 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
                 const { label, type } = columnOf(id)
                 const order = view.sort.find((item) => item.id === id)
                 return (
-                  <div key={id} role="columnheader" className={id === NAME && id === view.columns[0] ? 'pinned' : undefined} aria-sort={order && (order.down ? 'descending' : 'ascending')}>
-                    <MenuButton className="labeled" showMenu={showMenu} items={() => headMenu(id)}>
-                      <PropertyIcon name={id.slice(id.indexOf('.') + 1)} type={type} />
-                      <span className="ellipsis">{label}</span>
-                      {order && <span aria-hidden>{order.down ? '↓' : '↑'}</span>}
-                    </MenuButton>
+                  <div key={id} role="columnheader" className={id === NAME && id === view.columns[0] ? 'pinned' : undefined} aria-sort={order && (order.down ? 'descending' : 'ascending')} title={label === labelOf(id) ? undefined : `Nas páginas: ${labelOf(id)}`}>
+                    {labeling === id ? (
+                      <NameInput
+                        name={label}
+                        label="Nome da coluna"
+                        placeholder={labelOf(id)}
+                        check={() => null}
+                        // Vazio, volta o nome de origem.
+                        onSubmit={async (next) => {
+                          doc.setLabel(id, next && next !== labelOf(id) ? next : null)
+                          return null
+                        }}
+                        onClose={() => setLabeling(null)}
+                      />
+                    ) : (
+                      <MenuButton className="labeled" showMenu={showMenu} items={() => headMenu(id)} onDoubleClick={() => setLabeling(id)}>
+                        <PropertyIcon name={id.slice(id.indexOf('.') + 1)} type={type} />
+                        <span className="ellipsis">{label}</span>
+                        {order && <span aria-hidden>{order.down ? '↓' : '↑'}</span>}
+                      </MenuButton>
+                    )}
                     <span
                       className="base-grip"
                       title="Arraste para mudar a largura"
@@ -552,14 +567,6 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
         />
       )}
       {adding && <NewPropertyDialog type={adding} shown={view.columns} columns={columns} onAdd={addProperty} onClose={() => setAdding(null)} />}
-      {labeling && (
-        <LabelDialog
-          label={labelOf(labeling, data)}
-          name={labelOf(labeling)}
-          onSave={(label) => label !== labelOf(labeling, data) && doc.setLabel(labeling, label && label !== labelOf(labeling) ? label : null)}
-          onClose={() => setLabeling(null)}
-        />
-      )}
       {open === 'folder' && <FilePicker label="Escolha a pasta das páginas" files={asFiles(folders)} recent={[]} onPick={(folder) => setSource({ folder })} onClose={() => setOpen(null)} />}
       {open === 'tag' && <FilePicker label="Escolha a tag das páginas" files={asFiles(tags)} recent={[]} onPick={(tag) => setSource({ tag })} onClose={() => setOpen(null)} />}
     </div>

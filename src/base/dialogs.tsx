@@ -259,23 +259,3 @@ export function NewPropertyDialog({ type, shown, columns, onAdd, onClose }: NewP
     </Dialog>
   )
 }
-
-export function LabelDialog({ label, name, onSave, onClose }: { label: string; name: string; onSave(label: string): void; onClose(): void }) {
-  const [text, setText] = useState(label)
-  return (
-    <Dialog title="Nome da coluna" onClose={onClose}>
-      <form
-        className="base-label"
-        onSubmit={(event) => {
-          event.preventDefault()
-          onSave(text.trim())
-          onClose()
-        }}
-      >
-        <input aria-label="Nome da coluna" placeholder={name} spellCheck={false} value={text} onChange={(event) => setText(event.target.value)} />
-        <button className="primary">Salvar</button>
-      </form>
-      <Hint>Muda só o nome nesta base. Nas páginas, a propriedade continua como {name}.</Hint>
-    </Dialog>
-  )
-}
