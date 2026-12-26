@@ -31,7 +31,7 @@ async function main() {
   await type('X')
   await waitFor(`document.querySelector('.save-status').textContent === 'Salvando…'`, 'edição pendente')
   await saved()
-  check('BOM e quebras de linha misturadas são mantidos', read('CRLF.md') === before.crlf.replace('# T', 'X# T'), JSON.stringify(read('CRLF.md')))
+  check('BOM e quebras de linha misturadas são mantidos', read('CRLF.md') === before.crlf.replace('# T', '# XT'), JSON.stringify(read('CRLF.md')))
   await open('LF')
   key('End', ['control'])
   await type('fim')

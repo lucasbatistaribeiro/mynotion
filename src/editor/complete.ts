@@ -4,6 +4,7 @@ import { syntaxTree } from '@codemirror/language'
 import type { EditorState, Extension } from '@codemirror/state'
 import { type EditorView, keymap } from '@codemirror/view'
 import { folderOf, plain, titleOf } from '../vault/names'
+import { addMenu, addMenuExtras, type Block, example } from './add-menu'
 
 export interface Suggestions {
   /** Caminhos do cofre que combinam com o texto. Com embed, também imagens. */
@@ -120,20 +121,47 @@ const text = (insert: string | (() => string)): Run => (view, from, to) => {
   view.dispatch({ changes: { from, to, insert: value }, selection: { anchor: from + value.length }, userEvent: 'input.complete' })
 }
 
-const slashItems = (actions: SlashActions): { label: string; detail?: string; words?: string; run: Run }[] => [
-  { label: 'Título 1', detail: '#', words: 'h1 cabeçalho', run: prefix('# ') },
-  { label: 'Título 2', detail: '##', words: 'h2 cabeçalho', run: prefix('## ') },
-  { label: 'Título 3', detail: '###', words: 'h3 cabeçalho', run: prefix('### ') },
-  { label: 'Lista', detail: '-', words: 'marcadores', run: prefix('- ') },
-  { label: 'Lista numerada', detail: '1.', run: prefix('1. ') },
-  { label: 'Lista de tarefas', detail: '- [ ]', words: 'afazeres todo', run: prefix('- [ ] ') },
-  { label: 'Citação', detail: '>', run: prefix('> ') },
-  { label: 'Tabela', run: block('| Coluna 1 | Coluna 2 |\n| --- | --- |\n| ¦ |  |\n') },
-  { label: 'Código', detail: '```', words: 'bloco', run: block('```\n¦\n```') },
-  { label: 'Linha divisória', detail: '---', words: 'separador', run: block('---\n\n¦') },
+const BASIC = { name: 'Blocos básicos', rank: 0 }
+const INSERT = { name: 'Inserir', rank: 1 }
+const PAGE = { name: 'Página', rank: 2 }
+type Item = Omit<Block, 'apply'> & { words?: string; run: Run }
+
+const heading = (level: number, caption: string): Item => ({
+  label: `Título ${level}`,
+  detail: '#'.repeat(level),
+  words: `h${level} cabeçalho`,
+  section: BASIC,
+  icon: 'heading',
+  level,
+  info: example(`<b class="lp-h${level}">Uma ideia</b><p>O texto que vem depois dela.</p>`, caption),
+  run: prefix(`${'#'.repeat(level)} `)
+})
+
+const slashItems = (actions: SlashActions): Item[] => [
+  { label: 'Texto', words: 'paragrafo normal', section: BASIC, icon: 'text', info: example('<p>Um parágrafo comum, para escrever à vontade.</p>', 'Texto simples'), run: prefix('') },
+  heading(1, 'Título de seção grande'),
+  heading(2, 'Título de seção médio'),
+  heading(3, 'Título de seção pequeno'),
+  heading(4, 'Título do tamanho do texto'),
+  { label: 'Lista com marcadores', detail: '-', words: 'pontos', section: BASIC, icon: 'bullets', info: example('<p>•&ensp;Pão</p><p>•&ensp;Café</p><p>•&ensp;Leite</p>', 'Lista simples'), run: prefix('- ') },
+  { label: 'Lista numerada', detail: '1.', section: BASIC, icon: 'numbers', info: example('<p>1.&ensp;Abrir</p><p>2.&ensp;Escrever</p><p>3.&ensp;Fechar</p>', 'Lista em ordem'), run: prefix('1. ') },
+  { label: 'Lista de tarefas', detail: '[]', words: 'afazeres todo', section: BASIC, icon: 'tasks', info: example('<p>☑&ensp;Comprar pão</p><p>☐&ensp;Ligar para a Ana</p>', 'Caixas para marcar'), run: prefix('- [ ] ') },
+  { label: 'Citação', detail: '>', section: BASIC, icon: 'quote', info: example('<p class="lp-quote">Menos é mais.</p>', 'Destaca uma frase'), run: prefix('> ') },
   {
-    label: 'Link para uma nota',
+    label: 'Tabela',
+    section: BASIC,
+    icon: 'table',
+    info: example('<table><tr><th>Nome</th><th>Ano</th></tr><tr><td>Ana</td><td>1990</td></tr><tr><td>Rui</td><td>1985</td></tr></table>', 'Linhas e colunas'),
+    run: block('| Coluna 1 | Coluna 2 |\n| --- | --- |\n| ¦ |  |\n')
+  },
+  { label: 'Código', detail: '```', words: 'bloco', section: BASIC, icon: 'code', info: example('<p class="lp-code">const a = 1<br>const b = 2</p>', 'Trecho de código'), run: block('```\n¦\n```') },
+  { label: 'Linha divisória', detail: '---', words: 'separador', section: BASIC, icon: 'divider', info: example('<p>Uma parte.</p><hr><p>Outra parte.</p>', 'Separa dois trechos'), run: block('---\n\n¦') },
+  {
+    label: 'Link para uma página',
     detail: '[[',
+    words: 'nota',
+    section: INSERT,
+    icon: 'page',
     run: (view, from, to) => {
       text('[[')(view, from, to)
       startCompletion(view)
@@ -142,14 +170,19 @@ const slashItems = (actions: SlashActions): { label: string; detail?: string; wo
   {
     label: 'Imagem ou arquivo',
     words: 'anexo foto pdf',
+    section: INSERT,
+    icon: 'image',
     run: (view, from, to) => {
       text('')(view, from, to)
       actions.attach(view)
     }
   },
+  { label: 'Data de hoje', section: INSERT, icon: 'date', run: text(today) },
   {
     label: 'Propriedade',
     words: 'metadados tags',
+    section: PAGE,
+    icon: 'property',
     run: (view, from, to) => {
       text('')(view, from, to)
       actions.addProperty(view)
@@ -158,12 +191,13 @@ const slashItems = (actions: SlashActions): { label: string; detail?: string; wo
   {
     label: 'Capa da página',
     words: 'imagem banner',
+    section: PAGE,
+    icon: 'cover',
     run: (view, from, to) => {
       text('')(view, from, to)
       actions.addCover(view)
     }
-  },
-  { label: 'Data de hoje', run: text(today) }
+  }
 ]
 
 const slashSource = (actions: SlashActions) => {
@@ -176,12 +210,13 @@ const slashSource = (actions: SlashActions) => {
     return {
       from: context.pos - typed.length - 1,
       filter: false,
-      options: found.map(({ label, detail, run }) => ({ label, detail, apply: (view, _, from, to) => run(view, from, to) }))
+      options: found.map(({ run, search, words, ...item }): Block => ({ ...item, apply: (view, _, from, to) => run(view, from, to) }))
     }
   }
 }
 
 export const suggestions = (options: Suggestions, actions: SlashActions): Extension => [
-  autocompletion({ override: [slashSource(actions), linkSource(options), tagSource(options)], icons: false, maxRenderedOptions: 50 }),
+  autocompletion({ override: [slashSource(actions), linkSource(options), tagSource(options)], icons: false, maxRenderedOptions: 50, ...addMenu }),
+  addMenuExtras,
   keymap.of([{ key: 'Tab', run: acceptCompletion }])
 ]
