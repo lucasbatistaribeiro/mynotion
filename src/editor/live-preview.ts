@@ -3,6 +3,8 @@ import { type EditorState, type Range, StateEffect } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view'
 import type { SyntaxNodeRef } from '@lezer/common'
 import { cleanUrl } from './links'
+import { RowWidget, type TableOptions, typingTable } from './table'
+import { cellsOf } from './table-text'
 
 /** Refaz a formatação quando os arquivos do cofre mudam: um link ou uma imagem pode ter passado a existir. */
 export const refresh = StateEffect.define<null>()
@@ -76,32 +78,6 @@ class BulletWidget extends WidgetType {
   }
 }
 
-/** Uma linha de tabela. Cada linha vira um widget, então só as visíveis são montadas. */
-class TableRowWidget extends WidgetType {
-  constructor(
-    readonly cells: string[],
-    readonly header: boolean
-  ) {
-    super()
-  }
-  eq(other: TableRowWidget) {
-    return other.header === this.header && other.cells.join('\0') === this.cells.join('\0')
-  }
-  toDOM() {
-    const row = document.createElement('span')
-    row.className = this.header ? 'lp-row lp-row-header' : 'lp-row'
-    for (const cell of this.cells) {
-      const el = document.createElement('span')
-      el.textContent = cell
-      row.append(el)
-    }
-    return row
-  }
-  ignoreEvent() {
-    return false
-  }
-}
-
 const hide = Decoration.replace({})
 const line = (name: string) => Decoration.line({ class: name })
 const quoteLine = line('lp-quote')
@@ -120,23 +96,15 @@ export function frontmatterEnd(state: EditorState): number {
   return 0
 }
 
-const splitRow = (text: string) =>
-  text
-    .trim()
-    .replace(/^\|/, '')
-    .replace(/(?<!\\)\|$/, '')
-    .split(/(?<!\\)\|/)
-    .map((cell) => cell.trim().replaceAll('\\|', '|'))
-
 /** O que é uma coisa só para o cursor: ele passa por cima, e apagar tira tudo. */
 const whole = Decoration.mark({})
 
-function build(view: EditorView, options: PreviewOptions): { shown: DecorationSet; atomic: DecorationSet } {
+function build(view: EditorView, options: TableOptions): { shown: DecorationSet; atomic: DecorationSet } {
   const { state } = view
   const { doc } = state
   const out: Range<Decoration>[] = []
   const atomic: Range<Decoration>[] = []
-  // As marcas ficam sempre escondidas. Só tabelas e as pontas de um código aparecem como texto onde está o cursor.
+  // As marcas ficam sempre escondidas. Só as pontas de um código aparecem como texto onde está o cursor.
   const touched = (from: number, to: number) =>
     state.selection.ranges.some((r) => r.to >= doc.lineAt(from).from && r.from <= doc.lineAt(to).to)
   const eachLine = (from: number, to: number, decoration: Decoration) => {
@@ -266,8 +234,10 @@ function build(view: EditorView, options: PreviewOptions): { shown: DecorationSe
         return
       }
       case 'Table': {
-        if (touched(from, to)) return false
+        if (state.field(typingTable, false) && touched(from, to)) return false
         const first = doc.lineAt(from).number
+        const last = doc.lineAt(to).number
+        const width = cellsOf(doc.line(first).text).length
         for (const range of view.visibleRanges) {
           let pos = Math.max(from, range.from)
           while (pos <= Math.min(to, range.to)) {
@@ -276,7 +246,9 @@ function build(view: EditorView, options: PreviewOptions): { shown: DecorationSe
               out.push(line('lp-row-divider').range(current.from))
               if (current.length) out.push(hide.range(current.from, current.to))
             } else if (current.length) {
-              const widget = new TableRowWidget(splitRow(current.text), current.number === first)
+              const cells = cellsOf(current.text).map(({ text }) => text)
+              while (cells.length < width) cells.push('')
+              const widget = new RowWidget(cells, current.number === first, current.number === last || (last === first + 1 && current.number === first), options)
               out.push(Decoration.replace({ widget }).range(current.from, current.to))
             }
             pos = current.to + 1
@@ -299,7 +271,7 @@ function safeDecode(text: string) {
   }
 }
 
-export function livePreview(options: PreviewOptions) {
+export function livePreview(options: TableOptions) {
   const plugin = ViewPlugin.fromClass(
       class {
         drawn: ReturnType<typeof build>

@@ -16,6 +16,7 @@ import { livePreview, type PreviewOptions, refresh } from './live-preview'
 import { marks } from './marks'
 import type { PageName } from './PageTitle'
 import { chooseCover, propertiesPanel, refreshPage, startAdding, withBody } from './properties-panel'
+import { tables } from './table'
 import { wikiLink } from './wiki-link'
 
 const style = HighlightStyle.define([
@@ -73,6 +74,21 @@ export function Editor({ file, page, preview, suggest, attach, onReady, onEdit, 
   // Antes de a tela mudar, enquanto a rolagem ainda pode ser lida.
   useLayoutEffect(() => {
     const attachFile: Attach = (item) => latest.current.attach(item)
+    const suggest: Suggestions = {
+      paths: (text, embed) => latest.current.suggest.paths(text, embed),
+      linkTo: (path) => latest.current.suggest.linkTo(path),
+      headings: (target) => latest.current.suggest.headings(target),
+      tags: () => latest.current.suggest.tags()
+    }
+    const preview: PreviewOptions = {
+      imageUrl: (target) => latest.current.imageUrl(target),
+      linkExists: (target) => latest.current.linkExists(target),
+      openLink: (target, newTab) => latest.current.openLink(target, newTab)
+    }
+    /** O que vale para a nota e para cada célula de tabela. */
+    const writing: Extension = [marks, formatBar, links(preview), syntaxHighlighting(style), attachments(attachFile)]
+    // Numa célula não há outros blocos, então não há menu /.
+    const cell: Extension = [suggestions(suggest), writing, livePreview({ ...preview, cell: [] })]
     const state = restoreState(file, [
       history(),
       drawSelection(),
@@ -99,30 +115,18 @@ export function Editor({ file, page, preview, suggest, attach, onReady, onEdit, 
         : addBlock,
       // Antes dos atalhos padrão, que usam Tab e Ctrl+I para outras coisas.
       suggestions(
-        {
-          paths: (text, embed) => latest.current.suggest.paths(text, embed),
-          linkTo: (path) => latest.current.suggest.linkTo(path),
-          headings: (target) => latest.current.suggest.headings(target),
-          tags: () => latest.current.suggest.tags()
-        },
+        suggest,
         { attach: (view) => chooseFiles(view, attachFile), addProperty: startAdding, addCover: chooseCover }
       ),
-      marks,
-      formatBar,
-      links({ linkExists: (target) => latest.current.linkExists(target) }),
+      tables,
+      writing,
       keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
       markdown({ base: markdownLanguage, extensions: wikiLink }),
-      syntaxHighlighting(style),
       propertiesPanel({
         page: page && (() => latest.current.page!),
         tags: () => latest.current.suggest.tags(), imageUrl: (target) => latest.current.imageUrl(target), attach: attachFile
       }),
-      attachments(attachFile),
-      livePreview({
-        imageUrl: (target) => latest.current.imageUrl(target),
-        linkExists: (target) => latest.current.linkExists(target),
-        openLink: (target, newTab) => latest.current.openLink(target, newTab)
-      }),
+      livePreview({ ...preview, cell }),
       EditorView.updateListener.of((update) => {
         if (!update.docChanged) return
         file.edit(() => update.view.state.doc.toString())

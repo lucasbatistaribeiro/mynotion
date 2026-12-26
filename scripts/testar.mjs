@@ -99,6 +99,12 @@ writeFileSync(
   '# Título\nO **Charles Eames** foi *um* designer. Veja [o site dele](https://exemplo.com/um/endereco/bem/longo?a=1) e [[Texto|a memória]].\n- item\n- [ ] tarefa\n> citação\n'
 )
 
+// Cofre dos testes de tabela.
+const tableVault = join(base, 'cofre-tabela')
+mkdirSync(tableVault)
+writeFileSync(join(tableVault, 'Tabela.md'), 'antes\n\n| Nome | Ano | Nota |\n| :-- | --: | --- |\n| Ana | 1990 | **forte** e x\\|y |\n|Rui|1985| [site](https://exemplo.com) |\n\ndepois\n')
+writeFileSync(join(tableVault, 'Manual.md'), '')
+
 // Cofre dos testes de canvas.
 const canvasVault = join(base, 'cofre-canvas')
 mkdirSync(join(canvasVault, 'Pasta'), { recursive: true })
@@ -202,6 +208,7 @@ const suites = {
   arquivos: () => play('testar-arquivos.cjs', { MYNOTION_COFRE: organize, MYNOTION_DADOS: data('arquivos') }),
   editor: () => play('testar-editor.cjs', { MYNOTION_COFRE: editorVault, MYNOTION_DADOS: data('editor') }),
   escrita: () => play('testar-escrita.cjs', { MYNOTION_COFRE: writeVault, MYNOTION_DADOS: data('escrita') }),
+  tabela: () => play('testar-tabela.cjs', { MYNOTION_COFRE: tableVault, MYNOTION_DADOS: data('tabela') }),
   canvas: () => play('testar-canvas.cjs', { MYNOTION_COFRE: canvasVault, MYNOTION_DADOS: data('canvas') }),
   grupo: () => play('testar-grupo.cjs', { MYNOTION_COFRE: groupVault, MYNOTION_DADOS: data('grupo') }),
   timeline: () => play('testar-timeline.cjs', { MYNOTION_COFRE: timeVault, MYNOTION_DADOS: data('timeline') }),

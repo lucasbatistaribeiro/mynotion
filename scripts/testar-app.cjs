@@ -37,7 +37,7 @@ async function main() {
   await type('fim')
   await waitFor(`document.querySelector('.save-status').textContent === 'Salvando…'`, 'edição pendente')
   await saved()
-  check('o resto do Markdown não é reformatado', read('LF.md') === `${before.lf}fim`, JSON.stringify(read('LF.md')))
+  check('o resto do Markdown não é reformatado', read('LF.md') === `${before.lf}\nfim`, JSON.stringify(read('LF.md')))
   check('não sobra arquivo temporário', !readdirSync(vault).some((f) => f.endsWith('.tmp')))
 
   // Conflito com mudança de fora

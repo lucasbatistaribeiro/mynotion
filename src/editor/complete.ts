@@ -99,8 +99,11 @@ function setPrefix(view: EditorView, from: number, to: number, prefix: string) {
 function insertBlock(view: EditorView, from: number, to: number, block: string) {
   const { doc } = view.state
   const line = doc.lineAt(from)
-  const before = line.text.slice(0, from - line.from).trim() ? '\n\n' : ''
-  const start = before ? from : line.from
+  const inline = line.text.slice(0, from - line.from).trim() !== ''
+  // Encostados num parágrafo, os traços virariam título, e a tabela, texto.
+  const beside = line.number > 1 && !/^(---)?\s*$/.test(doc.line(line.number - 1).text)
+  const before = inline ? '\n\n' : beside ? '\n' : ''
+  const start = inline ? from : line.from
   const after = doc.sliceString(to, line.to).trim() ? '\n\n' : ''
   const cursor = block.indexOf('¦')
   view.dispatch({
@@ -215,8 +218,8 @@ const slashSource = (actions: SlashActions) => {
   }
 }
 
-export const suggestions = (options: Suggestions, actions: SlashActions): Extension => [
-  autocompletion({ override: [slashSource(actions), linkSource(options), tagSource(options)], icons: false, maxRenderedOptions: 50, ...addMenu }),
+export const suggestions = (options: Suggestions, actions?: SlashActions): Extension => [
+  autocompletion({ override: [...(actions ? [slashSource(actions)] : []), linkSource(options), tagSource(options)], icons: false, maxRenderedOptions: 50, ...addMenu }),
   addMenuExtras,
   keymap.of([{ key: 'Tab', run: acceptCompletion }])
 ]

@@ -175,7 +175,8 @@ const button = ViewPlugin.fromClass(
       const { slash, ...changes } = newBlock(view.state, this.line, above)
       this.slash = -1
       view.dispatch({ changes, selection: { anchor: slash + 1 }, scrollIntoView: true, userEvent: 'input' })
-      this.slash = slash
+      // Ao lado de uma tabela entra mais uma linha, então vale onde o cursor ficou.
+      this.slash = view.state.selection.main.head - 1
       this.opened = false
       view.focus()
       startCompletion(view)
