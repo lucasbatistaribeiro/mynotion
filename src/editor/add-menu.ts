@@ -1,5 +1,5 @@
-/** O visual da lista de blocos, a do + e a do menu /: ícones, exemplo ao lado e rodapé. */
-import { closeCompletion, type Completion, completionStatus, currentCompletions } from '@codemirror/autocomplete'
+/** O visual da lista de blocos, a do + e a do menu /: ícones, destaque e rodapé. */
+import { closeCompletion, type Completion, completionStatus, currentCompletions, selectedCompletionIndex, setSelectedCompletion } from '@codemirror/autocomplete'
 import type { EditorState } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin } from '@codemirror/view'
 
@@ -27,14 +27,6 @@ export interface Block extends Completion {
   level?: number
 }
 const isBlock = (option: Completion): option is Block => 'icon' in option
-
-/** O que aparece ao lado: um exemplo e uma frase. */
-export const example = (html: string, caption: string) => () => {
-  const dom = document.createElement('div')
-  dom.innerHTML = `<div class="add-example">${html}</div>`
-  dom.append(caption)
-  return dom
-}
 
 const isOpen = (state: EditorState) => {
   const [first] = currentCompletions(state)
@@ -69,14 +61,26 @@ export const addMenuExtras = [
       constructor(readonly view: EditorView) {
         // Num cartão, a lista fica fora do editor.
         document.addEventListener('mousedown', this.close, true)
+        document.addEventListener('mousemove', this.hover)
       }
       /** O rodapé vem do CSS, então o clique nele chega como um clique na própria janela. */
       private close = (event: MouseEvent) => {
         if (!(event.target as Element).classList?.contains('add-menu') || completionStatus(this.view.state) !== 'active') return
         event.preventDefault()
+        // A lista já estaria fechada quando o clique chegasse a ela.
+        event.stopPropagation()
         closeCompletion(this.view)
       }
+      /** O destaque segue o mouse. Assim o mouse e as setas marcam sempre a mesma opção. */
+      private hover = (event: MouseEvent) => {
+        const { state } = this.view
+        if (completionStatus(state) !== 'active') return
+        const option = (event.target as Element).closest?.('.cm-tooltip-autocomplete li')
+        const index = Number(/-(\d+)$/.exec(option?.id ?? '')?.[1] ?? -1)
+        if (index >= 0 && index !== selectedCompletionIndex(state)) this.view.dispatch({ effects: setSelectedCompletion(index) })
+      }
       destroy() {
+        document.removeEventListener('mousemove', this.hover)
         document.removeEventListener('mousedown', this.close, true)
       }
     }

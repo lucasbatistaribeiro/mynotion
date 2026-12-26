@@ -433,7 +433,7 @@ kbd { font: 12px var(--mono); color: var(--muted); margin-left: 8px; }
 
 .cm-tooltip { background: var(--pop) !important; border: 1px solid var(--pop-line) !important; border-radius: 12px; box-shadow: 0 8px 24px var(--shadow); overflow: hidden; }
 .cm-tooltip-autocomplete > ul { font: 14px/1.5 'Segoe UI', system-ui, sans-serif !important; min-width: 260px !important; max-height: 300px !important; padding: 5px !important; }
-.cm-tooltip-autocomplete > ul > li { display: flex; justify-content: space-between; gap: 24px; padding: 4px 10px !important; border-radius: 8px; color: var(--text); }
+.cm-tooltip-autocomplete > ul > li { cursor: pointer; display: flex; justify-content: space-between; gap: 24px; padding: 4px 10px !important; border-radius: 8px; color: var(--text); }
 .cm-tooltip-autocomplete > ul > li[aria-selected] { background: var(--strong) !important; color: var(--text) !important; }
 /* A lista de blocos, do + e do menu /. */
 .cm-tooltip-autocomplete.add-menu { width: 324px; overflow: visible; }
@@ -446,13 +446,6 @@ kbd { font: 12px var(--mono); color: var(--muted); margin-left: 8px; }
 .add-icon[data-level]::after { content: attr(data-level); position: absolute; right: 0; bottom: 3px; font-size: 10px; font-weight: 600; line-height: 1; }
 .add-menu::before { content: 'esc'; position: absolute; right: 16px; bottom: 9px; font: 12px/1.5 'Segoe UI', system-ui, sans-serif; color: var(--muted); pointer-events: none; }
 .add-menu::after { content: 'Fechar menu'; display: block; padding: 8px 15px; border-top: 1px solid var(--pop-line); font: 14px/1.5 'Segoe UI', system-ui, sans-serif; color: var(--text); cursor: pointer; }
-.cm-tooltip.cm-completionInfo { box-sizing: border-box; width: max-content; min-width: 200px; max-width: 220px; margin: 0 6px !important; padding: 8px !important; font: 12px/1.5 'Segoe UI', system-ui, sans-serif; color: var(--text); }
-.cm-tooltip.cm-completionInfo:is(.cm-completionInfo-left-narrow, .cm-completionInfo-right-narrow) { display: none; }
-.add-example { margin-bottom: 6px; padding: 12px; overflow: hidden; background: var(--faint); border-radius: 8px; font-size: 13px; }
-.add-example > :is(p, b) { display: block; margin: 0; }
-.add-example hr { margin: 8px 0; border: 0; border-top: 1px solid var(--muted); }
-.add-example table { width: 100%; border-collapse: collapse; }
-.add-example :is(th, td) { padding: 2px 6px; text-align: left; border: 1px solid var(--line); }
 .cm-line[data-filter]::after { content: attr(data-filter); color: var(--muted); opacity: 0.7; pointer-events: none; }
 .cm-completionDetail { font-style: normal !important; font-size: 12px; color: var(--muted); margin: 0 !important; overflow: hidden; text-overflow: ellipsis; }
 .size { margin-left: auto; }

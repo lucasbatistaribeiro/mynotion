@@ -58,7 +58,7 @@ Para criar um cofre, por enquanto, crie uma pasta vazia na janela de "Abrir past
 - **Título:** o nome da página aparece grande no topo. Escrever nele renomeia o arquivo e atualiza os links.
 - **Propriedades:** aparecem abaixo do título. Passe o mouse ali para adicionar, esconder ou editar como texto. Também dá para adicionar com `Ctrl+;`, pelo menu `/` ou pelo menu da nota. O ícone de cada uma muda o tipo, e cada valor de lista tem uma cor.
 - **Tipos:** texto, lista, número, caixa de seleção e data. As tags são uma lista chamada `tags`, com sugestões das que já existem.
-- **Menu `/`:** cada bloco tem um ícone, o atalho à direita e, ao lado, um exemplo de como fica. Tem texto, títulos, listas, tarefas, citação, tabela, código, linha divisória, link, imagem ou arquivo, propriedade e data de hoje.
+- **Menu `/`:** cada bloco tem um ícone e o atalho à direita. Tem texto, títulos, listas, tarefas, citação, tabela, código, linha divisória, link, imagem ou arquivo, propriedade e data de hoje.
 - **Links:** `[[` sugere notas e canvas, e `![[` também sugere imagens. `[[Nota#` sugere os títulos dela. Clicar nesse link leva ao título.
 - **Tags:** `#` e uma letra sugerem as tags do cofre.
 - **Botão `+`:** aparece à esquerda da linha com o mouse ou o cursor. Clique para adicionar um bloco abaixo, ou `Alt`+clique para adicionar acima. Abre a mesma lista do menu `/`. Se você desistir com `Esc`, sobra só a linha vazia. Tabelas, códigos, citações e itens de lista não são cortados ao meio. Nos cartões do canvas, use o `/`.
