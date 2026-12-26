@@ -1,7 +1,9 @@
-import { type ReactNode, useEffect, useId, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { platform, type Theme, type UpdateState } from '../platform'
 import { DEFAULTS, FONTS, SPELLING, type VaultSettings, WIDTHS } from '../vault/vault-settings'
-import { Dialog } from './dialogs'
+import { Dialog } from '../ui/Dialog'
+import { Problem } from '../ui/messages'
+import { CheckSetting, ChoiceSetting, Setting } from '../ui/Setting'
 import { messageOf } from './use-workspace'
 import { vaultName } from './VaultList'
 
@@ -28,31 +30,6 @@ function updateText(update: UpdateState) {
 }
 
 const order = new Intl.Collator('pt-BR', { numeric: true })
-
-export function Setting({ label, hint, children }: { label: string; hint?: string; children(id: string): ReactNode }) {
-  const id = useId()
-  return (
-    <div className="setting">
-      <div>
-        <label htmlFor={id}>{label}</label>
-        {hint && <small>{hint}</small>}
-      </div>
-      {children(id)}
-    </div>
-  )
-}
-
-function Choice<T extends string>({ id, value, options, onChange }: { id: string; value: T; options: Record<T, string>; onChange(value: T): void }) {
-  return (
-    <select id={id} value={value} onChange={(event) => onChange(event.target.value as T)}>
-      {(Object.keys(options) as T[]).map((key) => (
-        <option key={key} value={key}>
-          {options[key]}
-        </option>
-      ))}
-    </select>
-  )
-}
 
 const labels = <T extends string>(options: Record<T, { label: string }>) =>
   Object.fromEntries(Object.entries<{ label: string }>(options).map(([key, { label }]) => [key, label])) as Record<T, string>
@@ -109,23 +86,22 @@ export function SettingsDialog({ vault, folders, settings, update, onInstall, on
   }
   return (
     <Dialog title="Configurações" onClose={onClose}>
-      {error && <p role="alert">{error}</p>}
+      {error && <Problem>{error}</Problem>}
       <div className="settings">
         <h3>Neste computador</h3>
-        <Setting label="Tema">{(id) => theme && <Choice id={id} value={theme} options={THEMES} onChange={(next) => attempt(platform.setTheme(next).then(setTheme))} />}</Setting>
-        <Setting label="Atualizar o app sozinho" hint="Procura versões novas no GitHub e instala quando o app fecha.">
-          {(id) =>
-            autoUpdate !== null && (
-              <input id={id} type="checkbox" checked={autoUpdate} onChange={(event) => attempt(platform.setAutoUpdate(event.target.checked).then(setAutoUpdate))} />
-            )
-          }
-        </Setting>
+        {theme && <ChoiceSetting label="Tema" value={theme} options={THEMES} onChange={(next) => attempt(platform.setTheme(next).then(setTheme))} />}
+        {autoUpdate !== null && (
+          <CheckSetting
+            label="Atualizar o app sozinho"
+            hint="Procura versões novas no GitHub e instala quando o app fecha."
+            checked={autoUpdate}
+            onChange={(next) => attempt(platform.setAutoUpdate(next).then(setAutoUpdate))}
+          />
+        )}
 
         <h3>No cofre {vaultName(vault)}</h3>
-        <Setting label="Fonte das notas">{(id) => <Choice id={id} value={settings.font} options={labels(FONTS)} onChange={(font) => change({ font })} />}</Setting>
-        <Setting label="Largura do texto">
-          {(id) => <Choice id={id} value={settings.lineWidth} options={labels(WIDTHS)} onChange={(lineWidth) => change({ lineWidth })} />}
-        </Setting>
+        <ChoiceSetting label="Fonte das notas" value={settings.font} options={labels(FONTS)} onChange={(font) => change({ font })} />
+        <ChoiceSetting label="Largura do texto" value={settings.lineWidth} options={labels(WIDTHS)} onChange={(lineWidth) => change({ lineWidth })} />
         <Setting label="Pasta de anexos" hint="Vale para os próximos anexos. Os que já existem ficam onde estão.">
           {(id) => (
             <select id={id} value={`/${settings.attachmentsFolder}`} onChange={(event) => change({ attachmentsFolder: event.target.value.slice(1) })}>
@@ -147,12 +123,19 @@ export function SettingsDialog({ vault, folders, settings, update, onInstall, on
             </select>
           )}
         </Setting>
-        <Setting label="Atualizar links" hint="Ao renomear ou mover, corrige os links nas outras notas.">
-          {(id) => <input id={id} type="checkbox" checked={settings.updateLinks} onChange={(event) => change({ updateLinks: event.target.checked })} />}
-        </Setting>
-        <Setting label="Verificar a ortografia" hint="O dicionário pode ser baixado da internet. Com os dois idiomas, as sugestões vêm só em inglês.">
-          {(id) => <Choice id={id} value={settings.spelling} options={labels(SPELLING)} onChange={(spelling) => change({ spelling })} />}
-        </Setting>
+        <CheckSetting
+          label="Atualizar links"
+          hint="Ao renomear ou mover, corrige os links nas outras notas."
+          checked={settings.updateLinks}
+          onChange={(updateLinks) => change({ updateLinks })}
+        />
+        <ChoiceSetting
+          label="Verificar a ortografia"
+          hint="O dicionário pode ser baixado da internet. Com os dois idiomas, as sugestões vêm só em inglês."
+          value={settings.spelling}
+          options={labels(SPELLING)}
+          onChange={(spelling) => change({ spelling })}
+        />
         <div className="setting">
           <small className="path">{vault}</small>
           <button onClick={() => attempt(platform.showVault())}>Abrir a pasta</button>

@@ -27,6 +27,8 @@ export const baseOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 export const joinPath = (folder: string, name: string) => (folder ? `${folder}/${name}` : name)
 /** Só notas, canvas e timelines escondem a extensão. */
 export const titleOf = (path: string) => baseOf(path).replace(/\.(md|canvas|timeline)$/i, '')
+export const isNote = (path = '') => /\.md$/i.test(path)
+export const isImage = (path = '') => /\.(png|jpe?g|gif|webp|svg)$/i.test(path)
 /** O caminho depois que from virou to, também para o que está dentro de uma pasta movida. */
 export const movedPath = (path: string, from: string, to: string) =>
   path === from ? to : path.startsWith(`${from}/`) ? to + path.slice(from.length) : path

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { platform, type TagCount } from '../platform'
-import { folderOf, titleOf } from '../vault/names'
+import { folderOf, isNote, titleOf } from '../vault/names'
 import type { Heading } from '../vault/outline'
-import { VirtualList } from './VirtualList'
+import { VirtualList } from '../ui/VirtualList'
+import { Hint } from '../ui/messages'
 
 export const RIGHT_VIEWS = { links: 'Links inversos', outline: 'Sumário', tags: 'Tags' }
 export type RightView = keyof typeof RIGHT_VIEWS
@@ -35,7 +36,7 @@ export function RightPanel({ view, onView, path, backlinks, headings, version, o
   }, [view, version])
 
   const top = headings.reduce((least, heading) => Math.min(least, heading.level), 6)
-  const isNote = !!path && /\.md$/i.test(path)
+  const onNote = isNote(path ?? '')
   return (
     <>
       <nav>
@@ -64,10 +65,10 @@ export function RightPanel({ view, onView, path, backlinks, headings, version, o
             )}
           />
         ) : (
-          <p className="hint">{path ? 'Nenhuma nota tem link para esta.' : 'Abra uma nota para ver quem tem link para ela.'}</p>
+          <Hint>{path ? 'Nenhuma nota tem link para esta.' : 'Abra uma nota para ver quem tem link para ela.'}</Hint>
         ))}
       {view === 'outline' &&
-        (isNote && headings.length ? (
+        (onNote && headings.length ? (
           <VirtualList
             items={headings}
             rowHeight={28}
@@ -84,7 +85,7 @@ export function RightPanel({ view, onView, path, backlinks, headings, version, o
             )}
           />
         ) : (
-          <p className="hint">{isNote ? 'Esta nota não tem títulos.' : 'Abra uma nota para ver os títulos dela.'}</p>
+          <Hint>{onNote ? 'Esta nota não tem títulos.' : 'Abra uma nota para ver os títulos dela.'}</Hint>
         ))}
       {view === 'tags' &&
         (tags.length ? (
@@ -99,7 +100,7 @@ export function RightPanel({ view, onView, path, backlinks, headings, version, o
             )}
           />
         ) : (
-          <p className="hint">Nenhuma nota tem tags.</p>
+          <Hint>Nenhuma nota tem tags.</Hint>
         ))}
     </>
   )

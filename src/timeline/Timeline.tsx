@@ -1,16 +1,21 @@
 /** Páginas do cofre em ordem de data, numa pista em perspectiva. A roda do mouse anda no tempo. */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Dialog } from '../app/dialogs'
-import { DRAG } from '../app/FileTree'
-import { CalendarOffIcon, ChevronIcon, NewNoteIcon, RedoIcon, SettingsIcon, UndoIcon } from '../app/icons'
-import type { MenuState } from '../app/Menu'
-import { FilePicker } from '../app/Picker'
-import { Setting } from '../app/SettingsDialog'
-import { type EditorTools, isNote, Note, ToolsContext } from '../canvas/cards'
+import { Bar } from '../ui/Bar'
+import { Dialog } from '../ui/Dialog'
+import { DRAG } from '../ui/drag'
+import { HistoryButtons } from '../ui/HistoryButtons'
+import { IconButton } from '../ui/IconButton'
+import { CalendarOffIcon, ChevronIcon, NewNoteIcon, SettingsIcon } from '../ui/icons'
+import type { MenuState } from '../ui/Menu'
+import { MenuButton } from '../ui/MenuButton'
+import { Empty, Hint } from '../ui/messages'
+import { type EditorTools, Note, ToolsContext } from '../ui/NoteCard'
+import { FilePicker } from '../ui/Picker'
+import { Setting } from '../ui/Setting'
 import { newId } from '../canvas/operations'
 import { type FileEntry, platform } from '../platform'
 import { splitNote } from '../vault/cover'
-import { folderOf, joinPath, titleOf } from '../vault/names'
+import { folderOf, isNote, joinPath, titleOf } from '../vault/names'
 import type { OpenFile } from '../vault/open-file'
 import type { Property } from '../vault/properties'
 import { endOf, type Moment, orderOf, parseMoment, startOf, textOf, yearOf } from './dates'
@@ -117,10 +122,10 @@ function DateDialog({ entry, item, onSave, onRemove, onClose }: { entry: Entry; 
       >
         {field('Início', date, setDate, item.date ? null : entry.start)}
         {field('Fim (se tiver)', end, setEnd, item.end ? null : entry.end)}
-        <p className="hint" role={wrong ? 'alert' : undefined}>
+        <Hint role={wrong ? 'alert' : undefined}>
           {wrong ? 'Não entendi essa data. ' : ''}Escreva como 1796, 07/1796, 02/07/1796 ou 44 a.C. A data fica só nesta timeline, e a página não muda. Vazio, vale a data
           da página.
-        </p>
+        </Hint>
         <div className="time-buttons">
           <button type="button" className="danger" onClick={onRemove}>
             Remover da timeline
@@ -144,7 +149,7 @@ export function TimelineOrError(props: TimelineProps) {
       return true
     }
   }, [file])
-  return wrong ? <p className="empty">Esta timeline tem um erro no arquivo e não pôde ser aberta. O arquivo não foi alterado.</p> : <Timeline {...props} />
+  return wrong ? <Empty>Esta timeline tem um erro no arquivo e não pôde ser aberta. O arquivo não foi alterado.</Empty> : <Timeline {...props} />
 }
 
 function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, preview, suggest, attach }: TimelineProps) {
@@ -329,10 +334,6 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
     })
   }
   /** O menu abaixo de um botão. */
-  const below = (event: React.MouseEvent, items: MenuState['items']) => {
-    const { left, bottom } = event.currentTarget.getBoundingClientRect()
-    showMenu({ x: left, y: bottom + 6, items })
-  }
 
   const onKey = (event: KeyboardEvent) => {
     const { key, ctrlKey, shiftKey, altKey, metaKey } = event
@@ -392,11 +393,6 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
     [pages]
   )
   const lastClick = useRef<string | null>(null)
-  const icon = (label: string, picture: React.ReactNode, run: () => void, disabled = false) => (
-    <button className="icon" title={label} aria-label={label.replace(/ \(.*/, '')} disabled={disabled} onClick={run}>
-      {picture}
-    </button>
-  )
   const keyPicker = (id: string, name: 'startKey' | 'endKey') => (
     <select id={id} value={data[name] ?? ''} onChange={(event) => doc.apply({ ...doc.data, [name]: event.target.value || undefined })}>
       <option value="">Automática</option>
@@ -490,34 +486,28 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
         {ready && !dated.length && (
           <p className="time-empty">{undated.length ? 'As páginas daqui ainda não têm data.' : 'Adicione páginas que tenham uma data, ou arraste da árvore.'}</p>
         )}
-        <div className="canvas-bar time-bar" role="toolbar" aria-label="Timeline">
-          <button
+        <Bar label="Timeline" className="time-bar">
+          <MenuButton
             className="time-add"
-            aria-haspopup="menu"
-            onClick={(event) =>
-              below(event, [
-                { label: 'Página do cofre', run: pickPage },
-                { label: 'Páginas de uma pasta', run: pickFolder },
-                { label: 'Página nova', run: () => void newPage() }
-              ])
-            }
+            showMenu={showMenu}
+            items={[
+              { label: 'Página do cofre', run: pickPage },
+              { label: 'Páginas de uma pasta', run: pickFolder },
+              { label: 'Página nova', run: () => void newPage() }
+            ]}
           >
             <NewNoteIcon /> Adicionar <ChevronIcon />
-          </button>
+          </MenuButton>
           {ready && undated.length > 0 && (
-            <button
-              className="time-add"
-              title="Páginas sem data"
-              aria-haspopup="menu"
-              onClick={(event) => below(event, undated.map((entry) => ({ label: titleOf(entry.path), run: () => setDating(entry.id) })))}
-            >
+            <MenuButton className="time-add" showMenu={showMenu} items={() => undated.map((entry) => ({ label: titleOf(entry.path), run: () => setDating(entry.id) }))}>
               <CalendarOffIcon /> {undated.length} sem data
-            </button>
+            </MenuButton>
           )}
-          {icon('Desfazer (Ctrl+Z)', <UndoIcon />, () => doc.undo(), !doc.canUndo)}
-          {icon('Refazer (Ctrl+Y)', <RedoIcon />, () => doc.redo(), !doc.canRedo)}
-          {icon('Configurações da timeline', <SettingsIcon />, () => setSettings(true))}
-        </div>
+          <HistoryButtons doc={doc} />
+          <IconButton label="Configurações da timeline" onClick={() => setSettings(true)}>
+            <SettingsIcon />
+          </IconButton>
+        </Bar>
         <div
           className="time-strip"
           style={{ height: STRIP }}
@@ -571,7 +561,7 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
             <Setting label="Propriedade do fim" hint="Automática procura nomes como fim e morte.">
               {(id) => keyPicker(id, 'endKey')}
             </Setting>
-            <p className="hint">Vale só para esta timeline.</p>
+            <Hint>Vale só para esta timeline.</Hint>
           </div>
         </Dialog>
       )}

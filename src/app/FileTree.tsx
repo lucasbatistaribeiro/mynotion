@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import type { FileEntry } from '../platform'
 import { folderOf, titleOf } from '../vault/names'
-import { NameInput } from './NameInput'
-import { VirtualList } from './VirtualList'
+import { NameInput } from '../ui/NameInput'
+import { DRAG } from '../ui/drag'
+import { VirtualList } from '../ui/VirtualList'
 
 interface Folder {
   name: string
@@ -68,9 +69,6 @@ interface Props {
   onTrash(item: TreeItem): void
   onMove(from: string, folder: string): void
 }
-
-/** O caminho que está sendo arrastado. */
-export const DRAG = 'application/x-mynotion-caminho'
 
 export function FileTree(props: Props) {
   const { files, folders, sort, open, current, selected, renaming } = props

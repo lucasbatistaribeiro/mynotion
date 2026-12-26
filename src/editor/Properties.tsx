@@ -1,7 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { CheckIcon, CloseIcon, DateIcon, ImageIcon, ListIcon, NumberIcon, PlusIcon, TagIcon, TextIcon } from '../app/icons'
-import { useSetting } from '../app/settings'
-import { Tag } from '../app/Tag'
+import { IconButton } from '../ui/IconButton'
+import { CheckIcon, CloseIcon, DateIcon, ImageIcon, ListIcon, NumberIcon, PlusIcon, TagIcon, TextIcon } from '../ui/icons'
+import { Problem } from '../ui/messages'
+import { useSetting } from '../ui/settings'
+import { Tag } from '../ui/Tag'
 import type { Cover } from '../vault/cover'
 import {
   addProperty,
@@ -163,14 +165,9 @@ export function Properties({ page, items: given, adding, cover, chooseCover, edi
                         }}
                       />
                     )}
-                    <button
-                      className="icon"
-                      title="Remover propriedade"
-                      aria-label={`Remover ${item.key}`}
-                      onClick={() => change((yaml) => removeProperty(yaml, item.key))}
-                    >
+                    <IconButton label="Remover propriedade" name={`Remover ${item.key}`} onClick={() => change((yaml) => removeProperty(yaml, item.key))}>
                       <CloseIcon />
-                    </button>
+                    </IconButton>
                   </div>
                 )
               })}
@@ -190,11 +187,7 @@ export function Properties({ page, items: given, adding, cover, chooseCover, edi
               )}
             </>
           )}
-          {problem && (
-            <p role="alert" className="props-problem">
-              {problem}
-            </p>
-          )}
+          {problem && <Problem>{problem}</Problem>}
         </div>
       )}
     </>
@@ -354,7 +347,7 @@ function NewProperty({ taken, onAdd, onClose }: { taken: string[]; onAdd(key: st
       <button type="button" onClick={onClose}>
         Cancelar
       </button>
-      {repeated && <span role="alert">Já existe uma propriedade com esse nome.</span>}
+      {repeated && <Problem>Já existe uma propriedade com esse nome.</Problem>}
     </form>
   )
 }

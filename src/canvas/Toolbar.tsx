@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react'
-import { ArrowIcon, ChevronIcon, FrameIcon, ImageIcon, NewNoteIcon, StickyIcon, TextToolIcon } from '../app/icons'
-import type { MenuItem, MenuState } from '../app/Menu'
+import { Bar } from '../ui/Bar'
+import { IconButton } from '../ui/IconButton'
+import { ArrowIcon, ChevronIcon, FrameIcon, ImageIcon, NewNoteIcon, StickyIcon, TextToolIcon } from '../ui/icons'
+import type { MenuItem, MenuState } from '../ui/Menu'
+import { MenuButton } from '../ui/MenuButton'
 
 /** O que o próximo clique ou arrasto no quadro cria. */
 export type Tool = 'text' | 'sticky' | 'group' | 'arrow'
@@ -20,10 +23,9 @@ interface ToolbarProps {
 
 export function Toolbar({ tool, onTool, pickPage, newPage, pickImage, pickVaultFile, showMenu }: ToolbarProps) {
   const button = (label: string, key: string, icon: ReactNode, run: () => void, pressed?: boolean) => (
-    <button
-      className="icon"
-      title={`${label} (${key})`}
-      aria-label={label}
+    <IconButton
+      label={label}
+      shortcut={key}
       aria-pressed={pressed}
       onClick={(event) => {
         run()
@@ -32,27 +34,18 @@ export function Toolbar({ tool, onTool, pickPage, newPage, pickImage, pickVaultF
       }}
     >
       {icon}
-    </button>
+    </IconButton>
   )
   const more = (label: string, items: MenuItem[]) => (
-    <button
-      className="more"
-      title={label}
-      aria-label={label}
-      aria-haspopup="menu"
-      onClick={(event) => {
-        const { left, top } = event.currentTarget.parentElement!.getBoundingClientRect()
-        showMenu({ x: left, y: top - 10, above: true, items })
-      }}
-    >
+    <MenuButton className="more" label={label} items={items} showMenu={showMenu} above group>
       <ChevronIcon />
-    </button>
+    </MenuButton>
   )
   /** Clicar na ferramenta marcada solta ela. */
   const toolButton = (name: Tool, label: string, key: string, icon: ReactNode) =>
     button(label, key, icon, () => onTool(tool === name ? null : name), tool === name)
   return (
-    <div className="tools" role="toolbar" aria-label="Ferramentas do canvas">
+    <Bar label="Ferramentas do canvas" className="tools">
       {toolButton('group', 'Grupo', 'F', <FrameIcon />)}
       {toolButton('text', 'Texto', 'T', <TextToolIcon />)}
       {toolButton('sticky', 'Post-it', 'S', <StickyIcon />)}
@@ -72,6 +65,6 @@ export function Toolbar({ tool, onTool, pickPage, newPage, pickImage, pickVaultF
           { label: 'Do cofre', run: pickVaultFile }
         ])}
       </div>
-    </div>
+    </Bar>
   )
 }

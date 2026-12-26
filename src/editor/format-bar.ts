@@ -2,6 +2,7 @@
 import { syntaxTree } from '@codemirror/language'
 import { type EditorState, type Extension, StateEffect, StateField } from '@codemirror/state'
 import { EditorView, showTooltip, type Tooltip, type TooltipView } from '@codemirror/view'
+import { domButton } from '../ui/dom'
 import { editLink } from './links'
 import { frontmatterEnd } from './live-preview'
 import { isActive, type Mark, toggle } from './marks'
@@ -15,16 +16,11 @@ const BUTTONS: [mark: Mark, label: string, shortcut: string, sample: string][] =
 
 function create(view: EditorView): TooltipView {
   const dom = document.createElement('div')
-  dom.className = 'format-bar'
+  dom.className = 'bar format-bar'
   dom.setAttribute('role', 'toolbar')
   dom.setAttribute('aria-label', 'Formatar')
   const add = (label: string, shortcut: string, sample: string, run: () => void) => {
-    const button = document.createElement('button')
-    Object.assign(button, { type: 'button', title: `${label}  ${shortcut}`, innerHTML: sample })
-    button.setAttribute('aria-label', label)
-    // Sem isto, o clique tiraria a seleção.
-    button.onmousedown = (event) => event.preventDefault()
-    button.onclick = run
+    const button = domButton({ label, title: `${label} (${shortcut})`, html: sample, run })
     dom.append(button)
     return button
   }

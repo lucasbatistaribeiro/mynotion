@@ -12,7 +12,7 @@ import type { OpenFile } from '../vault/open-file'
 import { DEFAULTS, FONTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
 import { findPaths, toEntries } from '../vault/find'
 import { countWords, type Heading, outline } from '../vault/outline'
-import { Dialog, MoveDialog, TrashDialog } from './dialogs'
+import { MoveDialog, TrashDialog } from './dialogs'
 import { FileTree, type Sort, SORTS, type TreeItem } from './FileTree'
 import {
   BackIcon,
@@ -30,16 +30,20 @@ import {
   SettingsIcon,
   SortIcon,
   TrashIcon
-} from './icons'
-import { Menu, type MenuState } from './Menu'
-import { NameInput } from './NameInput'
-import { type Command, CommandPalette, QuickOpen } from './Picker'
+} from '../ui/icons'
+import { Dialog } from '../ui/Dialog'
+import { IconButton } from '../ui/IconButton'
+import { Menu, type MenuState } from '../ui/Menu'
+import { MenuButton } from '../ui/MenuButton'
+import { Empty, Notice, Problem, Toast } from '../ui/messages'
+import { NameInput } from '../ui/NameInput'
+import { type Command, CommandPalette, QuickOpen } from '../ui/Picker'
 import { RIGHT_VIEWS, RightPanel, type RightView } from './RightPanel'
 import { SearchPanel } from './SearchPanel'
-import { readSetting, saveSetting, useSetting } from './settings'
+import { readSetting, saveSetting, useSetting } from '../ui/settings'
 import { ThemeButton } from './ThemeButton'
 import { SettingsDialog } from './SettingsDialog'
-import { Splitter } from './Splitter'
+import { Splitter } from '../ui/Splitter'
 import { TabBar } from './TabBar'
 import * as tabs from './tabs'
 import { messageOf, useWorkspace } from './use-workspace'
@@ -382,10 +386,6 @@ export function App() {
         ]
     setMenu({ x: event.clientX, y: event.clientY, items })
   }
-  const below = (event: React.MouseEvent) => {
-    const { left, bottom } = event.currentTarget.getBoundingClientRect()
-    return { x: left, y: bottom + 4 }
-  }
   // Um comando da paleta pode já ter aberto outra janela.
   const closePicker = useCallback(() => setPicker((now) => (now === picker ? null : now)), [picker])
   const closeMenu = useCallback(() => setMenu(null), [])
@@ -583,7 +583,7 @@ export function App() {
         <h1>mynotion</h1>
         <p>Escolha um cofre ou abra a pasta das suas notas.</p>
         {vaultList}
-        {error && <p role="alert">{error}</p>}
+        {error && <Problem>{error}</Problem>}
       </main>
     )
   }
@@ -604,21 +604,21 @@ export function App() {
       }
     >
       <div className="ribbon" role="toolbar" aria-label="Ações" aria-orientation="vertical">
-        <button className="icon" title="Painel esquerdo" aria-label="Painel esquerdo" aria-pressed={leftOpen} onClick={() => setLeftOpen(!leftOpen)}>
+        <IconButton label="Painel esquerdo" aria-pressed={leftOpen} onClick={() => setLeftOpen(!leftOpen)}>
           <LeftPanelIcon />
-        </button>
-        <button className="icon" title="Abrir nota (Ctrl+O)" aria-label="Abrir nota" onClick={() => setPicker('quick')}>
+        </IconButton>
+        <IconButton label="Abrir nota" shortcut="Ctrl+O" onClick={() => setPicker('quick')}>
           <QuickIcon />
-        </button>
-        <button className="icon" title="Novo canvas" aria-label="Criar canvas" onClick={() => createCanvas(folderHere)}>
+        </IconButton>
+        <IconButton label="Novo canvas" name="Criar canvas" onClick={() => createCanvas(folderHere)}>
           <NewCanvasIcon />
-        </button>
-        <button className="icon" title="Nova timeline" aria-label="Criar timeline" onClick={() => createTimeline(folderHere)}>
+        </IconButton>
+        <IconButton label="Nova timeline" name="Criar timeline" onClick={() => createTimeline(folderHere)}>
           <NewTimelineIcon />
-        </button>
-        <button className="icon" title="Paleta de comandos (Ctrl+P)" aria-label="Paleta de comandos" onClick={() => setPicker('commands')}>
+        </IconButton>
+        <IconButton label="Paleta de comandos" shortcut="Ctrl+P" onClick={() => setPicker('commands')}>
           <CommandIcon />
-        </button>
+        </IconButton>
       </div>
       {leftOpen && (
         <aside>
@@ -634,39 +634,32 @@ export function App() {
           {panel === 'files' ? (
             <>
               <div className="toolbar">
-                <button className="icon" title="Nova nota (Ctrl+N)" aria-label="Nova nota" onClick={() => createNote(newNotes)}>
+                <IconButton label="Nova nota" shortcut="Ctrl+N" onClick={() => createNote(newNotes)}>
                   <NewNoteIcon />
-                </button>
-                <button className="icon" title="Novo canvas" aria-label="Novo canvas" onClick={() => createCanvas(folderHere)}>
+                </IconButton>
+                <IconButton label="Novo canvas" onClick={() => createCanvas(folderHere)}>
                   <NewCanvasIcon />
-                </button>
-                <button className="icon" title="Nova pasta" aria-label="Nova pasta" onClick={() => createFolder(folderHere)}>
+                </IconButton>
+                <IconButton label="Nova pasta" onClick={() => createFolder(folderHere)}>
                   <NewFolderIcon />
-                </button>
-                <button
-                  className="icon"
-                  title="Ordenar"
-                  aria-label="Ordenar"
-                  aria-haspopup="menu"
-                  onClick={(event) =>
-                    setMenu({
-                      ...below(event),
-                      items: (Object.keys(SORTS) as Sort[]).map((key) => ({
-                        label: SORTS[key],
-                        checked: key === sort,
-                        run: () => {
-                          localStorage.setItem('ordem', key)
-                          setSort(key)
-                        }
-                      }))
-                    })
-                  }
+                </IconButton>
+                <MenuButton
+                  label="Ordenar"
+                  showMenu={setMenu}
+                  items={(Object.keys(SORTS) as Sort[]).map((key) => ({
+                    label: SORTS[key],
+                    checked: key === sort,
+                    run: () => {
+                      localStorage.setItem('ordem', key)
+                      setSort(key)
+                    }
+                  }))}
                 >
                   <SortIcon />
-                </button>
-                <button className="icon" title="Recolher tudo" aria-label="Recolher tudo" onClick={() => setOpenFolders(new Set())}>
+                </MenuButton>
+                <IconButton label="Recolher tudo" onClick={() => setOpenFolders(new Set())}>
                   <CollapseIcon />
-                </button>
+                </IconButton>
               </div>
               <FileTree
                 files={files}
@@ -699,12 +692,12 @@ export function App() {
           <button className="vault ellipsis" onClick={() => setPicker('vaults')} title={`${vault}\nTrocar de cofre`}>
             {vaultName(vault)}
           </button>
-          <button className="icon" title="Lixeira" aria-label="Lixeira" onClick={() => setShowTrash(true)}>
+          <IconButton label="Lixeira" onClick={() => setShowTrash(true)}>
             <TrashIcon />
-          </button>
-          <button className="icon" title="Configurações (Ctrl+,)" aria-label="Configurações" onClick={() => setPicker('settings')}>
+          </IconButton>
+          <IconButton label="Configurações" shortcut="Ctrl+," onClick={() => setPicker('settings')}>
             <SettingsIcon />
-          </button>
+          </IconButton>
           </div>
         </aside>
       )}
@@ -731,17 +724,17 @@ export function App() {
             }}
           />
           <ThemeButton onError={showError} />
-          <button className="icon" title="Painel direito" aria-label="Painel direito" aria-pressed={rightOpen} onClick={() => setRightOpen(!rightOpen)}>
+          <IconButton label="Painel direito" aria-pressed={rightOpen} onClick={() => setRightOpen(!rightOpen)}>
             <RightPanelIcon />
-          </button>
+          </IconButton>
         </div>
         <header>
-          <button className="icon" title="Voltar (Alt+←)" aria-label="Voltar" disabled={!tabs.activeTab(ws).back.length} onClick={() => navigate(tabs.goBack)}>
+          <IconButton label="Voltar" shortcut="Alt+←" disabled={!tabs.activeTab(ws).back.length} onClick={() => navigate(tabs.goBack)}>
             <BackIcon />
-          </button>
-          <button className="icon" title="Avançar (Alt+→)" aria-label="Avançar" disabled={!tabs.activeTab(ws).forward.length} onClick={() => navigate(tabs.goForward)}>
+          </IconButton>
+          <IconButton label="Avançar" shortcut="Alt+→" disabled={!tabs.activeTab(ws).forward.length} onClick={() => navigate(tabs.goForward)}>
             <ForwardIcon />
-          </button>
+          </IconButton>
           {file && path && folderOf(path) && <span className="crumbs ellipsis">{folderOf(path).replaceAll('/', ' / ')} /</span>}
           {file && path && editingTitle && !isPage ? (
             <NameInput
@@ -764,34 +757,26 @@ export function App() {
           {file && path && (
             <span className="header-end">
               <span className="save-status">{statusText}</span>
-              <button
-                className="icon"
-                title="Mais opções"
-                aria-label="Mais opções"
-                aria-haspopup="menu"
-                onClick={(event) => setMenu({ ...below(event), items: [...pageMenu, ...itemMenu({ path, folder: false }, editTitle)] })}
-              >
+              <MenuButton label="Mais opções" showMenu={setMenu} items={() => [...pageMenu, ...itemMenu({ path, folder: false }, editTitle)]}>
                 <MoreIcon />
-              </button>
+              </MenuButton>
             </span>
           )}
         </header>
         {error && (
-          <div className="notice" role="alert">
-            <span>{error}</span>
+          <Notice text={error}>
             <button onClick={() => setError('')}>Fechar</button>
-          </div>
+          </Notice>
         )}
         {status === 'conflict' && (
-          <div className="notice" role="alert">
-            <span>Este arquivo mudou fora do app enquanto você editava.</span>
+          <Notice text="Este arquivo mudou fora do app enquanto você editava.">
             <button onClick={() => void file?.keepMine()}>Manter a minha versão</button>
             <button onClick={() => file && void reload(file)}>Usar a versão de fora</button>
-          </div>
+          </Notice>
         )}
         <section className="content">
           {!file ? (
-            <div className="empty">
+            <Empty>
               <p>Abra uma nota, um canvas ou uma timeline.</p>
               <button onClick={() => createNote(newNotes)}>
                 Criar uma nota <kbd>Ctrl+N</kbd>
@@ -802,7 +787,7 @@ export function App() {
               <button onClick={() => setPicker('commands')}>
                 Ver os comandos <kbd>Ctrl+P</kbd>
               </button>
-            </div>
+            </Empty>
           ) : /\.canvas$/i.test(file.path) ? (
             <CanvasOrError
               key={fileKey(file)}
@@ -925,8 +910,7 @@ export function App() {
       )}
       {showTrash && <TrashDialog onClose={() => setShowTrash(false)} onRestore={(item) => act(() => restore(item.id))} />}
       {toast && (
-        <div className="toast" role="status">
-          <span>{toast.text}</span>
+        <Toast text={toast.text}>
           {toast.undo && (
             <button
               onClick={() => {
@@ -938,7 +922,7 @@ export function App() {
             </button>
           )}
           <button onClick={() => setToast(null)}>Fechar</button>
-        </div>
+        </Toast>
       )}
     </div>
   )
@@ -961,5 +945,5 @@ function CanvasOrError(props: CanvasProps) {
       return 'Este canvas tem um erro no arquivo e não pôde ser aberto. O arquivo não foi alterado.'
     }
   }, [file])
-  return problem ? <p className="empty">{problem}</p> : <Canvas {...props} />
+  return problem ? <Empty>{problem}</Empty> : <Canvas {...props} />
 }

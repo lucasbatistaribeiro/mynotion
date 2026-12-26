@@ -9,6 +9,9 @@ import { syntaxTree } from '@codemirror/language'
 import { Annotation, type ChangeSpec, EditorState, type Extension, Prec, StateField } from '@codemirror/state'
 import { drawSelection, EditorView, keymap, tooltips, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view'
 import type { SyntaxNode, Tree } from '@lezer/common'
+import { domButton, svg } from '../ui/dom'
+import type { MenuItem } from '../ui/Menu'
+import { openMenu } from '../ui/open-menu'
 import { cleanUrl } from './links'
 import type { PreviewOptions } from './live-preview'
 import { type Cell, cellsOf, changeTable, fromCell, setCell, type TableChange, toCell } from './table-text'
@@ -150,12 +153,12 @@ export class RowWidget extends WidgetType {
       const box = document.createElement('span')
       box.className = 'lp-cell-text'
       draw(box, toCell(text), this.options)
-      cell.append(box, tool('lp-cell-menu', 'Opções da linha e da coluna', DOTS, (event) => openMenu(dom, column, event)))
+      cell.append(box, tool('lp-cell-menu', 'Opções da linha e da coluna', DOTS, (event) => menuOf(dom, column, event)))
       cell.onmousedown = (event) => pressCell(dom, column, event)
       cell.oncontextmenu = (event) => {
         event.preventDefault()
         event.stopPropagation()
-        openMenu(dom, column, event)
+        menuOf(dom, column, event)
       }
       dom.append(cell)
     })
@@ -192,18 +195,12 @@ export class RowWidget extends WidgetType {
 }
 
 const DOTS = '<path d="M8 3.5v.01M8 8v.01M8 12.5v.01" stroke-width="2"/>'
-const PLUS = '<path d="M8 3.5v9M3.5 8h9" stroke-width="1.4"/>'
+const PLUS = '<path d="M8 3.5v9M3.5 8h9"/>'
 function tool(name: string, label: string, drawing: string, run: (event: MouseEvent) => void) {
-  const dom = document.createElement('button')
-  Object.assign(dom, { className: name, type: 'button', tabIndex: -1, title: label })
-  dom.setAttribute('aria-label', label)
-  dom.innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">${drawing}</svg>`
-  // Sem isto, o clique tiraria o foco da célula.
-  dom.onmousedown = (event) => {
-    event.preventDefault()
-    event.stopPropagation()
-  }
-  dom.onclick = run
+  const dom = domButton({ label, className: name, html: svg(16, drawing), run })
+  dom.tabIndex = -1
+  // Sem isto, o clique também contaria como um clique na célula.
+  dom.addEventListener('mousedown', (event) => event.stopPropagation())
   return dom
 }
 
@@ -294,7 +291,7 @@ function close(dom: HTMLElement) {
 function leftFor(dom: HTMLElement, editor: EditorView) {
   if (rows.get(dom)?.active?.editor !== editor || !document.hasFocus()) return
   const now = document.activeElement
-  if (dom.isConnected && (editor.dom.contains(now) || now?.closest('.cm-tooltip, .table-menu'))) return
+  if (dom.isConnected && (editor.dom.contains(now) || now?.closest('.cm-tooltip, .menu'))) return
   if (now?.closest('.link-form')) return
   close(dom)
 }
@@ -409,60 +406,32 @@ function change(dom: HTMLElement, what: TableChange | 'delete', column: number) 
   return true
 }
 
-function openMenu(dom: HTMLElement, column: number, event: MouseEvent) {
-  document.querySelector('.table-menu')?.remove()
+function menuOf(dom: HTMLElement, column: number, { clientX: x, clientY: y }: MouseEvent) {
   const { view, widget } = rows.get(dom)!
   const { row, count } = where(view, dom)
-  const menu = document.createElement('div')
-  menu.className = 'menu table-menu'
-  menu.setAttribute('role', 'menu')
-  const shut = () => {
-    menu.remove()
-    document.removeEventListener('mousedown', outside, true)
-    document.removeEventListener('keydown', escape, true)
-    view.scrollDOM.removeEventListener('scroll', shut)
-  }
-  const outside = (event: MouseEvent) => !menu.contains(event.target as Node) && shut()
-  const escape = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return
-    event.preventDefault()
-    event.stopPropagation()
-    shut()
-  }
-  const add = (label: string, what: TableChange | 'delete', enabled = true) => {
-    if (!enabled) return
-    const button = document.createElement('button')
-    Object.assign(button, { type: 'button', textContent: label })
-    button.setAttribute('role', 'menuitem')
-    button.onmousedown = (event) => event.preventDefault()
-    button.onclick = () => {
-      shut()
-      if (dom.isConnected) change(dom, what, column)
-    }
-    menu.append(button)
-  }
-  const line = () => menu.append(document.createElement('hr'))
-  add('Inserir linha acima', 'row-above')
-  add('Inserir linha abaixo', 'row-below')
-  add('Mover linha para cima', 'row-up', row > 0)
-  add('Mover linha para baixo', 'row-down', row < count - 1)
-  add('Apagar linha', 'row-delete')
-  line()
-  add('Inserir coluna à esquerda', 'column-left')
-  add('Inserir coluna à direita', 'column-right')
-  add('Mover coluna para a esquerda', 'column-back', column > 0)
-  add('Mover coluna para a direita', 'column-on', column < widget.cells.length - 1)
-  add('Apagar coluna', 'column-delete')
-  line()
-  add('Apagar tabela', 'delete')
-  document.body.append(menu)
-  const { offsetWidth, offsetHeight } = menu
-  Object.assign(menu.style, {
-    left: `${Math.max(8, Math.min(event.clientX, innerWidth - offsetWidth - 8))}px`,
-    top: `${Math.max(8, Math.min(event.clientY, innerHeight - offsetHeight - 8))}px`
-  })
-  document.addEventListener('mousedown', outside, true)
-  document.addEventListener('keydown', escape, true)
+  const item = (label: string, what: TableChange | 'delete', possible = true): MenuItem[] => (possible ? [{ label, run: () => void (dom.isConnected && change(dom, what, column)) }] : [])
+  const shut = openMenu(
+    {
+      x,
+      y,
+      items: [
+        ...item('Inserir linha acima', 'row-above'),
+        ...item('Inserir linha abaixo', 'row-below'),
+        ...item('Mover linha para cima', 'row-up', row > 0),
+        ...item('Mover linha para baixo', 'row-down', row < count - 1),
+        ...item('Apagar linha', 'row-delete'),
+        'line',
+        ...item('Inserir coluna à esquerda', 'column-left'),
+        ...item('Inserir coluna à direita', 'column-right'),
+        ...item('Mover coluna para a esquerda', 'column-back', column > 0),
+        ...item('Mover coluna para a direita', 'column-on', column < widget.cells.length - 1),
+        ...item('Apagar coluna', 'column-delete'),
+        'line',
+        ...item('Apagar tabela', 'delete')
+      ]
+    },
+    () => view.scrollDOM.removeEventListener('scroll', shut)
+  )
   view.scrollDOM.addEventListener('scroll', shut)
 }
 

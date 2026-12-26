@@ -2,6 +2,7 @@
 import { closeCompletion, type Completion, completionStatus, currentCompletions, selectedCompletionIndex, setSelectedCompletion } from '@codemirror/autocomplete'
 import type { EditorState } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin } from '@codemirror/view'
+import { svg } from '../ui/dom'
 
 /** 20 px, com linhas da mesma espessura. */
 const DRAWINGS = {
@@ -43,7 +44,7 @@ export const addMenu = {
         const dom = document.createElement('span')
         dom.className = 'add-icon'
         if (option.level) dom.dataset.level = String(option.level)
-        dom.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${DRAWINGS[option.icon]}"/></svg>`
+        dom.innerHTML = svg(20, `<path d="${DRAWINGS[option.icon]}"/>`, 1.5)
         return dom
       }
     }

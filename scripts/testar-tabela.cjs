@@ -56,8 +56,8 @@ async function main() {
   const shown = () => run(`[...document.querySelectorAll('.lp-row')].map((r) => [...r.querySelectorAll('.lp-cell-text')].map((c) => c.textContent).join('|')).join('\\n')`)
   const menu = async (row, column, label) => {
     await click(cell(row, column), { button: 'right' })
-    await waitFor(`document.querySelector('.table-menu')`, 'menu da tabela')
-    await click(`[...document.querySelectorAll('.table-menu button')].find((b) => b.textContent === ${q(label)})`)
+    await waitFor(`document.querySelector('.menu')`, 'menu da tabela')
+    await click(`[...document.querySelectorAll('.menu button')].find((b) => b.textContent === ${q(label)})`)
   }
 
   await t.ready()
@@ -116,6 +116,17 @@ async function main() {
   await isAt('Tab na última cria uma linha', '3,0')
   await write('Novo')
   await changed('com o que se escreve', 'exemplo.com) |\n', 'exemplo.com) |\n| Novo |  |  |\n')
+  // O menu é o mesmo do resto do app, então vale o teclado.
+  await enter(1, 1)
+  await click(cell(1, 1), { button: 'right' })
+  await waitFor(`document.querySelector('.menu')`, 'menu da tabela')
+  const marked = () => run(`document.activeElement.textContent`)
+  check('o menu abre na primeira opção', (await marked()) === 'Inserir linha acima', await marked())
+  await keys('Down')
+  check('as setas andam no menu', await soon(async () => (await marked()) === 'Inserir linha abaixo'), await marked())
+  await keys('Escape')
+  check('Esc fecha o menu', await soon(() => run(`!document.querySelector('.menu')`)))
+  await isAt('e o cursor volta para a célula', '1,1')
   await menu(1, 1, 'Inserir coluna à direita')
   await isAt('a coluna nova fica pronta para escrever', '1,2')
   await write('N')

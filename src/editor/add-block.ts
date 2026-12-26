@@ -3,6 +3,7 @@ import { completionStatus, startCompletion } from '@codemirror/autocomplete'
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import type { EditorState, Extension } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view'
+import { domButton, svg } from '../ui/dom'
 import { draggedBlock, startDrag } from './drag-block'
 import { frontmatterEnd } from './live-preview'
 import { blockOf } from './move-block'
@@ -42,10 +43,8 @@ function newBlock(state: EditorState, pos: number, above: boolean): { from: numb
 
 /** O desenho tem 16 px de altura. */
 const tool = (name: string, label: string, title: string, drawing: string) => {
-  const dom = document.createElement('button')
-  Object.assign(dom, { className: `${name} icon`, type: 'button', tabIndex: -1, title })
-  dom.setAttribute('aria-label', label)
-  dom.innerHTML = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">${drawing}</svg>`
+  const dom = domButton({ label, title, className: `${name} icon`, html: svg(18, drawing, 1.5) })
+  dom.tabIndex = -1
   return dom
 }
 
@@ -73,7 +72,7 @@ const button = ViewPlugin.fromClass(
       this.dom.className = 'block-tools'
       const plus = tool('add-block', 'Adicionar bloco', 'Clique para adicionar abaixo\nAlt e clique para adicionar acima', '<path d="M9 1v16M1 9h16"/>')
       this.dom.append(plus, this.grip)
-      // Sem isto, o clique tiraria o foco do texto.
+      // O espaço em volta dos botões também não tira o foco do texto.
       this.dom.onmousedown = (event) => event.preventDefault()
       plus.onclick = (event) => this.add(event.altKey)
       this.grip.onpointerdown = (event) => this.drag(event)

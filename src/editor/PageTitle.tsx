@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { nameProblem } from '../vault/names'
+import { Problem } from '../ui/messages'
 
 export interface PageName {
   name: string
@@ -79,7 +80,7 @@ export function PageTitle({ name, editing, onSubmit, onDone, onLeave }: PageName
           }
         }}
       />
-      {problem && <span role="alert">{problem}</span>}
+      {problem && <Problem>{problem}</Problem>}
     </div>
   )
 }

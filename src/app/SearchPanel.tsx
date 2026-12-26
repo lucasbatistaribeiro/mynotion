@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { platform, type SearchResult } from '../platform'
+import { Hint } from '../ui/messages'
 
 const Snippet = ({ text }: { text: string }) => (
   <span className="snippet">
@@ -43,11 +44,11 @@ export function SearchPanel({ query, onQuery, indexing, onOpen }: Props) {
         value={query}
         onChange={(event) => onQuery(event.target.value)}
       />
-      {indexing && <p className="hint">O cofre ainda está sendo indexado. A busca pode estar incompleta.</p>}
+      {indexing && <Hint>O cofre ainda está sendo indexado. A busca pode estar incompleta.</Hint>}
       {query && result && (
-        <p className="hint" data-query={query}>
+        <Hint data-query={query}>
           {result.hits.length === 50 ? '50 melhores resultados' : `${result.hits.length} resultados`}, em {result.ms.toFixed(1)} ms
-        </p>
+        </Hint>
       )}
       <div className="results">
         {result?.hits.map((hit) => (

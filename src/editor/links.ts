@@ -2,6 +2,7 @@
 import { syntaxTree } from '@codemirror/language'
 import { type EditorState, type Extension, StateEffect, StateField } from '@codemirror/state'
 import { closeHoverTooltips, type Command, EditorView, hoverTooltip, keymap, showTooltip, type TooltipView } from '@codemirror/view'
+import { domButton } from '../ui/dom'
 
 export interface LinkOptions {
   linkExists(target: string): boolean
@@ -63,14 +64,7 @@ function write(link: Link, text: string, target: string, exists: (target: string
 const setEditing = StateEffect.define<Link | null>()
 const closed = (view: EditorView) => view.dispatch({ effects: setEditing.of(null) })
 
-function button(label: string, run: () => void, primary = false) {
-  const dom = document.createElement('button')
-  Object.assign(dom, { type: 'button', textContent: label, className: primary ? 'primary' : '' })
-  // Sem isto, o clique tiraria o foco do texto.
-  dom.onmousedown = (event) => event.preventDefault()
-  dom.onclick = run
-  return dom
-}
+const button = (label: string, run: () => void, primary = false) => domButton({ label, run, className: primary ? 'primary' : '' })
 
 function unlink(view: EditorView, { from, to, raw }: Link) {
   view.dispatch({ changes: { from, to, insert: raw }, effects: setEditing.of(null), userEvent: 'input.complete' })
@@ -164,7 +158,7 @@ export function links(options: LinkOptions): Extension {
           above: true,
           create() {
             const dom = document.createElement('div')
-            dom.className = 'link-bar'
+            dom.className = 'bar link-bar'
             const address = document.createElement('span')
             address.textContent = address.title = link.target
             dom.append(

@@ -52,7 +52,7 @@ export function Menu({ x, y, above, items, onClose }: MenuState & { onClose(): v
   }
 
   return (
-    <div className="menu" role="menu" ref={box} style={place} onKeyDown={onKeyDown}>
+    <div className="menu surface" role="menu" ref={box} style={place} onKeyDown={onKeyDown}>
       {items.map((item, i) =>
         item === 'line' ? (
           <hr key={i} />

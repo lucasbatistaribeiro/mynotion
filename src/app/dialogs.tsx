@@ -1,27 +1,9 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { platform, type TrashItem } from '../platform'
+import { Dialog } from '../ui/Dialog'
+import { Hint, Problem } from '../ui/messages'
 import { baseOf, folderOf, plain, titleOf } from '../vault/names'
 import type { TreeItem } from './FileTree'
-
-export function Dialog({ title, onClose, children }: { title: string; onClose(): void; children: ReactNode }) {
-  const box = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    box.current!.showModal()
-    // showModal leva o foco para o primeiro botão.
-    box.current!.querySelector('input')?.focus()
-  }, [])
-  return (
-    <dialog ref={box} aria-label={title} onClose={onClose} onClick={(event) => event.target === box.current && onClose()}>
-      <div className="dialog">
-        <div className="dialog-title">
-          <h2>{title}</h2>
-          <button onClick={onClose}>Fechar</button>
-        </div>
-        {children}
-      </div>
-    </dialog>
-  )
-}
 
 export function MoveDialog({ item, folders, onMove, onClose }: { item: TreeItem; folders: string[]; onMove(folder: string): void; onClose(): void }) {
   const [filter, setFilter] = useState('')
@@ -49,8 +31,8 @@ export function MoveDialog({ item, folders, onMove, onClose }: { item: TreeItem;
             {folder || 'Raiz do cofre'}
           </button>
         ))}
-        {!shown.length && <p className="hint">Nenhuma pasta com esse nome.</p>}
-        {shown.length > 200 && <p className="hint">Mostrando 200 de {shown.length}. Digite para filtrar.</p>}
+        {!shown.length && <Hint>Nenhuma pasta com esse nome.</Hint>}
+        {shown.length > 200 && <Hint>Mostrando 200 de {shown.length}. Digite para filtrar.</Hint>}
       </div>
     </Dialog>
   )
@@ -77,7 +59,7 @@ export function TrashDialog({ onRestore, onClose }: { onRestore(item: TrashItem)
 
   return (
     <Dialog title="Lixeira" onClose={onClose}>
-      {error && <p role="alert">{error}</p>}
+      {error && <Problem>{error}</Problem>}
       {confirming ? (
         <div className="confirm">
           <p>
@@ -108,7 +90,7 @@ export function TrashDialog({ onRestore, onClose }: { onRestore(item: TrashItem)
                 </button>
               </div>
             ))}
-            {items?.length === 0 && <p className="hint">A lixeira está vazia.</p>}
+            {items?.length === 0 && <Hint>A lixeira está vazia.</Hint>}
           </div>
           {!!items?.length && (
             <button className="danger" onClick={() => setConfirming(items)}>
