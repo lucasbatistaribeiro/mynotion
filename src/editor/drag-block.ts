@@ -1,5 +1,5 @@
 /** Arrastar um bloco pela alça: a sombra segue o mouse, e uma linha mostra onde ele vai ficar. */
-import type { EditorView } from '@codemirror/view'
+import { BlockType, type EditorView } from '@codemirror/view'
 import { type Block, blockOf, blocksBetween, gapAt, moveBlock, slotOf } from './move-block'
 
 /** Menos que isto é um clique. */
@@ -36,6 +36,12 @@ function ghostOf(view: EditorView, block: Block): HTMLElement {
   return ghost
 }
 
+/** Só a linha, sem o título da página, que fica preso na primeira. */
+function textBlock(view: EditorView, pos: number) {
+  const block = view.lineBlockAt(pos)
+  return Array.isArray(block.type) ? (block.type.find(({ type }) => type === BlockType.Text) ?? block) : block
+}
+
 /** Devolve como cancelar. */
 export function startDrag(view: EditorView, down: PointerEvent, grip: HTMLElement, block: Block, onEnd: () => void): () => void {
   const { state, scrollDOM: scroller } = view
@@ -55,8 +61,8 @@ export function startDrag(view: EditorView, down: PointerEvent, grip: HTMLElemen
       const height = Math.max(0, Math.min(view.contentHeight - 1, y - view.documentTop))
       const number = doc.lineAt(view.lineBlockAtHeight(height).from).number
       const slot = slotOf(state, number, block.item)
-      const top = view.lineBlockAt(doc.line(slot.first).from).top
-      const bottom = view.lineBlockAt(doc.line(slot.last).from).bottom
+      const top = textBlock(view, doc.line(slot.first).from).top
+      const bottom = textBlock(view, doc.line(slot.last).from).bottom
       const below = height > (top + bottom) / 2
       const { after, indents } = gapAt(state, block, below ? slot.last : slot.first - 1)
       // Como no Notion, levar o mouse para a direita põe o item dentro do de cima.

@@ -56,7 +56,7 @@ async function start() {
   const ready = () => waitFor(`/lidos em/.test(document.querySelector('.index-status')?.textContent)`, 'índice', 60_000)
   // Seleciona o conteúdo do campo e escreve por cima.
   const fill = async (value, enter = true) => {
-    await waitFor(`document.activeElement?.tagName === 'INPUT'`, 'campo aberto')
+    await waitFor(`/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)`, 'campo aberto')
     // Teclas e texto chegam à página por caminhos diferentes, então cada passo espera o anterior.
     await run(`document.activeElement.select()`)
     await page.insertText(value)

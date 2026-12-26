@@ -15,6 +15,7 @@ import {
 } from '@xyflow/react'
 import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CheckIcon, DateIcon, ListIcon, NumberIcon, TagIcon, TextIcon } from '../app/icons'
+import { Tag } from '../app/Tag'
 import type { Attach } from '../editor/attachments'
 import type { Suggestions } from '../editor/complete'
 import { Editor } from '../editor/Editor'
@@ -102,9 +103,7 @@ function PropertyValue({ item: { key, type, value } }: { item: Property }) {
   if (Array.isArray(value))
     return (
       <span className={key === 'tags' ? 'card-tags' : 'card-list'}>
-        {value.map((text, i) => (
-          <span key={i}>{withoutLinks(text)}</span>
-        ))}
+        {value.map((text, i) => (key === 'tags' ? <Tag key={i} text={text} /> : <span key={i}>{withoutLinks(text)}</span>))}
       </span>
     )
   return <span>{type === 'date' ? String(value).split('-').reverse().join('/') : withoutLinks(String(value))}</span>

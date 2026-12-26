@@ -97,6 +97,8 @@ export function App() {
   const { ws, file, status, shown, go, reload, moved, borrow, giveBack, readNote, flushAll, settle, restart } = useWorkspace(setError)
   const path = tabs.activeTab(ws).path
   const editingTitle = file !== null && titleOfFile === file
+  /** O nome de uma página é escrito no topo dela. */
+  const isPage = /\.md$/i.test(file?.path ?? '')
   const editTitle = useCallback(() => setTitleOfFile(shown.current), [shown])
   const editor = useRef<EditorHandle | null>(null)
 
@@ -736,7 +738,7 @@ export function App() {
             <ForwardIcon />
           </button>
           {file && path && folderOf(path) && <span className="crumbs ellipsis">{folderOf(path).replaceAll('/', ' / ')} /</span>}
-          {file && path && editingTitle ? (
+          {file && path && editingTitle && !isPage ? (
             <NameInput
               name={titleOf(path)}
               label="Título"
@@ -828,7 +830,20 @@ export function App() {
               onError={showError}
             />
           ) : (
-            <Editor file={file} preview={preview} suggest={suggest} attach={attach} onReady={(handle) => (editor.current = handle)} onEdit={onEdit} />
+            <Editor
+              file={file}
+              page={{
+                name: titleOf(file.path),
+                editing: editingTitle,
+                onSubmit: (name) => rename({ path: file.path, folder: false }, name),
+                onDone: () => setTitleOfFile(null)
+              }}
+              preview={preview}
+              suggest={suggest}
+              attach={attach}
+              onReady={(handle) => (editor.current = handle)}
+              onEdit={onEdit}
+            />
           )}
         </section>
         <footer>

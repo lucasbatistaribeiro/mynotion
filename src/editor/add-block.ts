@@ -60,7 +60,7 @@ const button = ViewPlugin.fromClass(
     )
     private cancelDrag: (() => void) | null = null
     /** Onde o mouse está. Fora do texto, vale a linha do cursor. */
-    private mouse: { y: number } | null = null
+    private mouse: { y: number; above: boolean } | null = null
     private line = -1
     /** Enquanto se escreve, o botão some: medir a tela a cada tecla custaria tempo. */
     private writing = false
@@ -87,7 +87,7 @@ const button = ViewPlugin.fromClass(
     private move = (event: MouseEvent) => {
       // Sobre o próprio botão, ele fica onde está.
       if (this.dom.contains(event.target as Node)) return
-      this.mouse = { y: event.clientY }
+      this.mouse = { y: event.clientY, above: !!(event.target as HTMLElement).closest('.page-head') }
       this.writing = false
       this.view.requestMeasure(this.measure)
     }
@@ -133,7 +133,7 @@ const button = ViewPlugin.fromClass(
       let pos: number
       if (this.mouse) {
         const height = this.mouse.y - view.documentTop
-        if (height < 0 || height > view.contentHeight) return null
+        if (this.mouse.above || height < 0 || height > view.contentHeight) return null
         pos = view.lineBlockAtHeight(height).from
       } else if (view.hasFocus) pos = state.selection.main.head
       else return null

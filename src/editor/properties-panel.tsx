@@ -5,10 +5,13 @@ import { type Cover, coverOf, setCover } from '../vault/cover'
 import { type Property, readProperties } from '../vault/properties'
 import { type Attach, pickFiles } from './attachments'
 import { frontmatterEnd } from './live-preview'
+import type { PageName } from './PageTitle'
 import { Properties } from './Properties'
 
 const setRaw = StateEffect.define<boolean>()
 const setAdding = StateEffect.define<boolean>()
+/** O nome da página mudou. */
+export const refreshPage = StateEffect.define<null>()
 /** Mudanças feitas pelo painel, as únicas que podem mexer nas propriedades escondidas. */
 const fromPanel = Annotation.define<boolean>()
 
@@ -21,11 +24,14 @@ interface Panel {
   /** Aparece como texto, porque a pessoa está editando ali. */
   raw: boolean
   adding: boolean
+  page: PageName | null
   decorations: DecorationSet
 }
 
 const roots = new WeakMap<HTMLElement, Root>()
 interface Options {
+  /** O nome, que aparece no topo. */
+  page?(): PageName
   tags(): Promise<string[]>
   /** Endereço de uma imagem do cofre, ou null se ela não existir. */
   imageUrl(target: string): string | null
@@ -35,22 +41,24 @@ const options = Facet.define<Options, Options>({ combine: ([first]) => first })
 
 class PanelWidget extends WidgetType {
   constructor(
+    readonly page: PageName | null,
     readonly yaml: string,
-    readonly items: Property[],
+    readonly items: Property[] | null,
     readonly adding: boolean,
     readonly cover: (Cover & { url: string | null }) | null
   ) {
     super()
   }
   eq(other: PanelWidget) {
-    return other.yaml === this.yaml && other.adding === this.adding && other.cover?.url === this.cover?.url
+    const [page, old] = [this.page, other.page]
+    return page?.name === old?.name && page?.editing === old?.editing && !other.items === !this.items && other.yaml === this.yaml && other.adding === this.adding && other.cover?.url === this.cover?.url
   }
   get estimatedHeight() {
-    return 80 + this.items.length * 32 + (this.cover ? 220 : 0)
+    return (this.page ? 140 : 40) + (this.items?.length ?? 0) * 38 + (this.cover ? 220 : 0)
   }
   toDOM(view: EditorView) {
     const box = document.createElement('div')
-    box.className = 'props-box'
+    box.className = 'page-head'
     roots.set(box, createRoot(box))
     this.updateDOM(box, view)
     return box
@@ -60,6 +68,7 @@ class PanelWidget extends WidgetType {
     if (!root) return false
     root.render(
       <Properties
+        page={this.page}
         items={this.items}
         adding={this.adding}
         cover={this.cover}
@@ -67,6 +76,10 @@ class PanelWidget extends WidgetType {
         edit={(change) => editYaml(view, change)}
         stopAdding={() => {
           view.dispatch({ effects: setAdding.of(false) })
+          view.focus()
+        }}
+        leaveTitle={() => {
+          view.state.facet(options).page?.().onDone()
           view.focus()
         }}
         editAsText={() => {
@@ -124,14 +137,18 @@ function editYaml(view: EditorView, change: (yaml: string) => string | null): bo
 const yamlOf = (state: EditorState, end: number) => (end ? state.doc.sliceString(4, state.doc.lineAt(end).from) : '')
 
 const decorate = (value: Omit<Panel, 'decorations'>, state: EditorState): Panel => {
-    const { end, items, raw, adding, yaml } = value
+    const { end, items, raw, adding, yaml, page } = value
     let decorations = Decoration.none
-    if (items && !raw && (end || adding)) {
+    if (items && !raw && (end || adding || page)) {
       const cover = coverOf(items)
-      const widget = new PanelWidget(yaml, items, adding, cover && { ...cover, url: state.facet(options).imageUrl(cover.target) })
+      const widget = new PanelWidget(page, yaml, items, adding, cover && { ...cover, url: state.facet(options).imageUrl(cover.target) })
       decorations = Decoration.set(end ? Decoration.replace({ widget, block: true }).range(0, end) : Decoration.widget({ widget, block: true, side: -1 }).range(0))
-    } else if (end && !items && !raw) {
-      decorations = Decoration.set(Decoration.widget({ widget: new WarningWidget(), block: true, side: -1 }).range(0))
+    } else {
+      const above = (widget: WidgetType, side: number) => Decoration.widget({ widget, block: true, side }).range(0)
+      decorations = Decoration.set([
+        ...(page ? [above(new PanelWidget(page, '', null, false, null), -2)] : []),
+        ...(end && !items && !raw ? [above(new WarningWidget(), -1)] : [])
+      ])
     }
     return { ...value, decorations }
   }
@@ -141,11 +158,11 @@ const panel = StateField.define<Panel>({
       const yaml = yamlOf(state, end)
       // Uma aba que volta com o cursor nas propriedades estava com elas em texto.
       const raw = state.selection.main.from > 0 && state.selection.main.from <= end && end < state.doc.length
-      return decorate({ end, yaml, items: readProperties(yaml), raw, adding: false }, state)
+      return decorate({ end, yaml, items: readProperties(yaml), raw, adding: false, page: state.facet(options).page?.() ?? null }, state)
     },
     update(old, tr) {
       if (!tr.docChanged && !tr.selection && !tr.effects.length) return old
-      let { end, yaml, items, raw, adding } = old
+      let { end, yaml, items, raw, adding, page } = old
       if (tr.docChanged) {
         end = frontmatterEnd(tr.state)
         const next = yamlOf(tr.state, end)
@@ -158,9 +175,10 @@ const panel = StateField.define<Panel>({
       for (const effect of tr.effects) {
         if (effect.is(setRaw)) raw = effect.value
         if (effect.is(setAdding)) adding = effect.value
+        if (effect.is(refreshPage)) page = tr.state.facet(options).page?.() ?? null
       }
       if (raw && (!end || tr.state.selection.main.from > end)) raw = false
-      return decorate({ end, yaml, items, raw, adding }, tr.state)
+      return decorate({ end, yaml, items, raw, adding, page }, tr.state)
     },
     provide: (field) => EditorView.decorations.from(field, (value) => value.decorations)
   })
