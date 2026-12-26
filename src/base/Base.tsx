@@ -16,8 +16,8 @@ import type { OpenFile } from '../vault/open-file'
 import { type Property, type PropertyType, type PropertyValue, putProperty, removeProperty } from '../vault/properties'
 import { BaseDoc, fullId, parseBase } from './base-doc'
 import { CellEditor, CellValue, type Step } from './Cell'
-import { FILE_FIELDS, keyOf, kindOfColumn, labelOf, NAME, sorted, typesOf, valueAt } from './columns'
-import { type Column, ColumnsDialog, FilterDialog, SortDialog } from './dialogs'
+import { FILE_FIELDS, GENERAL, keyOf, kindOfColumn, labelOf, NAME, sorted, typesOf, valueAt } from './columns'
+import { type Column, ColumnsDialog, FilterDialog, LabelDialog, SortDialog } from './dialogs'
 import { isEmpty, type Scope, toText } from './expression'
 import { demands, type Group, passes, sourceOf, withSource } from './filters'
 import { type Pages, usePages } from './use-pages'
@@ -134,12 +134,6 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
   const kindOf = (id: string) => kindOfColumn(id, types, () => rows)
   const source = useMemo(() => sourceOf(data.filter), [data])
 
-  /** Em quantas páginas cada propriedade aparece. */
-  const uses = useMemo(() => {
-    const uses = new Map<string, number>()
-    for (const { page } of inBase) for (const { key } of page.props ?? []) uses.set(key, (uses.get(key) ?? 0) + 1)
-    return uses
-  }, [inBase])
   /** Todas as colunas que esta base pode ter. */
   const columns = useMemo(
     (): Column[] => [
@@ -150,7 +144,8 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
     [types, data]
   )
   /** Nas janelas, as da tabela vêm primeiro. */
-  const listed = columns.filter(({ id }) => id !== 'file.tags' || view.columns.includes(id)).sort((a, b) => Number(view.columns.includes(b.id)) - Number(view.columns.includes(a.id)))
+  const rank = ({ id }: Column) => (view.columns.includes(id) ? 0 : GENERAL.includes(id) ? 1 : 2)
+  const listed = [...columns].sort((a, b) => rank(a) - rank(b))
   const columnOf = (id: string): Column => columns.find((column) => column.id === id) ?? { id, label: labelOf(id, data), type: 'text' }
   const [sizing, setSizing] = useState<{ id: string; width: number } | null>(null)
   const widthOf = (id: string) => (sizing?.id === id ? sizing.width : (view.widths.get(id) ?? (id === NAME ? NAME_WIDTH : WIDTH)))
@@ -298,6 +293,8 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
   // Janelas e menus
   const [open, setOpen] = useState<'filter' | 'sort' | 'columns' | 'folder' | 'tag' | null>(null)
   const [tags, setTags] = useState<string[]>([])
+  /** A coluna que está mudando de nome. */
+  const [labeling, setLabeling] = useState<string | null>(null)
   const asFiles = (paths: string[]): FileEntry[] => paths.map((path) => ({ path, size: 0, mtime: 0 }))
   const setSource = (from: { folder?: string; tag?: string }) => doc.setFilter(null, withSource(data.filter, from))
   const sourceMenu = (): MenuItem[] => [
@@ -325,6 +322,7 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
       { label: 'Ordem decrescente', checked: now?.down === true, run: () => doc.setSort(at, [{ id, down: true }]) },
       ...(view.sort.some((item) => item.id === id) ? [{ label: 'Tirar a ordem', run: () => doc.setSort(at, view.sort.filter((item) => item.id !== id)) }] : []),
       'line',
+      { label: 'Mudar o nome', run: () => setLabeling(id) },
       ...(place > 0 ? [{ label: 'Mover para a esquerda', run: () => shift(-1) }] : []),
       ...(place < view.columns.length - 1 ? [{ label: 'Mover para a direita', run: () => shift(1) }] : []),
       ...(view.columns.length > 1 ? [{ label: 'Ocultar coluna', run: () => doc.setColumns(at, view.columns.filter((other) => other !== id)) }] : [])
@@ -516,7 +514,7 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
       {open === 'filter' && (
         <FilterDialog
           // Aqui valem também as tags escritas no texto.
-          columns={columns.filter(({ id }) => id !== 'note.tags')}
+          columns={listed.filter(({ id }) => id !== 'note.tags')}
           kindOf={kindOf}
           valuesOf={valuesOf}
           own={view.filter}
@@ -526,15 +524,22 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
           onClose={() => setOpen(null)}
         />
       )}
-      {open === 'sort' && <SortDialog sort={view.sort} columns={listed} onChange={(sort) => doc.setSort(at, sort)} onClose={() => setOpen(null)} />}
+      {open === 'sort' && <SortDialog sort={view.sort} columns={listed.filter(({ id }) => id !== 'file.tags')} onChange={(sort) => doc.setSort(at, sort)} onClose={() => setOpen(null)} />}
       {open === 'columns' && (
         <ColumnsDialog
           shown={view.columns}
           columns={columns}
-          uses={uses}
           onChange={(shown) => shown.length && doc.setColumns(at, shown)}
           onAdd={(key, type) => doc.addColumn(at, fullId(`note.${key}`), type)}
           onClose={() => setOpen(null)}
+        />
+      )}
+      {labeling && (
+        <LabelDialog
+          label={labelOf(labeling, data)}
+          name={labelOf(labeling)}
+          onSave={(label) => label !== labelOf(labeling, data) && doc.setLabel(labeling, label && label !== labelOf(labeling) ? label : null)}
+          onClose={() => setLabeling(null)}
         />
       )}
       {open === 'folder' && <FilePicker label="Escolha a pasta das páginas" files={asFiles(folders)} recent={[]} onPick={(folder) => setSource({ folder })} onClose={() => setOpen(null)} />}

@@ -208,7 +208,7 @@ export class BaseDoc {
   addColumn(at: number, id: string, type: PropertyType) {
     this.inView(at, (doc, path) => {
       doc.setIn([...path, 'order'], doc.createNode([...this.data.views[at].columns.filter((other) => other !== id), id].map(shortId)))
-      if (type !== 'text') this.setType(doc, id, type)
+      if (type !== 'text') this.setOption(doc, id, 'type', type)
     })
   }
 
@@ -238,12 +238,22 @@ export class BaseDoc {
     else this.inView(at, change, key)
   }
 
-  private setType(doc: Document, id: string, type: PropertyType) {
+  /** O nome no alto da coluna. A propriedade das páginas continua com o nome dela. */
+  setLabel(id: string, label: string | null) {
+    this.apply((doc) => this.setOption(doc, id, 'displayName', label))
+  }
+
+  private setOption(doc: Document, id: string, name: string, value: string | null) {
     const all = doc.get('properties')
     const key = (isMap(all) ? all.items.map((item) => String(item.key)).find((key) => fullId(key) === id) : undefined) ?? shortId(id)
     const own = isMap(all) ? all.get(key) : undefined
-    if (isMap(own)) own.set('type', type)
-    else if (isMap(all)) all.set(key, doc.createNode({ type }))
-    else doc.set('properties', doc.createNode({ [key]: { type } }))
+    if (value === null) {
+      if (!isMap(all) || !isMap(own)) return
+      own.delete(name)
+      if (!own.items.length) all.delete(key)
+      if (!all.items.length) doc.delete('properties')
+    } else if (isMap(own)) own.set(name, value)
+    else if (isMap(all)) all.set(key, doc.createNode({ [name]: value }))
+    else doc.set('properties', doc.createNode({ [key]: { [name]: value } }))
   }
 }

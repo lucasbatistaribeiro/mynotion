@@ -135,10 +135,21 @@ function List({ label, name, items, onChange, suggest }: { label: string; name: 
   )
 }
 
+interface NewProps {
+  taken: string[]
+  /** Já escolhido antes. Sem ele, o tipo é escolhido aqui. */
+  fixed?: PropertyType
+  /** Nomes para completar enquanto se escreve. */
+  names?: string[]
+  onAdd(key: string, type: PropertyType): void
+  onClose(): void
+}
+
 /** Nome e tipo de uma propriedade nova. */
-export function NewProperty({ taken, onAdd, onClose }: { taken: string[]; onAdd(key: string, type: PropertyType): void; onClose(): void }) {
+export function NewProperty({ taken, fixed, names = [], onAdd, onClose }: NewProps) {
+  const list = useId()
   const input = useRef<HTMLInputElement>(null)
-  const [type, setType] = useState<PropertyType>('text')
+  const [type, setType] = useState<PropertyType>(fixed ?? 'text')
   const [name, setName] = useState('')
   useEffect(() => input.current!.focus(), [])
   const key = name.trim()
@@ -150,17 +161,26 @@ export function NewProperty({ taken, onAdd, onClose }: { taken: string[]; onAdd(
         event.preventDefault()
         if (key && !repeated) onAdd(key, type)
       }}
-      onKeyDown={(event) => event.key === 'Escape' && onClose()}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return
+        event.preventDefault()
+        onClose()
+      }}
     >
-      <select className="prop-kind" aria-label="Tipo" value={type} onChange={(event) => setType(event.target.value as PropertyType)}>
-        {(Object.keys(TYPES) as PropertyType[]).map((key) => (
-          <option key={key} value={key}>
-            {TYPES[key]}
-          </option>
-        ))}
-      </select>
+      {fixed ? (
+        <PropertyIcon name="" type={fixed} />
+      ) : (
+        <select className="prop-kind" aria-label="Tipo" value={type} onChange={(event) => setType(event.target.value as PropertyType)}>
+          {(Object.keys(TYPES) as PropertyType[]).map((key) => (
+            <option key={key} value={key}>
+              {TYPES[key]}
+            </option>
+          ))}
+        </select>
+      )}
       <input
         ref={input}
+        list={names.length ? list : undefined}
         className="prop-name"
         aria-label="Nome da propriedade"
         placeholder="Nome"
@@ -168,9 +188,17 @@ export function NewProperty({ taken, onAdd, onClose }: { taken: string[]; onAdd(
         value={name}
         onChange={(event) => {
           setName(event.target.value)
+          if (fixed) return
           if (event.target.value.trim() === 'tags' || event.target.value.trim() === 'aliases') setType('list')
         }}
       />
+      {names.length > 0 && (
+        <datalist id={list}>
+          {names.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+      )}
       <button disabled={!key || repeated}>Adicionar</button>
       <button type="button" onClick={onClose}>
         Cancelar

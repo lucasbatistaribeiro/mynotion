@@ -24,7 +24,8 @@ export const GENERAL = [NAME, 'note.tags', 'file.folder', 'file.ctime', 'file.mt
 
 /** O nome da propriedade, ou null se a coluna não é uma. */
 export const keyOf = (id: string) => (id.startsWith('note.') ? id.slice(5) : null)
-export const labelOf = (id: string, data: BaseData) => data.labels.get(id) ?? FILE_FIELDS[id]?.label ?? (id === 'note.tags' ? 'Tags' : id.slice(id.indexOf('.') + 1))
+/** Sem a base, o nome de origem. */
+export const labelOf = (id: string, data?: BaseData) => data?.labels.get(id) ?? FILE_FIELDS[id]?.label ?? (id === 'note.tags' ? 'Tags' : id.slice(id.indexOf('.') + 1))
 
 /** O tipo mais usado em cada propriedade. As vazias não contam. */
 export function typesOf(pages: Iterable<PageInfo>, data: BaseData): Map<string, PropertyType> {

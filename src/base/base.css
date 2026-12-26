@@ -49,6 +49,12 @@
 .base-rules select, .base-rules input { height: 34px; font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 0 10px; }
 .base-rules option { background: var(--pop); }
 .base-rules .base-code { font: 13px var(--mono); }
+.base-types { display: flex; flex-wrap: wrap; gap: 6px; }
+.base-types .labeled { border: 1px solid var(--pop-line); padding: 6px 12px 6px 8px; }
+.base-dialog .prop { align-items: center; }
+.base-dialog .prop > svg { flex: none; margin: 0 4px 0 8px; }
+.base-dialog .prop input.prop-name { flex: 1; color: inherit; }
+.base-label { display: flex; gap: 8px; }
 .base-choice { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; border-radius: var(--radius-s); cursor: pointer; }
 .base-choice:hover { background: var(--hover); }
 .base-choice .ellipsis { flex: 1; }

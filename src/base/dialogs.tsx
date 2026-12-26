@@ -5,8 +5,7 @@ import { IconButton } from '../ui/IconButton'
 import { CloseIcon, PlusIcon } from '../ui/icons'
 import { Hint, Problem } from '../ui/messages'
 import { NewProperty, PropertyIcon } from '../ui/PropertyInput'
-import { plural } from '../vault/names'
-import type { PropertyType } from '../vault/properties'
+import { type PropertyType, TYPES } from '../vault/properties'
 import type { Sort } from './base-doc'
 import { GENERAL } from './columns'
 import { type Condition, type Filter, type Group, type Join, type Kind, needsValue, type Operator, OPERATORS, read, readCondition, writeCondition } from './filters'
@@ -211,59 +210,83 @@ export function SortDialog({ sort, columns, onChange, onClose }: { sort: Sort[];
 interface ColumnsProps {
   shown: string[]
   columns: Column[]
-  /** Em quantas páginas cada propriedade aparece. */
-  uses: ReadonlyMap<string, number>
   onChange(shown: string[]): void
   onAdd(key: string, type: PropertyType): void
   onClose(): void
 }
 
-export function ColumnsDialog({ shown, columns, uses, onChange, onAdd, onClose }: ColumnsProps) {
-  const [adding, setAdding] = useState(false)
-  const count = ({ id }: Column) => uses.get(id.slice(5)) ?? 0
-  const rest = columns.filter(({ id }) => !GENERAL.includes(id))
-  const own = rest.filter(({ id }) => id.startsWith('note.')).sort((a, b) => count(b) - count(a))
-  // file.tags e outros dados só aparecem se a base já os usa.
-  const other = rest.filter(({ id }) => id.startsWith('formula.') || (id.startsWith('file.') && shown.includes(id)))
-  const choice = (column: Column, detail?: string) => (
-    <label key={column.id} className="base-choice">
-      <input
-        type="checkbox"
-        checked={shown.includes(column.id)}
-        onChange={(event) => onChange(event.target.checked ? [...shown, column.id] : shown.filter((id) => id !== column.id))}
-      />
-      <PropertyIcon name={column.id.slice(column.id.indexOf('.') + 1)} type={column.type} />
-      <span className="ellipsis">{column.label}</span>
-      {detail && <small className="muted">{detail}</small>}
-    </label>
-  )
+/** A propriedade é um tipo. O nome, e o sentido dele, são de quem cria. */
+export function ColumnsDialog({ shown, columns, onChange, onAdd, onClose }: ColumnsProps) {
+  const [adding, setAdding] = useState<PropertyType | null>(null)
+  // Uma coluna desmarcada continua na lista até a janela fechar.
+  const [seen, setSeen] = useState(shown)
+  const own = seen.filter((id) => !GENERAL.includes(id))
+  const choices = (ids: string[]) =>
+    ids.flatMap((id) => {
+      const column = columns.find((column) => column.id === id)
+      if (!column) return []
+      return (
+        <label key={id} className="base-choice">
+          <input type="checkbox" checked={shown.includes(id)} onChange={(event) => onChange(event.target.checked ? [...shown, id] : shown.filter((other) => other !== id))} />
+          <PropertyIcon name={id.slice(id.indexOf('.') + 1)} type={column.type} />
+          <span className="ellipsis">{column.label}</span>
+          {id.startsWith('formula.') && <small className="muted">fórmula</small>}
+        </label>
+      )
+    })
+  const keys = (type?: PropertyType) => columns.flatMap((column) => (column.id.startsWith('note.') && (!type || column.type === type) ? [column.id.slice(5)] : []))
   return (
     <Dialog title="Colunas" onClose={onClose}>
       <div className="base-dialog">
+        <h3>Nova propriedade</h3>
+        {adding ? (
+          <NewProperty
+            key={adding}
+            fixed={adding}
+            taken={shown.flatMap((id) => (id.startsWith('note.') ? [id.slice(5)] : []))}
+            names={keys(adding).filter((key) => !shown.includes(`note.${key}`))}
+            onAdd={(key) => {
+              setSeen([...seen.filter((id) => id !== `note.${key}`), `note.${key}`])
+              setAdding(null)
+              onAdd(key, columns.find(({ id }) => id === `note.${key}`)?.type ?? adding)
+            }}
+            onClose={() => setAdding(null)}
+          />
+        ) : (
+          <div className="base-types">
+            {(Object.keys(TYPES) as PropertyType[]).map((type) => (
+              <button key={type} className="labeled" onClick={() => setAdding(type)}>
+                <PropertyIcon name="" type={type} />
+                {TYPES[type]}
+              </button>
+            ))}
+          </div>
+        )}
+        {own.length > 0 && <h3>Nesta tabela</h3>}
+        {choices(own)}
         <h3>De qualquer página</h3>
-        {GENERAL.flatMap((id) => columns.filter((column) => column.id === id)).map((column) => choice(column))}
-        <h3>Propriedades das suas páginas</h3>
-        <Hint>
-          {own.length
-            ? 'Esta lista muda conforme as páginas da base. Para ver só um tipo de página, escolha uma pasta ou uma tag no alto da tabela.'
-            : 'As páginas desta base ainda não têm propriedades. Crie as que quiser abaixo.'}
-        </Hint>
-        {own.map((column) => choice(column, count(column) ? plural(count(column), 'página', 'páginas') : 'ainda sem uso'))}
-        {other.length > 0 && <h3>Outras colunas do arquivo</h3>}
-        {other.map((column) => choice(column, column.id.startsWith('formula.') ? 'fórmula' : undefined))}
+        {choices(GENERAL)}
       </div>
-      {adding ? (
-        <NewProperty
-          taken={columns.flatMap(({ id }) => (id.startsWith('note.') ? [id.slice(5)] : []))}
-          onAdd={(key, type) => {
-            onAdd(key, type)
-            onClose()
-          }}
-          onClose={() => setAdding(false)}
-        />
-      ) : (
-        <Add onClick={() => setAdding(true)}>Nova propriedade</Add>
-      )}
+    </Dialog>
+  )
+}
+
+export function LabelDialog({ label, name, onSave, onClose }: { label: string; name: string; onSave(label: string): void; onClose(): void }) {
+  const [text, setText] = useState(label)
+  return (
+    <Dialog title="Nome da coluna" onClose={onClose}>
+      <form
+        className="base-label"
+        onSubmit={(event) => {
+          event.preventDefault()
+          onSave(text.trim())
+          onClose()
+        }}
+      >
+        <input aria-label="Nome da coluna" placeholder={name} spellCheck={false} value={text} onChange={(event) => setText(event.target.value)} />
+        <button className="primary">Salvar</button>
+      </form>
+      <Hint>Muda só o nome nesta base. Nas páginas, a propriedade continua como {name}.</Hint>
     </Dialog>
   )
 }
