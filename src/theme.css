@@ -1,0 +1,51 @@
+:root {
+  /* O tema vem do app, por prefers-color-scheme. Em light-dark, a primeira cor é a do tema claro. */
+  color-scheme: light dark;
+  /* Só pretos, cinzas neutros e brancos. O destaque é branco no escuro e preto no claro. */
+  --frame: light-dark(#ebebeb, #161616);
+  --bg: light-dark(#ffffff, #212121);
+  --board: light-dark(#ffffff, #161616);
+  --side: light-dark(#f7f7f7, #0e0e0e);
+  --field: light-dark(#ececec, #242424);
+  --line: light-dark(#e4e4e4, #333333);
+  --text: light-dark(#1a1a1a, #f0f0f0);
+  --muted: light-dark(#626262, #9c9c9c);
+  --quote: light-dark(#4d4d4d, #c4c4c4);
+  --accent: light-dark(#111111, #ffffff);
+  --on-accent: light-dark(#ffffff, #111111);
+  --faint: light-dark(#00000007, #ffffff0a);
+  --hover: light-dark(#0000000d, #ffffff14);
+  --strong: light-dark(#00000017, #ffffff24);
+  --select: light-dark(#00000024, #ffffff33);
+  --pop: light-dark(#ffffff, #2b2b2b);
+  --pop-line: light-dark(#dadada, #3d3d3d);
+  --card: light-dark(#ffffff, #2b2b2b);
+  --group: light-dark(#b8b8b8, #5c5c5c);
+  --code: light-dark(#f4f4f4, #181818);
+  --warn: light-dark(#ececec, #363636);
+  --danger: light-dark(#c02626, #ff8b8b);
+  --shadow: light-dark(#0000002e, #0009);
+  --ui: 'Segoe UI', system-ui, sans-serif;
+  --mono: 'Cascadia Code', Consolas, monospace;
+  /* Cantos: etiquetas e campos pequenos, campos, botões, o que flutua e cartões, painéis e janelas. */
+  --radius-xs: 4px;
+  --radius-s: 6px;
+  --radius-m: 8px;
+  --radius-l: 12px;
+  --radius-xl: 14px;
+  --shadow-bar: 0 4px 12px var(--shadow);
+  --shadow-pop: 0 8px 24px var(--shadow);
+  font: 14px/1.5 var(--ui);
+  color: var(--text);
+  background: var(--frame);
+}
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--group) transparent; }
+body { margin: 0; overflow: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-m); padding: 4px 10px; cursor: pointer; }
+button:hover, button[aria-pressed='true'] { background: var(--hover); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.primary, .primary:hover { background: var(--accent); color: var(--on-accent); padding: 8px 18px; border-radius: var(--radius-m); font-weight: 600; }
+mark { background: var(--select); color: inherit; border-radius: var(--radius-xs); }
+.danger { color: var(--danger); }
+kbd { font: 12px var(--mono); color: var(--muted); margin-left: 8px; }

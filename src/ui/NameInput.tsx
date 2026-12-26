@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { nameProblem } from '../vault/names'
+import { Problem } from './messages'
 
 interface Props {
   name: string
@@ -57,7 +58,7 @@ export function NameInput({ name, label, onSubmit, onClose }: Props) {
           }
         }}
       />
-      {problem && <span role="alert">{problem}</span>}
+      {problem && <Problem>{problem}</Problem>}
     </span>
   )
 }

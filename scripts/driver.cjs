@@ -56,7 +56,7 @@ async function start() {
   const ready = () => waitFor(`/lidos em/.test(document.querySelector('.index-status')?.textContent)`, 'índice', 60_000)
   // Seleciona o conteúdo do campo e escreve por cima.
   const fill = async (value, enter = true) => {
-    await waitFor(`document.activeElement?.tagName === 'INPUT'`, 'campo aberto')
+    await waitFor(`/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)`, 'campo aberto')
     // Teclas e texto chegam à página por caminhos diferentes, então cada passo espera o anterior.
     await run(`document.activeElement.select()`)
     await page.insertText(value)
@@ -71,6 +71,14 @@ async function start() {
     await waitFor(`document.querySelector('.menu')`, 'menu')
   }
   const press = (label) => waitFor(`(() => { const b = document.querySelector('button[aria-label=${JSON.stringify(label)}]'); b?.click(); return !!b })()`, label)
+  /** Começa de novo com as capas ocultas nas páginas. */
+  const hideCovers = async () => {
+    await run(`localStorage.setItem('capas-ocultas', 'true')`)
+    const loaded = new Promise((done) => page.once('did-finish-load', done))
+    page.reload()
+    await loaded
+    await ready()
+  }
   // A página se comporta como se tivesse o foco, sem a janela precisar dele.
   page.debugger.attach('1.3')
   await page.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
@@ -78,7 +86,7 @@ async function start() {
     win.on('show', () => errors.push('a janela do teste apareceu'))
     win.on('focus', () => errors.push('a janela do teste tomou o foco'))
   }
-  return { app, win, page, errors, run, text, waitFor, click, key, type, open, ready, fill, menuOf, press }
+  return { app, win, page, errors, run, text, waitFor, click, key, type, open, ready, fill, menuOf, press, hideCovers }
 }
 
 module.exports = { start, sleep, until }

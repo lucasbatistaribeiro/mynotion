@@ -83,12 +83,27 @@ const editorFiles = {
   'Capa.md': 'texto\n',
   'Capa antiga.md': '---\nBanner: [[x.png]]\nano: 2020 # nota\n---\ntexto\n',
   'Blocos.md': 'primeira\nsegunda\n\n- item um\n  - filho\n- item dois\n\n```\nconst x = 1\ny = 2\n```\nfim\n',
+  'Arrastar.md': 'primeira\nsegunda\n\n- um\n  - filho\n- dois\n\n```\nconst x = 1\n\ny = 2\n```\n\nfim\n\n1. primeiro\n2. segundo\n3. terceiro\n',
   'Água.md': '# Rio\n\n## Mar aberto\n#natureza\n',
   'Água parada.md': '',
   'Igual.md': '',
   'Pasta/Igual.md': ''
 }
 for (const [name, text] of Object.entries(editorFiles)) writeFileSync(join(editorVault, name), text)
+
+// Cofre dos testes de escrita.
+const writeVault = join(base, 'cofre-escrita')
+mkdirSync(writeVault)
+writeFileSync(
+  join(writeVault, 'Texto.md'),
+  '# Título\nO **Charles Eames** foi *um* designer. Veja [o site dele](https://exemplo.com/um/endereco/bem/longo?a=1) e [[Texto|a memória]].\n- item\n- [ ] tarefa\n> citação\n'
+)
+
+// Cofre dos testes de tabela.
+const tableVault = join(base, 'cofre-tabela')
+mkdirSync(tableVault)
+writeFileSync(join(tableVault, 'Tabela.md'), 'antes\n\n| Nome | Ano | Nota |\n| :-- | --: | --- |\n| Ana | 1990 | **forte** e x\\|y |\n|Rui|1985| [site](https://exemplo.com) |\n\ndepois\n')
+writeFileSync(join(tableVault, 'Manual.md'), '')
 
 // Cofre dos testes de canvas.
 const canvasVault = join(base, 'cofre-canvas')
@@ -153,10 +168,11 @@ const timeFiles = {
     outro: 'x'
   }),
   'Errada.timeline': '{"nodes":[{"file":1}]}',
+  'Quadro.canvas': '{"nodes":[],"edges":[]}',
   'Barra.md': '---\ndata: 07/1901\n---\n',
   'Dia.md': '---\nnascimento: 1902-05-21\nmorte: 1981-07-01\n---\n',
   'Ano.md': '---\nano: 1900\n---\ntexto\n',
-  'Romano.md': '---\ndata: 44 a.C.\n---\n',
+  'Romano.md': '---\ndata: 44 a.C.\ncapa: "[[Ponto.png]]"\n---\n',
   'Inválida.md': '---\ndata: 1999-02-31\n---\n',
   'Solta.md': 'sem propriedades\n',
   'Pasta/P1.md': '---\ninicio: 1950\n---\n',
@@ -164,6 +180,7 @@ const timeFiles = {
   'Pasta/P3.md': '---\ndate: 1960\n---\n'
 }
 for (const [name, content] of Object.entries(timeFiles)) writeFileSync(join(timeVault, name), content)
+copyFileSync(join(canvasVault, 'Ponto.png'), join(timeVault, 'Ponto.png'))
 
 // Cofre dos testes de configurações.
 const configVault = join(base, 'cofre-config')
@@ -191,6 +208,8 @@ const suites = {
   app: () => play('testar-app.cjs', { MYNOTION_COFRE: vault, MYNOTION_DADOS: data('app') }),
   arquivos: () => play('testar-arquivos.cjs', { MYNOTION_COFRE: organize, MYNOTION_DADOS: data('arquivos') }),
   editor: () => play('testar-editor.cjs', { MYNOTION_COFRE: editorVault, MYNOTION_DADOS: data('editor') }),
+  escrita: () => play('testar-escrita.cjs', { MYNOTION_COFRE: writeVault, MYNOTION_DADOS: data('escrita') }),
+  tabela: () => play('testar-tabela.cjs', { MYNOTION_COFRE: tableVault, MYNOTION_DADOS: data('tabela') }),
   canvas: () => play('testar-canvas.cjs', { MYNOTION_COFRE: canvasVault, MYNOTION_DADOS: data('canvas') }),
   grupo: () => play('testar-grupo.cjs', { MYNOTION_COFRE: groupVault, MYNOTION_DADOS: data('grupo') }),
   timeline: () => play('testar-timeline.cjs', { MYNOTION_COFRE: timeVault, MYNOTION_DADOS: data('timeline') }),

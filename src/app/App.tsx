@@ -1,51 +1,39 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas, type CanvasProps } from '../canvas/Canvas'
-import { parseCanvas } from '../canvas/json-canvas'
+import { CanvasOrError } from '../canvas/Canvas'
 import { TimelineOrError } from '../timeline/Timeline'
 import type { Suggestions } from '../editor/complete'
 import { Editor, type EditorHandle } from '../editor/Editor'
 import { type FileEntry, platform, type UpdateState } from '../platform'
 import { LinkResolver } from '../vault/links'
-import { baseOf, folderOf, joinPath, movedPath, plain, titleOf } from '../vault/names'
+import { baseOf, folderOf, joinPath, movedPath, plain, plural, titleOf } from '../vault/names'
 import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
 import { DEFAULTS, FONTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
 import { findPaths, toEntries } from '../vault/find'
 import { countWords, type Heading, outline } from '../vault/outline'
-import { Dialog, MoveDialog, TrashDialog } from './dialogs'
+import { MoveDialog, TrashDialog } from './dialogs'
 import { FileTree, type Sort, SORTS, type TreeItem } from './FileTree'
-import {
-  BackIcon,
-  CollapseIcon,
-  CommandIcon,
-  ForwardIcon,
-  LeftPanelIcon,
-  MoreIcon,
-  NewCanvasIcon,
-  NewTimelineIcon,
-  NewFolderIcon,
-  NewNoteIcon,
-  QuickIcon,
-  RightPanelIcon,
-  SettingsIcon,
-  SortIcon,
-  TrashIcon
-} from './icons'
-import { Menu, type MenuState } from './Menu'
-import { NameInput } from './NameInput'
-import { type Command, CommandPalette, QuickOpen } from './Picker'
+import { RightPanelIcon } from '../ui/icons'
+import { Dialog } from '../ui/Dialog'
+import { IconButton } from '../ui/IconButton'
+import { Menu, type MenuState } from '../ui/Menu'
+import { Empty, Notice, Problem, Toast } from '../ui/messages'
+import { type Command, CommandPalette, QuickOpen } from '../ui/Picker'
 import { RIGHT_VIEWS, RightPanel, type RightView } from './RightPanel'
 import { SearchPanel } from './SearchPanel'
-import { readSetting, saveSetting, useSetting } from './settings'
+import { readSetting, saveSetting, useSetting } from '../ui/settings'
+import { FileToolbar, Sidebar } from './Sidebar'
+import { PathBar } from './PathBar'
+import { Ribbon } from './Ribbon'
+import { StatusBar } from './StatusBar'
 import { ThemeButton } from './ThemeButton'
 import { SettingsDialog } from './SettingsDialog'
-import { Splitter } from './Splitter'
+import { Splitter } from '../ui/Splitter'
 import { TabBar } from './TabBar'
 import * as tabs from './tabs'
 import { messageOf, useWorkspace } from './use-workspace'
-import { VaultList, vaultName } from './VaultList'
+import { VaultList } from './VaultList'
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 const TOAST_TIME = 8000
 const TEXT_DELAY = 300
 const RECENT = 50
@@ -78,6 +66,7 @@ export function App() {
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
   const [panel, setPanel] = useState<'files' | 'search'>('files')
   const [query, setQuery] = useState('')
+  const [coversHidden, setCoversHidden] = useSetting<boolean>('capas-ocultas', false)
   const [leftOpen, setLeftOpen] = useSetting<boolean>('painel-esquerdo', true)
   const [leftWidth, setLeftWidth] = useSetting<number>('largura-esquerda', 280)
   const [rightOpen, setRightOpen] = useSetting<boolean>('painel-direito', false)
@@ -97,6 +86,8 @@ export function App() {
   const { ws, file, status, shown, go, reload, moved, borrow, giveBack, readNote, flushAll, settle, restart } = useWorkspace(setError)
   const path = tabs.activeTab(ws).path
   const editingTitle = file !== null && titleOfFile === file
+  /** O nome de uma página é escrito no topo dela. */
+  const isPage = /\.md$/i.test(file?.path ?? '')
   const editTitle = useCallback(() => setTitleOfFile(shown.current), [shown])
   const editor = useRef<EditorHandle | null>(null)
 
@@ -354,10 +345,13 @@ export function App() {
     'line',
     { label: 'Excluir', run: () => trash(item), danger: true }
   ]
+  /** Vale para todas as páginas abertas. Os cartões do canvas e da timeline continuam com a capa. */
+  const coversLabel = coversHidden ? 'Mostrar capas em todas as páginas' : 'Ocultar capas em todas as páginas'
   /** Só no menu da nota aberta. */
   const pageMenu: MenuState['items'] = /\.md$/i.test(path ?? '')
     ? [
         { label: 'Adicionar ou trocar a capa', run: () => editor.current?.addCover() },
+        { label: coversLabel, run: () => setCoversHidden(!coversHidden) },
         { label: 'Adicionar propriedade', run: () => editor.current?.addProperty() },
         'line'
       ]
@@ -375,10 +369,6 @@ export function App() {
           { label: 'Nova pasta', run: () => createFolder('') }
         ]
     setMenu({ x: event.clientX, y: event.clientY, items })
-  }
-  const below = (event: React.MouseEvent) => {
-    const { left, bottom } = event.currentTarget.getBoundingClientRect()
-    return { x: left, y: bottom + 4 }
   }
   // Um comando da paleta pode já ter aberto outra janela.
   const closePicker = useCallback(() => setPicker((now) => (now === picker ? null : now)), [picker])
@@ -433,6 +423,7 @@ export function App() {
           { label: 'Excluir', run: () => trash(openItem) }
         ]
       : []),
+    { label: coversLabel, run: () => setCoversHidden(!coversHidden) },
     { label: 'Mostrar ou esconder o painel esquerdo', run: () => setLeftOpen(!leftOpen) },
     { label: 'Mostrar ou esconder o painel direito', run: () => setRightOpen(!rightOpen) },
     { label: 'Mostrar links inversos', run: () => showRight('links') },
@@ -576,13 +567,10 @@ export function App() {
         <h1>mynotion</h1>
         <p>Escolha um cofre ou abra a pasta das suas notas.</p>
         {vaultList}
-        {error && <p role="alert">{error}</p>}
+        {error && <Problem>{error}</Problem>}
       </main>
     )
   }
-
-  const statusText =
-    status === 'saved' ? 'Salvo' : status === 'pending' ? 'Salvando…' : status === 'conflict' ? 'Não salvo' : status.error
 
   return (
     <div
@@ -596,71 +584,39 @@ export function App() {
         } as React.CSSProperties
       }
     >
-      <div className="ribbon" role="toolbar" aria-label="Ações" aria-orientation="vertical">
-        <button className="icon" title="Painel esquerdo" aria-label="Painel esquerdo" aria-pressed={leftOpen} onClick={() => setLeftOpen(!leftOpen)}>
-          <LeftPanelIcon />
-        </button>
-        <button className="icon" title="Abrir nota (Ctrl+O)" aria-label="Abrir nota" onClick={() => setPicker('quick')}>
-          <QuickIcon />
-        </button>
-        <button className="icon" title="Novo canvas" aria-label="Criar canvas" onClick={() => createCanvas(folderHere)}>
-          <NewCanvasIcon />
-        </button>
-        <button className="icon" title="Nova timeline" aria-label="Criar timeline" onClick={() => createTimeline(folderHere)}>
-          <NewTimelineIcon />
-        </button>
-        <button className="icon" title="Paleta de comandos (Ctrl+P)" aria-label="Paleta de comandos" onClick={() => setPicker('commands')}>
-          <CommandIcon />
-        </button>
-      </div>
+      <Ribbon
+        open={leftOpen}
+        onToggle={() => setLeftOpen(!leftOpen)}
+        onOpen={() => setPicker('quick')}
+        onCanvas={() => createCanvas(folderHere)}
+        onTimeline={() => createTimeline(folderHere)}
+        onCommands={() => setPicker('commands')}
+      />
       {leftOpen && (
-        <aside>
-          <Splitter side="left" width={leftWidth} onChange={setLeftWidth} />
-          <nav>
-            <button aria-pressed={panel === 'files'} onClick={() => setPanel('files')}>
-              Arquivos
-            </button>
-            <button aria-pressed={panel === 'search'} onClick={() => setPanel('search')}>
-              Busca
-            </button>
-          </nav>
+        <Sidebar
+          width={leftWidth}
+          onWidth={setLeftWidth}
+          panel={panel}
+          onPanel={setPanel}
+          vault={vault}
+          onVaults={() => setPicker('vaults')}
+          onTrash={() => setShowTrash(true)}
+          onSettings={() => setPicker('settings')}
+        >
           {panel === 'files' ? (
             <>
-              <div className="toolbar">
-                <button className="icon" title="Nova nota (Ctrl+N)" aria-label="Nova nota" onClick={() => createNote(newNotes)}>
-                  <NewNoteIcon />
-                </button>
-                <button className="icon" title="Novo canvas" aria-label="Novo canvas" onClick={() => createCanvas(folderHere)}>
-                  <NewCanvasIcon />
-                </button>
-                <button className="icon" title="Nova pasta" aria-label="Nova pasta" onClick={() => createFolder(folderHere)}>
-                  <NewFolderIcon />
-                </button>
-                <button
-                  className="icon"
-                  title="Ordenar"
-                  aria-label="Ordenar"
-                  aria-haspopup="menu"
-                  onClick={(event) =>
-                    setMenu({
-                      ...below(event),
-                      items: (Object.keys(SORTS) as Sort[]).map((key) => ({
-                        label: SORTS[key],
-                        checked: key === sort,
-                        run: () => {
-                          localStorage.setItem('ordem', key)
-                          setSort(key)
-                        }
-                      }))
-                    })
-                  }
-                >
-                  <SortIcon />
-                </button>
-                <button className="icon" title="Recolher tudo" aria-label="Recolher tudo" onClick={() => setOpenFolders(new Set())}>
-                  <CollapseIcon />
-                </button>
-              </div>
+              <FileToolbar
+                sort={sort}
+                onSort={(key) => {
+                  localStorage.setItem('ordem', key)
+                  setSort(key)
+                }}
+                onNote={() => createNote(newNotes)}
+                onCanvas={() => createCanvas(folderHere)}
+                onFolder={() => createFolder(folderHere)}
+                onCollapse={() => setOpenFolders(new Set())}
+                showMenu={setMenu}
+              />
               <FileTree
                 files={files}
                 folders={folders}
@@ -688,18 +644,7 @@ export function App() {
           ) : (
             <SearchPanel query={query} onQuery={setQuery} indexing={index.busy} onOpen={openPath} />
           )}
-          <div className="side-foot">
-          <button className="vault ellipsis" onClick={() => setPicker('vaults')} title={`${vault}\nTrocar de cofre`}>
-            {vaultName(vault)}
-          </button>
-          <button className="icon" title="Lixeira" aria-label="Lixeira" onClick={() => setShowTrash(true)}>
-            <TrashIcon />
-          </button>
-          <button className="icon" title="Configurações (Ctrl+,)" aria-label="Configurações" onClick={() => setPicker('settings')}>
-            <SettingsIcon />
-          </button>
-          </div>
-        </aside>
+        </Sidebar>
       )}
       <main>
         <div className="tab-row">
@@ -724,67 +669,39 @@ export function App() {
             }}
           />
           <ThemeButton onError={showError} />
-          <button className="icon" title="Painel direito" aria-label="Painel direito" aria-pressed={rightOpen} onClick={() => setRightOpen(!rightOpen)}>
+          <IconButton label="Painel direito" aria-pressed={rightOpen} onClick={() => setRightOpen(!rightOpen)}>
             <RightPanelIcon />
-          </button>
+          </IconButton>
         </div>
-        <header>
-          <button className="icon" title="Voltar (Alt+←)" aria-label="Voltar" disabled={!tabs.activeTab(ws).back.length} onClick={() => navigate(tabs.goBack)}>
-            <BackIcon />
-          </button>
-          <button className="icon" title="Avançar (Alt+→)" aria-label="Avançar" disabled={!tabs.activeTab(ws).forward.length} onClick={() => navigate(tabs.goForward)}>
-            <ForwardIcon />
-          </button>
-          {file && path && folderOf(path) && <span className="crumbs ellipsis">{folderOf(path).replaceAll('/', ' / ')} /</span>}
-          {file && path && editingTitle ? (
-            <NameInput
-              name={titleOf(path)}
-              label="Título"
-              onSubmit={(name) => rename({ path: path, folder: false }, name)}
-              onClose={() => {
-                setTitleOfFile(null)
-                document.querySelector<HTMLElement>('.cm-content')?.focus()
-              }}
-            />
-          ) : (
-            file &&
-            path && (
-              <button className="title ellipsis" title={`${path}\nRenomear (F2)`} onClick={editTitle}>
-                {titleOf(path)}
-              </button>
-            )
-          )}
-          {file && path && (
-            <span className="header-end">
-              <span className="save-status">{statusText}</span>
-              <button
-                className="icon"
-                title="Mais opções"
-                aria-label="Mais opções"
-                aria-haspopup="menu"
-                onClick={(event) => setMenu({ ...below(event), items: [...pageMenu, ...itemMenu({ path, folder: false }, editTitle)] })}
-              >
-                <MoreIcon />
-              </button>
-            </span>
-          )}
-        </header>
+        <PathBar
+          path={file && path}
+          status={status}
+          back={tabs.activeTab(ws).back.length > 0 && (() => navigate(tabs.goBack))}
+          forward={tabs.activeTab(ws).forward.length > 0 && (() => navigate(tabs.goForward))}
+          editing={editingTitle && !isPage}
+          onEdit={editTitle}
+          onRename={(name) => rename({ path: path!, folder: false }, name)}
+          onDone={() => {
+            setTitleOfFile(null)
+            document.querySelector<HTMLElement>('.cm-content')?.focus()
+          }}
+          menu={() => [...pageMenu, ...itemMenu({ path: path!, folder: false }, editTitle)]}
+          showMenu={setMenu}
+        />
         {error && (
-          <div className="notice" role="alert">
-            <span>{error}</span>
+          <Notice text={error}>
             <button onClick={() => setError('')}>Fechar</button>
-          </div>
+          </Notice>
         )}
         {status === 'conflict' && (
-          <div className="notice" role="alert">
-            <span>Este arquivo mudou fora do app enquanto você editava.</span>
+          <Notice text="Este arquivo mudou fora do app enquanto você editava.">
             <button onClick={() => void file?.keepMine()}>Manter a minha versão</button>
             <button onClick={() => file && void reload(file)}>Usar a versão de fora</button>
-          </div>
+          </Notice>
         )}
         <section className="content">
           {!file ? (
-            <div className="empty">
+            <Empty>
               <p>Abra uma nota, um canvas ou uma timeline.</p>
               <button onClick={() => createNote(newNotes)}>
                 Criar uma nota <kbd>Ctrl+N</kbd>
@@ -795,7 +712,7 @@ export function App() {
               <button onClick={() => setPicker('commands')}>
                 Ver os comandos <kbd>Ctrl+P</kbd>
               </button>
-            </div>
+            </Empty>
           ) : /\.canvas$/i.test(file.path) ? (
             <CanvasOrError
               key={fileKey(file)}
@@ -828,28 +745,33 @@ export function App() {
               onError={showError}
             />
           ) : (
-            <Editor file={file} preview={preview} suggest={suggest} attach={attach} onReady={(handle) => (editor.current = handle)} onEdit={onEdit} />
+            <Editor
+              file={file}
+              page={{
+                name: titleOf(file.path),
+                editing: editingTitle,
+                onSubmit: (name) => rename({ path: file.path, folder: false }, name),
+                onDone: () => setTitleOfFile(null),
+                coversHidden,
+                hideCovers: setCoversHidden
+              }}
+              preview={preview}
+              suggest={suggest}
+              attach={attach}
+              onReady={(handle) => (editor.current = handle)}
+              onEdit={onEdit}
+            />
           )}
         </section>
-        <footer>
-          <span className="index-status">{index.text}</span>
-          {sync && (
-            <span className="sync-status" title={sync.detail}>
-              {sync.text}
-            </span>
-          )}
-          {update.step === 'ready' && (
-            <button className="update" title="Grava tudo, fecha, instala e abre de novo" onClick={installUpdate}>
-              Versão {update.version} pronta: reiniciar
-            </button>
-          )}
-          {file && size && (
-            <span className="size">
-              {plural(size.words, 'palavra', 'palavras')}, {plural(size.characters, 'caractere', 'caracteres')}
-            </span>
-          )}
-          {file && <button onClick={() => showRight('links')}>{plural(backlinks.length, 'link inverso', 'links inversos')}</button>}
-        </footer>
+        <StatusBar
+          index={index.text}
+          sync={sync}
+          update={update}
+          onInstall={installUpdate}
+          size={file && size}
+          links={file && backlinks.length}
+          onLinks={() => showRight('links')}
+        />
       </main>
       {rightOpen && (
         <aside className="right">
@@ -903,8 +825,7 @@ export function App() {
       )}
       {showTrash && <TrashDialog onClose={() => setShowTrash(false)} onRestore={(item) => act(() => restore(item.id))} />}
       {toast && (
-        <div className="toast" role="status">
-          <span>{toast.text}</span>
+        <Toast text={toast.text}>
           {toast.undo && (
             <button
               onClick={() => {
@@ -916,7 +837,7 @@ export function App() {
             </button>
           )}
           <button onClick={() => setToast(null)}>Fechar</button>
-        </div>
+        </Toast>
       )}
     </div>
   )
@@ -927,17 +848,4 @@ let nextKey = 0
 function fileKey(file: OpenFile) {
   if (!keys.has(file)) keys.set(file, nextKey++)
   return keys.get(file)
-}
-
-function CanvasOrError(props: CanvasProps) {
-  const { file } = props
-  const problem = useMemo(() => {
-    try {
-      parseCanvas(file.text)
-      return ''
-    } catch {
-      return 'Este canvas tem um erro no arquivo e não pôde ser aberto. O arquivo não foi alterado.'
-    }
-  }, [file])
-  return problem ? <p className="empty">{problem}</p> : <Canvas {...props} />
 }

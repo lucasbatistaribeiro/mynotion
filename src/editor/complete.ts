@@ -4,6 +4,7 @@ import { syntaxTree } from '@codemirror/language'
 import type { EditorState, Extension } from '@codemirror/state'
 import { type EditorView, keymap } from '@codemirror/view'
 import { folderOf, plain, titleOf } from '../vault/names'
+import { addMenu, addMenuExtras, type Block } from './add-menu'
 
 export interface Suggestions {
   /** Caminhos do cofre que combinam com o texto. Com embed, também imagens. */
@@ -98,8 +99,11 @@ function setPrefix(view: EditorView, from: number, to: number, prefix: string) {
 function insertBlock(view: EditorView, from: number, to: number, block: string) {
   const { doc } = view.state
   const line = doc.lineAt(from)
-  const before = line.text.slice(0, from - line.from).trim() ? '\n\n' : ''
-  const start = before ? from : line.from
+  const inline = line.text.slice(0, from - line.from).trim() !== ''
+  // Encostados num parágrafo, os traços virariam título, e a tabela, texto.
+  const beside = line.number > 1 && !/^(---)?\s*$/.test(doc.line(line.number - 1).text)
+  const before = inline ? '\n\n' : beside ? '\n' : ''
+  const start = inline ? from : line.from
   const after = doc.sliceString(to, line.to).trim() ? '\n\n' : ''
   const cursor = block.indexOf('¦')
   view.dispatch({
@@ -120,20 +124,45 @@ const text = (insert: string | (() => string)): Run => (view, from, to) => {
   view.dispatch({ changes: { from, to, insert: value }, selection: { anchor: from + value.length }, userEvent: 'input.complete' })
 }
 
-const slashItems = (actions: SlashActions): { label: string; detail?: string; words?: string; run: Run }[] => [
-  { label: 'Título 1', detail: '#', words: 'h1 cabeçalho', run: prefix('# ') },
-  { label: 'Título 2', detail: '##', words: 'h2 cabeçalho', run: prefix('## ') },
-  { label: 'Título 3', detail: '###', words: 'h3 cabeçalho', run: prefix('### ') },
-  { label: 'Lista', detail: '-', words: 'marcadores', run: prefix('- ') },
-  { label: 'Lista numerada', detail: '1.', run: prefix('1. ') },
-  { label: 'Lista de tarefas', detail: '- [ ]', words: 'afazeres todo', run: prefix('- [ ] ') },
-  { label: 'Citação', detail: '>', run: prefix('> ') },
-  { label: 'Tabela', run: block('| Coluna 1 | Coluna 2 |\n| --- | --- |\n| ¦ |  |\n') },
-  { label: 'Código', detail: '```', words: 'bloco', run: block('```\n¦\n```') },
-  { label: 'Linha divisória', detail: '---', words: 'separador', run: block('---\n\n¦') },
+const BASIC = { name: 'Blocos básicos', rank: 0 }
+const INSERT = { name: 'Inserir', rank: 1 }
+const PAGE = { name: 'Página', rank: 2 }
+type Item = Omit<Block, 'apply'> & { words?: string; run: Run }
+
+const heading = (level: number): Item => ({
+  label: `Título ${level}`,
+  detail: '#'.repeat(level),
+  words: `h${level} cabeçalho`,
+  section: BASIC,
+  icon: 'heading',
+  level,
+  run: prefix(`${'#'.repeat(level)} `)
+})
+
+const slashItems = (actions: SlashActions): Item[] => [
+  { label: 'Texto', words: 'paragrafo normal', section: BASIC, icon: 'text', run: prefix('') },
+  heading(1),
+  heading(2),
+  heading(3),
+  heading(4),
+  { label: 'Lista com marcadores', detail: '-', words: 'pontos', section: BASIC, icon: 'bullets', run: prefix('- ') },
+  { label: 'Lista numerada', detail: '1.', section: BASIC, icon: 'numbers', run: prefix('1. ') },
+  { label: 'Lista de tarefas', detail: '[]', words: 'afazeres todo', section: BASIC, icon: 'tasks', run: prefix('- [ ] ') },
+  { label: 'Citação', detail: '>', section: BASIC, icon: 'quote', run: prefix('> ') },
   {
-    label: 'Link para uma nota',
+    label: 'Tabela',
+    section: BASIC,
+    icon: 'table',
+    run: block('| Coluna 1 | Coluna 2 |\n| --- | --- |\n| ¦ |  |\n')
+  },
+  { label: 'Código', detail: '```', words: 'bloco', section: BASIC, icon: 'code', run: block('```\n¦\n```') },
+  { label: 'Linha divisória', detail: '---', words: 'separador', section: BASIC, icon: 'divider', run: block('---\n\n¦') },
+  {
+    label: 'Link para uma página',
     detail: '[[',
+    words: 'nota',
+    section: INSERT,
+    icon: 'page',
     run: (view, from, to) => {
       text('[[')(view, from, to)
       startCompletion(view)
@@ -142,14 +171,19 @@ const slashItems = (actions: SlashActions): { label: string; detail?: string; wo
   {
     label: 'Imagem ou arquivo',
     words: 'anexo foto pdf',
+    section: INSERT,
+    icon: 'image',
     run: (view, from, to) => {
       text('')(view, from, to)
       actions.attach(view)
     }
   },
+  { label: 'Data de hoje', section: INSERT, icon: 'date', run: text(today) },
   {
     label: 'Propriedade',
     words: 'metadados tags',
+    section: PAGE,
+    icon: 'property',
     run: (view, from, to) => {
       text('')(view, from, to)
       actions.addProperty(view)
@@ -158,12 +192,13 @@ const slashItems = (actions: SlashActions): { label: string; detail?: string; wo
   {
     label: 'Capa da página',
     words: 'imagem banner',
+    section: PAGE,
+    icon: 'cover',
     run: (view, from, to) => {
       text('')(view, from, to)
       actions.addCover(view)
     }
-  },
-  { label: 'Data de hoje', run: text(today) }
+  }
 ]
 
 const slashSource = (actions: SlashActions) => {
@@ -176,12 +211,13 @@ const slashSource = (actions: SlashActions) => {
     return {
       from: context.pos - typed.length - 1,
       filter: false,
-      options: found.map(({ label, detail, run }) => ({ label, detail, apply: (view, _, from, to) => run(view, from, to) }))
+      options: found.map(({ run, search, words, ...item }): Block => ({ ...item, apply: (view, _, from, to) => run(view, from, to) }))
     }
   }
 }
 
-export const suggestions = (options: Suggestions, actions: SlashActions): Extension => [
-  autocompletion({ override: [slashSource(actions), linkSource(options), tagSource(options)], icons: false, maxRenderedOptions: 50 }),
+export const suggestions = (options: Suggestions, actions?: SlashActions): Extension => [
+  autocompletion({ override: [...(actions ? [slashSource(actions)] : []), linkSource(options), tagSource(options)], icons: false, maxRenderedOptions: 50, ...addMenu }),
+  addMenuExtras,
   keymap.of([{ key: 'Tab', run: acceptCompletion }])
 ]

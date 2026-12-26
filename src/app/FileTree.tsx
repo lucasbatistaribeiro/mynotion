@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import type { FileEntry } from '../platform'
 import { folderOf, titleOf } from '../vault/names'
-import { NameInput } from './NameInput'
-import { VirtualList } from './VirtualList'
+import { NameInput } from '../ui/NameInput'
+import { DRAG } from '../ui/drag'
+import { VirtualList } from '../ui/VirtualList'
 
 interface Folder {
   name: string
@@ -68,9 +69,6 @@ interface Props {
   onTrash(item: TreeItem): void
   onMove(from: string, folder: string): void
 }
-
-/** O caminho que está sendo arrastado. */
-export const DRAG = 'application/x-mynotion-caminho'
 
 export function FileTree(props: Props) {
   const { files, folders, sort, open, current, selected, renaming } = props
@@ -148,6 +146,7 @@ export function FileTree(props: Props) {
               </div>
             )
           }
+          const kind = !row.folder && /\.(canvas|timeline)$/i.exec(row.path)?.[1]
           const target = row.folder ? row.path : folderOf(row.path)
           const classes = ['row', row.path === current && 'current', row.path === selected && 'selected', row.folder && dropOn === row.path && 'drop']
           return (
@@ -176,8 +175,7 @@ export function FileTree(props: Props) {
             >
               {chevron}
               <span className="ellipsis">{row.name}</span>
-              {/\.canvas$/i.test(row.path) && <span className="tag-canvas" />}
-              {/\.timeline$/i.test(row.path) && <span className="tag-timeline" />}
+              {kind && <span className="file-kind" data-kind={kind.toUpperCase()} />}
             </button>
           )
         }}

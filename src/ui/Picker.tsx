@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import type { FileEntry } from '../platform'
 import { findPaths, toEntries } from '../vault/find'
 import { baseOf, folderOf, nameProblem, plain, titleOf } from '../vault/names'
+import { Hint } from './messages'
 
 export interface Choice {
   key: string
@@ -60,7 +61,7 @@ function Picker({ label, choices, onQuery, onClose }: { label: string; choices: 
             {choice.detail && <small className="ellipsis">{choice.detail}</small>}
           </button>
         ))}
-        {!choices.length && <p className="hint">Nada encontrado.</p>}
+        {!choices.length && <Hint>Nada encontrado.</Hint>}
       </div>
     </dialog>
   )

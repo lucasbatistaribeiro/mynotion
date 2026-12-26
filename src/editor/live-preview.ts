@@ -2,6 +2,9 @@ import { syntaxTree } from '@codemirror/language'
 import { type EditorState, type Range, StateEffect } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view'
 import type { SyntaxNodeRef } from '@lezer/common'
+import { cleanUrl } from './links'
+import { RowWidget, type TableOptions, typingTable } from './table'
+import { cellsOf } from './table-text'
 
 /** Refaz a formatação quando os arquivos do cofre mudam: um link ou uma imagem pode ter passado a existir. */
 export const refresh = StateEffect.define<null>()
@@ -75,32 +78,6 @@ class BulletWidget extends WidgetType {
   }
 }
 
-/** Uma linha de tabela. Cada linha vira um widget, então só as visíveis são montadas. */
-class TableRowWidget extends WidgetType {
-  constructor(
-    readonly cells: string[],
-    readonly header: boolean
-  ) {
-    super()
-  }
-  eq(other: TableRowWidget) {
-    return other.header === this.header && other.cells.join('\0') === this.cells.join('\0')
-  }
-  toDOM() {
-    const row = document.createElement('span')
-    row.className = this.header ? 'lp-row lp-row-header' : 'lp-row'
-    for (const cell of this.cells) {
-      const el = document.createElement('span')
-      el.textContent = cell
-      row.append(el)
-    }
-    return row
-  }
-  ignoreEvent() {
-    return false
-  }
-}
-
 const hide = Decoration.replace({})
 const line = (name: string) => Decoration.line({ class: name })
 const quoteLine = line('lp-quote')
@@ -119,19 +96,15 @@ export function frontmatterEnd(state: EditorState): number {
   return 0
 }
 
-const splitRow = (text: string) =>
-  text
-    .trim()
-    .replace(/^\|/, '')
-    .replace(/(?<!\\)\|$/, '')
-    .split(/(?<!\\)\|/)
-    .map((cell) => cell.trim().replaceAll('\\|', '|'))
+/** O que é uma coisa só para o cursor: ele passa por cima, e apagar tira tudo. */
+const whole = Decoration.mark({})
 
-function build(view: EditorView, options: PreviewOptions): DecorationSet {
+function build(view: EditorView, options: TableOptions): { shown: DecorationSet; atomic: DecorationSet } {
   const { state } = view
   const { doc } = state
   const out: Range<Decoration>[] = []
-  // Onde está o cursor, aparece o Markdown original.
+  const atomic: Range<Decoration>[] = []
+  // As marcas ficam sempre escondidas. Só as pontas de um código aparecem como texto onde está o cursor.
   const touched = (from: number, to: number) =>
     state.selection.ranges.some((r) => r.to >= doc.lineAt(from).from && r.from <= doc.lineAt(to).to)
   const eachLine = (from: number, to: number, decoration: Decoration) => {
@@ -153,25 +126,34 @@ function build(view: EditorView, options: PreviewOptions): DecorationSet {
     if (front && from < front && name !== 'Document') return false
     const heading = /^ATXHeading(\d)$/.exec(name)
     if (heading) {
-      out.push(line(`lp-h lp-h${heading[1]}`).range(doc.lineAt(from).from))
+      const current = doc.lineAt(from)
+      // Um # sozinho ainda pode virar uma tag.
+      if (doc.sliceString(from + +heading[1], from + +heading[1] + 1) !== ' ') return
+      const empty = !current.text.slice(from - current.from + +heading[1]).trim()
+      out.push((empty ? Decoration.line({ class: `lp-h lp-h${heading[1]}`, attributes: { 'data-hint': `Título ${heading[1]}` } }) : line(`lp-h lp-h${heading[1]}`)).range(current.from))
       return
     }
     switch (name) {
       case 'HeaderMark': {
-        if (node.node.parent?.name.startsWith('Setext') || touched(from, to)) return
-        const end = doc.sliceString(to, to + 1) === ' ' ? to + 1 : to
-        out.push(hide.range(from, end))
+        const parent = node.node.parent
+        if (!parent || parent.name.startsWith('Setext')) return
+        if (from !== parent.from) out.push(hide.range(from, to))
+        else if (doc.sliceString(to, to + 1) === ' ') out.push(hide.range(from, to + 1))
         return
       }
       case 'EmphasisMark':
       case 'StrikethroughMark':
-        if (!touched(from, to)) out.push(hide.range(from, to))
+        out.push(hide.range(from, to))
+        return
+      case 'Escape':
+        out.push(hide.range(from, from + 1))
+        atomic.push(whole.range(from, to))
         return
       case 'InlineCode':
         out.push(Decoration.mark({ class: 'lp-inline-code' }).range(from, to))
         return
       case 'CodeMark':
-        if (node.node.parent?.name === 'InlineCode' && !touched(from, to)) out.push(hide.range(from, to))
+        if (node.node.parent?.name === 'InlineCode' || !touched(from, to)) out.push(hide.range(from, to))
         return
       case 'FencedCode':
       case 'CodeBlock':
@@ -181,19 +163,23 @@ function build(view: EditorView, options: PreviewOptions): DecorationSet {
         eachLine(from, to, quoteLine)
         return
       case 'QuoteMark':
-        if (!touched(from, to)) out.push(hide.range(from, to))
+        out.push(hide.range(from, doc.sliceString(to, to + 1) === ' ' ? to + 1 : to))
         return
       case 'HorizontalRule':
-        if (!touched(from, to)) out.push(ruleLine.range(doc.lineAt(from).from), hide.range(from, to))
+        out.push(ruleLine.range(doc.lineAt(from).from), hide.range(from, to))
         return
       case 'ListMark': {
-        if (!/[-*+]/.test(doc.sliceString(from, to)) || touched(from, to)) return
-        const task = /^[-*+] \[[ xX]\]/.test(doc.sliceString(from, from + 5))
+        const mark = doc.sliceString(from, from + 6)
+        // Sem o espaço, ainda pode virar outra coisa.
+        if (!/^[-*+] /.test(mark)) return
+        const task = /^[-*+] \[[ xX]\] /.test(mark)
         out.push(task ? hide.range(from, to + 1) : Decoration.replace({ widget: new BulletWidget() }).range(from, to))
+        if (task) out.push(Decoration.replace({ widget: new CheckboxWidget(/x/i.test(mark)) }).range(from + 2, from + 5))
         return
       }
       case 'TaskMarker':
-        if (touched(from, to)) return
+        // Numa lista sem número, a caixa já foi posta com o marcador.
+        if (/^[-*+] $/.test(doc.sliceString(from - 2, from))) return
         out.push(
           Decoration.replace({
             widget: new CheckboxWidget(/x/i.test(doc.sliceString(from, to)))
@@ -207,9 +193,8 @@ function build(view: EditorView, options: PreviewOptions): DecorationSet {
         const inner = doc.sliceString(from + open, to - 2)
         const bar = inner.indexOf('|')
         const target = bar < 0 ? inner : inner.slice(0, bar)
-        if (touched(from, to)) {
-          out.push(Decoration.mark({ class: 'lp-link' }).range(from, to))
-        } else if (embed && /\.(png|jpe?g|gif|webp|svg)$/i.test(target)) {
+        if (embed || bar < 0) atomic.push(whole.range(from, to))
+        if (embed && /\.(png|jpe?g|gif|webp|svg)$/i.test(target)) {
           out.push(Decoration.replace({ widget: new ImageWidget(options.imageUrl(target), target) }).range(from, to))
         } else {
           const start = from + open + (bar < 0 ? 0 : bar + 1)
@@ -226,10 +211,10 @@ function build(view: EditorView, options: PreviewOptions): DecorationSet {
         return false
       }
       case 'Image': {
-        if (touched(from, to)) return false
         const match = /^!\[([^\]]*)\]\(<?([^)>]+?)>?(?:\s+"[^"]*")?\)$/.exec(doc.sliceString(from, to))
         if (!match) return false
         const url = /^[a-z]+:/i.test(match[2]) ? null : options.imageUrl(safeDecode(match[2]))
+        atomic.push(whole.range(from, to))
         out.push(Decoration.replace({ widget: new ImageWidget(url, match[1] || match[2]) }).range(from, to))
         return false
       }
@@ -237,24 +222,22 @@ function build(view: EditorView, options: PreviewOptions): DecorationSet {
         const url = node.node.getChild('URL')
         const marks = node.node.getChildren('LinkMark')
         if (!url || marks.length < 2) return
-        if (touched(from, to)) {
-          out.push(Decoration.mark({ class: 'lp-link' }).range(from, to))
-          return
-        }
         if (marks[0].to >= marks[1].from) return false
         out.push(
           hide.range(from, marks[0].to),
           Decoration.mark({
             class: 'lp-link',
-            attributes: { 'data-target': doc.sliceString(url.from, url.to) }
+            attributes: { 'data-target': cleanUrl(doc.sliceString(url.from, url.to)) }
           }).range(marks[0].to, marks[1].from),
           hide.range(marks[1].from, to)
         )
         return
       }
       case 'Table': {
-        if (touched(from, to)) return false
+        if (state.field(typingTable, false) && touched(from, to)) return false
         const first = doc.lineAt(from).number
+        const last = doc.lineAt(to).number
+        const width = cellsOf(doc.line(first).text).length
         for (const range of view.visibleRanges) {
           let pos = Math.max(from, range.from)
           while (pos <= Math.min(to, range.to)) {
@@ -263,7 +246,9 @@ function build(view: EditorView, options: PreviewOptions): DecorationSet {
               out.push(line('lp-row-divider').range(current.from))
               if (current.length) out.push(hide.range(current.from, current.to))
             } else if (current.length) {
-              const widget = new TableRowWidget(splitRow(current.text), current.number === first)
+              const cells = cellsOf(current.text).map(({ text }) => text)
+              while (cells.length < width) cells.push('')
+              const widget = new RowWidget(cells, current.number === first, current.number === last || (last === first + 1 && current.number === first), options)
               out.push(Decoration.replace({ widget }).range(current.from, current.to))
             }
             pos = current.to + 1
@@ -275,7 +260,7 @@ function build(view: EditorView, options: PreviewOptions): DecorationSet {
   }
 
   for (const { from, to } of view.visibleRanges) syntaxTree(state).iterate({ from, to, enter: visit })
-  return Decoration.set(out, true)
+  return { shown: Decoration.set(out, true), atomic: Decoration.set(atomic, true) }
 }
 
 function safeDecode(text: string) {
@@ -286,13 +271,12 @@ function safeDecode(text: string) {
   }
 }
 
-export function livePreview(options: PreviewOptions) {
-  return [
-    ViewPlugin.fromClass(
+export function livePreview(options: TableOptions) {
+  const plugin = ViewPlugin.fromClass(
       class {
-        decorations: DecorationSet
+        drawn: ReturnType<typeof build>
         constructor(view: EditorView) {
-          this.decorations = build(view, options)
+          this.drawn = build(view, options)
         }
         update(update: ViewUpdate) {
           if (
@@ -302,12 +286,15 @@ export function livePreview(options: PreviewOptions) {
             update.transactions.some((tr) => tr.effects.some((effect) => effect.is(refresh))) ||
             syntaxTree(update.state) !== syntaxTree(update.startState)
           ) {
-            this.decorations = build(update.view, options)
+            this.drawn = build(update.view, options)
           }
         }
       },
-      { decorations: (plugin) => plugin.decorations }
-    ),
+      { decorations: (plugin) => plugin.drawn.shown }
+    )
+  return [
+    plugin,
+    EditorView.atomicRanges.of((view) => view.plugin(plugin)?.drawn.atomic ?? Decoration.none),
     EditorView.domEventHandlers({
       mousedown(event) {
         const target = (event.target as HTMLElement).closest<HTMLElement>('[data-target]')?.dataset.target

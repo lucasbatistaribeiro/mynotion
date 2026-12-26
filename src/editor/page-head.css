@@ -1,0 +1,49 @@
+/* O topo da página: capa, nome e propriedades, alinhados ao texto. */
+.card-editor .prop select { width: 56px; }
+.card-editor .prop .prop-name { flex: 0 1 90px; }
+.cover { position: relative; width: 100cqw; height: 220px; margin: -24px 0 0 calc(50% - 50cqw); display: grid; place-items: center; overflow: hidden; background: var(--faint); color: var(--muted); font: 14px var(--ui); }
+.cover img { width: 100%; height: 100%; object-fit: cover; }
+.cover-actions { position: absolute; right: 24px; bottom: 12px; display: flex; gap: 2px; padding: 2px; background: var(--pop); color: var(--text); border: 1px solid var(--pop-line); border-radius: var(--radius-s); opacity: 0; }
+.cover:hover .cover-actions, .cover-actions:focus-within { opacity: 1; }
+.cover-actions button { font-size: 12px; }
+.card-editor .cover { height: 140px; margin-top: -6px; margin-bottom: 12px; }
+.page-head { font: 14px/1.5 var(--ui); }
+.page-actions { display: flex; flex-wrap: wrap; gap: 2px; min-height: 28px; margin-left: -4px; color: var(--muted); opacity: 0; }
+.page-head:hover .page-actions, .page-actions:focus-within { opacity: 1; }
+.page-actions button { display: inline-flex; align-items: center; gap: 6px; color: inherit; }
+.page .page-actions { padding-top: 24px; min-height: 52px; }
+.page-title { padding: 4px 0 0 6px; font-family: var(--note-font); }
+.page-title.name-input { display: block; max-width: none; }
+.page-title textarea { display: block; field-sizing: content; width: 100%; padding: 0 0 8px; resize: none; overflow: hidden; font: 700 40px/1.2 var(--note-font); color: var(--text); background: none; border: 0; border-radius: 0; outline: none; }
+.page-title textarea::placeholder { color: var(--muted); opacity: 0.5; }
+.page-title .problem { position: static; margin-top: 4px; font: 13px var(--ui); background: none; border: 0; padding: 0; }
+.props { margin: 4px 0 12px; padding-left: 6px; }
+.page .props { margin-bottom: 20px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.props-raw { color: var(--muted); }
+.prop { display: flex; align-items: flex-start; gap: 0; min-height: 34px; margin-bottom: 4px; }
+/* O ícone é a lista de tipos. */
+.prop-type { position: relative; flex: none; display: grid; place-content: center; width: 24px; height: 34px; margin-left: -4px; border-radius: var(--radius-s); color: var(--muted); }
+.prop-type:hover, .prop-type:focus-within { background: var(--hover); }
+.prop-type select { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.prop-type select:disabled { cursor: default; }
+.prop-kind { align-self: center; margin-right: 4px; font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-s); padding: 5px 8px; }
+.prop option { color: var(--text); background: var(--pop); }
+.prop input:not([type='checkbox']) { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-s); min-height: 34px; padding: 4px 8px; min-width: 0; outline: none; }
+.prop input:not([type='checkbox']):hover { background: var(--faint); }
+.prop input:not([type='checkbox']):focus { background: var(--hover); }
+.prop input::placeholder { color: var(--muted); opacity: 0.8; }
+.prop input[type='checkbox'] { width: 16px; height: 16px; margin: 9px 8px; vertical-align: top; accent-color: var(--accent); }
+.prop input.prop-name { flex: 0 0 140px; padding-left: 6px; color: var(--muted); text-overflow: ellipsis; }
+.prop .prop-value { flex: 1; min-width: 0; text-align: left; }
+.prop input[type='number'], .prop input[type='date'] { max-width: 180px; }
+.prop input::-webkit-calendar-picker-indicator { opacity: 0; }
+.prop:hover input::-webkit-calendar-picker-indicator { opacity: 0.6; }
+.prop > .icon { flex: none; margin-top: 3px; opacity: 0; }
+.prop:hover > .icon, .prop > .icon:focus-visible { opacity: 1; }
+.prop-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 34px; padding: 0 8px; }
+.prop-list input { flex: 1; min-width: 60px !important; }
+.prop-list input:not([type='checkbox']) { min-height: 28px; padding: 0; background: none !important; }
+.props-add { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; margin-left: -8px; color: var(--muted); }
+.page .prop ~ .props-add { opacity: 0; }
+.page-head:hover .props-add, .props-add:focus-visible { opacity: 1 !important; }
+.props-warning { margin: 0 auto 6px; padding: 6px 12px; background: var(--warn); border-radius: var(--radius-s); font: 13px/1.5 var(--ui); }

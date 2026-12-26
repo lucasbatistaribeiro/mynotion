@@ -37,6 +37,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('começa na mais antiga', await isAt('44 a.C. 1 de 4'), await now())
   check('uma data que não existe conta como sem data', await run(`[...document.querySelectorAll('.time-bar button')].some((b) => b.textContent.includes('1 sem data'))`))
   check('o cartão é o da página, com a data em cima', await run(`(() => { const c = ${card('Romano')}; return c.querySelector('.time-date').textContent === '44 a.C.' && c.textContent.includes('Propriedades') })()`))
+  check('com a capa, mesmo oculta nas páginas', await soon(() => run(`${card('Romano')}.querySelector('.card-cover')?.naturalWidth === 1`)))
   await sleep(1000)
   check('abrir não altera o arquivo', read('Linha.timeline') === original)
 
@@ -135,6 +136,17 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   await run(`window.mynotion.move('Barra.md', 'Pasta/Barrada.md')`)
   check('renomear a página atualiza a timeline', (await line((d) => names(d).includes('Pasta/Barrada.md') && d.nodes[0].guardado === 1)) && (await soon(async () => (await marks()).includes('Barrada, 07/1901'))), read('Linha.timeline'))
   check('a página mostra a timeline nos links inversos', (await run(`window.mynotion.backlinks('Pasta/Barrada.md').then((l) => l.join())`)).includes('Linha.timeline'))
+
+  // A barra do caminho é a mesma em todo tipo de arquivo
+  const bar = () => run(`(() => { const s = getComputedStyle(document.querySelector('.shell > main > header')); return [s.borderRadius, s.backgroundColor, s.height, s.padding].join(' ') })()`)
+  const bars = [await bar()]
+  await row('Quadro.canvas')
+  await waitFor(`document.querySelector('.canvas')`, 'canvas')
+  bars.push(await bar())
+  await row('Ano.md')
+  await waitFor(`document.querySelector('.cm-content')`, 'nota')
+  bars.push(await bar())
+  check('a barra do caminho é igual na timeline, no canvas e na nota', bars[0].startsWith('14px ') && new Set(bars).size === 1, bars.join(' | '))
 
   // Criar e erros
   await t.press('Criar timeline')

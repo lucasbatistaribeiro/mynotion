@@ -1,0 +1,83 @@
+/* O quadro do canvas, as barras e os cartões dele. */
+/* Rolar move o quadro; Ctrl + rolar muda o zoom. */
+.canvas { color-scheme: light dark; --edge: light-dark(#8a8a8a, #7a7a7a); --xy-edge-stroke: var(--edge); --xy-edge-stroke-selected: var(--accent); --xy-connectionline-stroke: var(--accent); --xy-background-color: var(--board); --xy-background-pattern-color: light-dark(#d9d9d9, #353535); background: var(--board) !important; }
+.react-flow__attribution { background: none; }
+.react-flow__attribution a { color: var(--muted); }
+.selected .card, .selected .group { outline: 2px solid var(--accent); }
+/* O nome fica acima do cartão, e de novo como título dentro dele. */
+.card-name { position: absolute; bottom: 100%; left: 0; max-width: 100%; padding: 0 0 4px 2px; font-size: 14px; color: var(--muted); }
+.card-file { flex: none; padding: 8px 16px; font-weight: 600; }
+/* Um cartão escolhido rola com a roda do mouse, sem barra. */
+.nowheel .card-body { overflow-y: auto; scrollbar-width: none; }
+.card-editor { flex: 1; min-height: 0; cursor: text; }
+.card-editor .cm-scroller { font-size: 14px !important; line-height: 1.5 !important; padding: 6px 0; }
+.card-editor .cm-content { max-width: none; padding: 0 16px !important; }
+.card-editor .cm-scroller { overflow-x: hidden; }
+/* Texto solto e post-it: a letra vem do cartão, e a altura, do que está escrito. */
+.card:is(.free, .sticky) { overflow: visible; }
+.card:is(.free, .sticky) :is(.card-body, .cm-scroller) { font: inherit !important; line-height: 1.35 !important; }
+.card:is(.free, .sticky) .card-body { overflow: visible; overflow-wrap: anywhere; }
+.card:is(.free, .sticky) .card-body h1 { font-size: 1.8em; }
+.card:is(.free, .sticky) .card-body h2 { font-size: 1.5em; }
+.card:is(.free, .sticky) .card-body h3 { font-size: 1.25em; }
+.card:is(.free, .sticky) .card-body > :first-child { margin-top: 0; }
+.card:is(.free, .sticky) .card-body > :last-child { margin-bottom: 0; }
+.card:is(.free, .sticky) :is(.editor, .cm-editor) { height: auto; }
+/* Sem isto, uma barra de rolagem pisca ao mudar o tamanho da letra. */
+.card:is(.free, .sticky) .cm-scroller { overflow: hidden !important; }
+.card.free { height: auto; background: none; box-shadow: none; border: 2px solid transparent; border-radius: var(--radius-s); }
+.card.free.auto { width: max-content; min-width: 20px; }
+.card.free > * { flex: none; }
+/* A largura do editor vem do texto, e não o contrário. */
+.card.free .cm-scroller { container-type: normal; }
+.card.free .card-body { padding: 6px; }
+.card.free .cm-content { padding: 0 6px !important; }
+/* O papel muda com o tema, e o texto é sempre escuro. */
+.card.sticky { height: auto; min-height: 100%; border: 0; border-radius: var(--radius-xs); box-shadow: 0 6px 16px var(--shadow); }
+.card.sticky > * { flex: 1 0 auto; color-scheme: light; color: var(--text); }
+.card.sticky > .card-far { flex: none; }
+.card.sticky .card-body { padding: 14px; }
+.card.sticky .cm-scroller { padding: 14px 0; }
+.card.sticky .cm-content { padding: 0 14px !important; }
+.text-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.text-style select { font: inherit; font-size: 13px; color: var(--text); background: none; border: 0; border-radius: var(--radius-m); padding: 5px 6px; cursor: pointer; }
+.text-style select:hover { background: var(--hover); }
+.text-style option { background: var(--pop); }
+.item-bar .color { display: flex; align-items: center; gap: 2px; padding: 5px 4px 5px 8px; color: var(--muted); }
+.item-bar .color span { width: 18px; height: 18px; border: 1px solid var(--group); border-radius: 50%; }
+.item-bar .color svg { width: 14px; height: 14px; }
+.card-missing { margin: auto; padding: 12px; text-align: center; }
+.card-missing p { margin: 0; }
+.card-missing small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.card-missing button { color: var(--accent); }
+.label-input { font: inherit; font-weight: 600; color: var(--text); background: var(--bg); border: 1px solid var(--accent); border-radius: var(--radius-xs); padding: 2px 8px; outline: none; }
+.edge-label { position: absolute; padding: 2px 8px; background: var(--board); border-radius: var(--radius-xs); pointer-events: all; cursor: default; }
+.bar .zoom { padding: 2px 0; width: 34px; font-size: 11px; color: var(--muted); }
+/* A barra de ferramentas, no jeito do Figma. */
+.bar.tools { gap: 4px; padding: 7px; }
+.tools > div { display: flex; align-items: center; }
+.tools hr { width: 1px; height: 24px; margin: 0 4px; border: 0; background: var(--pop-line); }
+.tools .icon { width: 34px; height: 34px; color: var(--text); }
+.tools .icon svg { width: 18px; height: 18px; }
+.tools .icon[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+.tools .more { display: grid; place-content: center; width: 18px; height: 34px; padding: 0; color: var(--muted); }
+.tools .more:hover { color: var(--text); }
+.tools .more svg { width: 14px; height: 14px; }
+.board[data-tool] .react-flow__renderer * { cursor: crosshair !important; }
+.sketch { position: absolute; z-index: 4; inset: 0; width: 100%; height: 100%; pointer-events: none; visibility: hidden; overflow: hidden; }
+.sketch[data-shape='arrow'] line, .sketch[data-shape]:not([data-shape='arrow']) rect { visibility: visible; }
+.sketch line { stroke: var(--accent); stroke-width: 2; }
+.sketch rect { fill: var(--faint); stroke: var(--accent); stroke-width: 1.5; }
+.canvas-hint { color: var(--muted); }
+.help { margin: 0; overflow-y: auto; }
+.help > div { display: flex; justify-content: space-between; gap: 24px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.help dd { margin: 0; color: var(--muted); text-align: right; }
+.card-image { width: 100%; height: 100%; object-fit: contain; }
+.card-far { margin: auto; padding: 16px; font-size: 40px; font-weight: 600; line-height: 1.2; text-align: center; }
+.group { width: 100%; height: 100%; border: 2px solid var(--group); border-radius: var(--radius-xl); background: var(--faint); }
+.group-image { position: absolute; inset: 2px; border-radius: calc(var(--radius-xl) - 2px); }
+.group > span, .group > .label-input { position: absolute; top: -32px; left: 0; }
+.group > span { padding: 3px 0; font-weight: 600; white-space: nowrap; }
+.react-flow__handle { width: 14px; height: 14px; background: var(--accent); border: 2px solid var(--board); opacity: 0; }
+.react-flow__node:hover > .react-flow__handle, .react-flow__handle.connectingto { opacity: 1; }
+.react-flow__resize-control.handle { width: 10px; height: 10px; border-radius: 3px; }

@@ -15,15 +15,20 @@ import {
 } from '@xyflow/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Dialog } from '../app/dialogs'
-import { DRAG } from '../app/FileTree'
-import { FitIcon, HelpIcon, MinusIcon, PlusIcon, RedoIcon, SettingsIcon, UndoIcon } from '../app/icons'
-import type { MenuItem, MenuState } from '../app/Menu'
-import { FilePicker } from '../app/Picker'
-import { Setting } from '../app/SettingsDialog'
+import { Bar } from '../ui/Bar'
+import { Dialog } from '../ui/Dialog'
+import { DRAG } from '../ui/drag'
+import { HistoryButtons } from '../ui/HistoryButtons'
+import { FitIcon, HelpIcon, MinusIcon, PlusIcon, SettingsIcon } from '../ui/icons'
+import type { MenuItem, MenuState } from '../ui/Menu'
+import { FilePicker } from '../ui/Picker'
+import { IconButton } from '../ui/IconButton'
+import { Empty, Hint } from '../ui/messages'
+import { type EditorTools, ToolsContext } from '../ui/NoteCard'
+import { CheckSetting } from '../ui/Setting'
 import { pickFiles } from '../editor/attachments'
 import { type FileEntry, platform } from '../platform'
-import { folderOf, joinPath, nameProblem } from '../vault/names'
+import { folderOf, isImage, isNote, joinPath, nameProblem } from '../vault/names'
 import type { OpenFile } from '../vault/open-file'
 import { CanvasDoc } from './canvas-doc'
 import {
@@ -34,16 +39,12 @@ import {
   type CardEdge,
   type CardNode,
   DETAIL_ZOOM,
-  type EditorTools,
   Group,
-  isImage,
-  isNote,
   LiveContext,
   textSize,
-  ToolsContext
 } from './cards'
 import { GroupBar } from './GroupBar'
-import { type BackgroundStyle, BACKGROUND_STYLES, backgroundStyleOf, type CanvasData, type CanvasEdge, type CanvasNode, COLORS, colorOf, isAutoWidth, lookOf, PAPERS, type Side, type TextStyle, withLook, withTextStyle } from './json-canvas'
+import { type BackgroundStyle, BACKGROUND_STYLES, backgroundStyleOf, type CanvasData, type CanvasEdge, type CanvasNode, COLORS, colorOf, isAutoWidth, lookOf, PAPERS, parseCanvas, type Side, type TextStyle, withLook, withTextStyle } from './json-canvas'
 import {
   addItems,
   align,
@@ -198,7 +199,20 @@ interface Memory {
   viewport?: Viewport
 }
 
-export function Canvas(props: CanvasProps) {
+export function CanvasOrError(props: CanvasProps) {
+  const { file } = props
+  const problem = useMemo(() => {
+    try {
+      parseCanvas(file.text)
+      return ''
+    } catch {
+      return 'Este canvas tem um erro no arquivo e não pôde ser aberto. O arquivo não foi alterado.'
+    }
+  }, [file])
+  return problem ? <Empty>{problem}</Empty> : <Canvas {...props} />
+}
+
+function Canvas(props: CanvasProps) {
   return (
     <ReactFlowProvider>
       <Board {...props} />
@@ -654,7 +668,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
   const drawStart = (event: React.PointerEvent) => {
     const target = event.target as HTMLElement
     drawn.current = false
-    if (!tool || event.button !== 0 || target.closest('.react-flow__panel, .item-bar')) return
+    if (!tool || event.button !== 0 || target.closest('.react-flow__panel, .bar')) return
     event.stopPropagation()
     drawn.current = true
     box.current!.focus()
@@ -721,7 +735,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
   const doubleClick = (event: React.MouseEvent) => {
     if (tool) return
     const target = event.target as HTMLElement
-    if (target.closest('.card-editor, .edge-label, .item-bar, .react-flow__panel, .react-flow__handle, button, input')) return
+    if (target.closest('.card-editor, .edge-label, .bar, .react-flow__panel, .react-flow__handle, button, input')) return
     const card = cardOf(target.closest<HTMLElement>('.react-flow__node')?.dataset.id ?? '')
     if (!card) {
       if (target.closest('.react-flow__pane')) addText(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }))
@@ -862,12 +876,6 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     )
   }
 
-  const button = (label: string, icon: React.ReactNode, run: () => void, disabled = false) => (
-    <button className="icon" title={label} aria-label={label.replace(/ \(.*/, '')} disabled={disabled} onClick={run}>
-      {icon}
-    </button>
-  )
-
   return (
     <ActionsContext value={actions}>
       <LiveContext value={live}>
@@ -881,7 +889,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
             onPointerMove={(event) => (pointer.current = { x: event.clientX, y: event.clientY })}
             onPointerLeave={() => (pointer.current = null)}
             onPointerDownCapture={(event) => {
-              if (editing && !(event.target as HTMLElement).closest('.label-input, .card-editor, .item-bar')) edit(null)
+              if (editing && !(event.target as HTMLElement).closest('.label-input, .card-editor, .bar')) edit(null)
               drawStart(event)
             }}
             onPointerMoveCapture={drawMove}
@@ -982,7 +990,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
                   showMenu={showMenu}
                 />
               )}
-              <Panel position="bottom-center" className="canvas-bar">
+              <Panel position="bottom-center">
                 <Toolbar
                   tool={tool}
                   onTool={setTool}
@@ -993,19 +1001,30 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
                   showMenu={showMenu}
                 />
               </Panel>
-              <Panel position="top-right" className="canvas-bar vertical">
-                {button('Aproximar', <PlusIcon />, () => void flow.zoomIn({ duration: 150 }))}
-                <button className="zoom" title="Voltar a 100%" aria-label="Voltar a 100%" onClick={() => void flow.zoomTo(1, { duration: 150 })}>
-                  <ZoomLabel />
-                </button>
-                {button('Afastar', <MinusIcon />, () => void flow.zoomOut({ duration: 150 }))}
-                {button('Ver tudo (Shift+1)', <FitIcon />, () => fit())}
-                <hr />
-                {button('Desfazer (Ctrl+Z)', <UndoIcon />, () => doc.undo(), !doc.canUndo)}
-                {button('Refazer (Ctrl+Y)', <RedoIcon />, () => doc.redo(), !doc.canRedo)}
-                <hr />
-                {button('Configurações do canvas', <SettingsIcon />, () => setSettings(true))}
-                {button('Ajuda do canvas', <HelpIcon />, () => setHelp(true))}
+              <Panel position="top-right">
+                <Bar label="Zoom e histórico" vertical>
+                  <IconButton label="Aproximar" onClick={() => void flow.zoomIn({ duration: 150 })}>
+                    <PlusIcon />
+                  </IconButton>
+                  <button className="zoom" title="Voltar a 100%" aria-label="Voltar a 100%" onClick={() => void flow.zoomTo(1, { duration: 150 })}>
+                    <ZoomLabel />
+                  </button>
+                  <IconButton label="Afastar" onClick={() => void flow.zoomOut({ duration: 150 })}>
+                    <MinusIcon />
+                  </IconButton>
+                  <IconButton label="Ver tudo" shortcut="Shift+1" onClick={() => fit()}>
+                    <FitIcon />
+                  </IconButton>
+                  <hr />
+                  <HistoryButtons doc={doc} />
+                  <hr />
+                  <IconButton label="Configurações do canvas" onClick={() => setSettings(true)}>
+                    <SettingsIcon />
+                  </IconButton>
+                  <IconButton label="Ajuda do canvas" onClick={() => setHelp(true)}>
+                    <HelpIcon />
+                  </IconButton>
+                </Bar>
               </Panel>
               {!nodes.length && <Panel position="top-center" className="canvas-hint">Dê dois cliques no quadro para criar um cartão.</Panel>}
             </ReactFlow>
@@ -1020,30 +1039,19 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
           {settings && (
             <Dialog title="Configurações do canvas" onClose={() => setSettings(false)}>
               <div className="settings">
-                <Setting
+                <CheckSetting
                   label="Editar páginas nos cartões"
                   hint="Selecione o cartão e aperte Enter, ou use Editar no botão direito. Dois cliques continuam abrindo a página."
-                >
-                  {(id) => (
-                    <input
-                      id={id}
-                      type="checkbox"
-                      checked={doc.settings.editNotes}
-                      onChange={(event) => doc.setSettings({ ...doc.settings, editNotes: event.target.checked })}
-                    />
-                  )}
-                </Setting>
-                <Setting label="Barra de status" hint="Mostra os arquivos do cofre, os links inversos e o aviso de versão nova.">
-                  {(id) => (
-                    <input
-                      id={id}
-                      type="checkbox"
-                      checked={doc.settings.statusBar}
-                      onChange={(event) => doc.setSettings({ ...doc.settings, statusBar: event.target.checked })}
-                    />
-                  )}
-                </Setting>
-                <p className="hint">Vale só para este canvas.</p>
+                  checked={doc.settings.editNotes}
+                  onChange={(editNotes) => doc.setSettings({ ...doc.settings, editNotes })}
+                />
+                <CheckSetting
+                  label="Barra de status"
+                  hint="Mostra os arquivos do cofre, os links inversos e o aviso de versão nova."
+                  checked={doc.settings.statusBar}
+                  onChange={(statusBar) => doc.setSettings({ ...doc.settings, statusBar })}
+                />
+                <Hint>Vale só para este canvas.</Hint>
               </div>
             </Dialog>
           )}

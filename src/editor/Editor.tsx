@@ -10,9 +10,13 @@ import type { Editable } from '../vault/open-file'
 import { addBlock } from './add-block'
 import { type Attach, attachments, chooseFiles } from './attachments'
 import { type Suggestions, suggestions } from './complete'
-import { toggleBold, toggleItalic } from './format'
+import { formatBar } from './format-bar'
+import { links } from './links'
 import { livePreview, type PreviewOptions, refresh } from './live-preview'
-import { chooseCover, propertiesPanel, startAdding, withBody } from './properties-panel'
+import { marks } from './marks'
+import type { PageHead } from './PageTitle'
+import { chooseCover, propertiesPanel, refreshPage, startAdding, withBody } from './properties-panel'
+import { tables } from './table'
 import { wikiLink } from './wiki-link'
 
 const style = HighlightStyle.define([
@@ -50,6 +54,8 @@ function restoreState(file: Editable, extensions: Extension): EditorState {
 
 interface Props {
   file: Editable
+  /** O nome no topo da página. */
+  page?: PageHead
   preview: PreviewOptions
   suggest: Suggestions
   attach: Attach
@@ -59,15 +65,30 @@ interface Props {
   onLeave?(): void
 }
 
-export function Editor({ file, preview, suggest, attach, onReady, onEdit, onLeave }: Props) {
+export function Editor({ file, page, preview, suggest, attach, onReady, onEdit, onLeave }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const current = useRef<EditorView | null>(null)
-  const latest = useRef({ ...preview, suggest, attach, onReady, onEdit, onLeave })
-  latest.current = { ...preview, suggest, attach, onReady, onEdit, onLeave }
+  const latest = useRef({ ...preview, page, suggest, attach, onReady, onEdit, onLeave })
+  latest.current = { ...preview, page, suggest, attach, onReady, onEdit, onLeave }
 
   // Antes de a tela mudar, enquanto a rolagem ainda pode ser lida.
   useLayoutEffect(() => {
     const attachFile: Attach = (item) => latest.current.attach(item)
+    const suggest: Suggestions = {
+      paths: (text, embed) => latest.current.suggest.paths(text, embed),
+      linkTo: (path) => latest.current.suggest.linkTo(path),
+      headings: (target) => latest.current.suggest.headings(target),
+      tags: () => latest.current.suggest.tags()
+    }
+    const preview: PreviewOptions = {
+      imageUrl: (target) => latest.current.imageUrl(target),
+      linkExists: (target) => latest.current.linkExists(target),
+      openLink: (target, newTab) => latest.current.openLink(target, newTab)
+    }
+    /** O que vale para a nota e para cada célula de tabela. */
+    const writing: Extension = [marks, formatBar, links(preview), syntaxHighlighting(style), attachments(attachFile)]
+    // Numa célula não há outros blocos, então não há menu /.
+    const cell: Extension = [suggestions(suggest), writing, livePreview({ ...preview, cell: [] })]
     const state = restoreState(file, [
       history(),
       drawSelection(),
@@ -94,28 +115,18 @@ export function Editor({ file, preview, suggest, attach, onReady, onEdit, onLeav
         : addBlock,
       // Antes dos atalhos padrão, que usam Tab e Ctrl+I para outras coisas.
       suggestions(
-        {
-          paths: (text, embed) => latest.current.suggest.paths(text, embed),
-          linkTo: (path) => latest.current.suggest.linkTo(path),
-          headings: (target) => latest.current.suggest.headings(target),
-          tags: () => latest.current.suggest.tags()
-        },
+        suggest,
         { attach: (view) => chooseFiles(view, attachFile), addProperty: startAdding, addCover: chooseCover }
       ),
-      keymap.of([
-        { key: 'Mod-b', run: toggleBold },
-        { key: 'Mod-i', run: toggleItalic }
-      ]),
+      tables,
+      writing,
       keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
       markdown({ base: markdownLanguage, extensions: wikiLink }),
-      syntaxHighlighting(style),
-      propertiesPanel({ tags: () => latest.current.suggest.tags(), imageUrl: (target) => latest.current.imageUrl(target), attach: attachFile }),
-      attachments(attachFile),
-      livePreview({
-        imageUrl: (target) => latest.current.imageUrl(target),
-        linkExists: (target) => latest.current.linkExists(target),
-        openLink: (target, newTab) => latest.current.openLink(target, newTab)
+      propertiesPanel({
+        page: page && (() => latest.current.page!),
+        tags: () => latest.current.suggest.tags(), imageUrl: (target) => latest.current.imageUrl(target), attach: attachFile
       }),
+      livePreview({ ...preview, cell }),
       EditorView.updateListener.of((update) => {
         if (!update.docChanged) return
         file.edit(() => update.view.state.doc.toString())
@@ -141,7 +152,7 @@ export function Editor({ file, preview, suggest, attach, onReady, onEdit, onLeav
       addCover: () => chooseCover(view)
     })
     // Numa nota nova, o título é escrito primeiro.
-    if (!document.activeElement?.closest('.name-input')) view.focus()
+    if (!latest.current.page?.editing && !document.activeElement?.closest('.name-input')) view.focus()
     return () => {
       latest.current.onReady?.(null)
       file.memory.view = { state: view.state.toJSON({ history: historyField }), scroll: view.scrollSnapshot() } satisfies Memory
@@ -151,6 +162,7 @@ export function Editor({ file, preview, suggest, attach, onReady, onEdit, onLeav
     }
   }, [file])
   useEffect(() => current.current?.dispatch({ effects: refresh.of(null) }), [preview])
+  useEffect(() => current.current?.dispatch({ effects: refreshPage.of(null) }), [page?.name, page?.editing, page?.coversHidden])
 
-  return <div className="editor" ref={host} />
+  return <div className={page ? 'editor page' : 'editor'} ref={host} />
 }

@@ -1,6 +1,8 @@
 import { NodeToolbar, Position } from '@xyflow/react'
-import { ChevronIcon } from '../app/icons'
-import type { MenuItem, MenuState } from '../app/Menu'
+import { Bar } from '../ui/Bar'
+import { ColorSample } from '../ui/ColorSample'
+import type { MenuItem, MenuState } from '../ui/Menu'
+import { MenuButton } from '../ui/MenuButton'
 import { type CanvasNode, colorOf, lookOf, paperOf, TEXT_FONTS, textStyleOf, type TextStyle } from './json-canvas'
 
 const SIZES = [12, 14, 16, 20, 24, 32, 48, 64, 96, 128]
@@ -44,23 +46,15 @@ export function TextStyleBar({ cards, onChange, colors, showMenu }: TextStylePro
   const same = cards.every((card) => card.color === first.color && lookOf(card) === lookOf(first))
   const color = !same ? 'transparent' : lookOf(first) === 'sticky' ? paperOf(first.color) : (colorOf(first.color) ?? 'var(--text)')
   return (
-    <NodeToolbar nodeId={cards.map((card) => card.id)} isVisible position={Position.Top} align="start" offset={14} style={{ zIndex: 1000 }} className="canvas-bar item-bar text-style nodrag nopan">
-      <button
-        className="color"
-        title="Cor"
-        aria-label="Cor"
-        aria-haspopup="menu"
-        onClick={(event) => {
-          const { left, top } = event.currentTarget.parentElement!.getBoundingClientRect()
-          showMenu({ x: left, y: top - 8, above: true, items: colors })
-        }}
-      >
-        <span style={{ background: color }} />
-        <ChevronIcon />
-      </button>
-      {choice('Fonte', common('font'), Object.entries(TEXT_FONTS).map(([key, { label }]) => [key, label]), (font) => onChange({ font: font as TextStyle['font'] }))}
-      {choice('Tamanho', common('size'), SIZES.map((size) => [size, String(size)]), (size) => onChange({ size: Number(size) }))}
-      {choice('Peso', common('weight'), WEIGHTS, (weight) => onChange({ weight: Number(weight) }))}
+    <NodeToolbar nodeId={cards.map((card) => card.id)} isVisible position={Position.Top} align="start" offset={14} style={{ zIndex: 1000 }} className="nodrag nopan">
+      <Bar label="Texto" className="item-bar text-style">
+        <MenuButton className="color" label="Cor" items={colors} showMenu={showMenu} above>
+          <ColorSample css={color} />
+        </MenuButton>
+        {choice('Fonte', common('font'), Object.entries(TEXT_FONTS).map(([key, { label }]) => [key, label]), (font) => onChange({ font: font as TextStyle['font'] }))}
+        {choice('Tamanho', common('size'), SIZES.map((size) => [size, String(size)]), (size) => onChange({ size: Number(size) }))}
+        {choice('Peso', common('weight'), WEIGHTS, (weight) => onChange({ weight: Number(weight) }))}
+      </Bar>
     </NodeToolbar>
   )
 }

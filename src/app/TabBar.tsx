@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { titleOf } from '../vault/names'
-import { CloseIcon, PlusIcon } from './icons'
+import { IconButton } from '../ui/IconButton'
+import { CloseIcon, PlusIcon } from '../ui/icons'
 import type { Tab } from './tabs'
 
 const DRAG = 'application/x-mynotion-aba'
@@ -72,24 +73,24 @@ export function TabBar({ tabs, active, onSelect, onClose, onNew, onMove, onMenu 
             }}
           >
             <span className="ellipsis">{name}</span>
-            <button
-              className="icon"
+            <IconButton
+              label="Fechar aba"
+              shortcut="Ctrl+W"
+              name={`Fechar aba ${name}`}
               tabIndex={-1}
-              title="Fechar aba (Ctrl+W)"
-              aria-label={`Fechar aba ${name}`}
               onClick={(event) => {
                 event.stopPropagation()
                 onClose(tab.id)
               }}
             >
               <CloseIcon />
-            </button>
+            </IconButton>
           </div>
         )
       })}
-      <button className="icon" title="Nova aba (Ctrl+T)" aria-label="Nova aba" onClick={onNew}>
+      <IconButton label="Nova aba" shortcut="Ctrl+T" onClick={onNew}>
         <PlusIcon />
-      </button>
+      </IconButton>
     </div>
   )
 }
