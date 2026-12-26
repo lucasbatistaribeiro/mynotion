@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CanvasOrError } from '../canvas/Canvas'
+import { BaseOrError } from '../base/Base'
+import { ImageView } from '../image/ImageView'
 import { TimelineOrError } from '../timeline/Timeline'
 import type { Suggestions } from '../editor/complete'
 import { Editor, type EditorHandle } from '../editor/Editor'
 import { type FileEntry, platform, type UpdateState } from '../platform'
 import { LinkResolver } from '../vault/links'
-import { baseOf, folderOf, joinPath, movedPath, plain, plural, titleOf } from '../vault/names'
+import { baseOf, canOpen, folderOf, isBase, isImage, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf } from '../vault/names'
 import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
 import { DEFAULTS, FONTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
@@ -83,7 +85,7 @@ export function App() {
   const [backlinks, setBacklinks] = useState<string[]>([])
   const [sync, setSync] = useState<{ text: string; detail?: string } | null>(null)
   const [error, setError] = useState('')
-  const { ws, file, status, shown, go, reload, moved, borrow, giveBack, readNote, flushAll, settle, restart } = useWorkspace(setError)
+  const { ws, file, status, shown, go, reload, moved, borrow, giveBack, readNote, editNote, flushAll, settle, restart } = useWorkspace(setError)
   const path = tabs.activeTab(ws).path
   const editingTitle = file !== null && titleOfFile === file
   /** O nome de uma página é escrito no topo dela. */
@@ -94,7 +96,7 @@ export function App() {
   const openPath = useCallback(
     (path: string, newTab = false) => {
       setError('')
-      if (/\.(md|canvas|timeline)$/i.test(path)) return go((ws) => tabs.openPath(ws, path, newTab))
+      if (canOpen(path)) return go((ws) => tabs.openPath(ws, path, newTab))
       else setError(`Ainda não dá para abrir ${titleOf(path)} no app.`)
       return Promise.resolve(false)
     },
@@ -285,6 +287,7 @@ export function App() {
   const createNote = (folder: string) => void create(joinPath(folder, 'Sem título.md'))
   const createCanvas = (folder: string) => void create(joinPath(folder, 'Sem título.canvas'))
   const createTimeline = (folder: string) => void create(joinPath(folder, 'Sem título.timeline'))
+  const createBase = (folder: string) => void create(joinPath(folder, 'Sem título.base'))
   const showLeft = (view: 'files' | 'search') => {
     setLeftOpen(true)
     setPanel(view)
@@ -334,6 +337,7 @@ export function App() {
           { label: 'Nova nota', run: () => createNote(item.path) },
           { label: 'Novo canvas', run: () => createCanvas(item.path) },
           { label: 'Nova timeline', run: () => createTimeline(item.path) },
+          { label: 'Nova base', run: () => createBase(item.path) },
           { label: 'Nova pasta', run: () => createFolder(item.path) },
           'line'
         ] as const)
@@ -366,6 +370,7 @@ export function App() {
           { label: 'Nova nota', run: () => createNote('') },
           { label: 'Novo canvas', run: () => createCanvas('') },
           { label: 'Nova timeline', run: () => createTimeline('') },
+          { label: 'Nova base', run: () => createBase('') },
           { label: 'Nova pasta', run: () => createFolder('') }
         ]
     setMenu({ x: event.clientX, y: event.clientY, items })
@@ -388,6 +393,7 @@ export function App() {
     { label: 'Nova nota', shortcut: 'Ctrl+N', run: () => createNote(newNotes) },
     { label: 'Novo canvas', run: () => createCanvas(folderHere) },
     { label: 'Nova timeline', run: () => createTimeline(folderHere) },
+    { label: 'Nova base', run: () => createBase(folderHere) },
     { label: 'Nova pasta', run: () => createFolder(folderHere) },
     { label: 'Abrir nota', shortcut: 'Ctrl+O', run: () => setPicker('quick') },
     { label: 'Paleta de comandos', shortcut: 'Ctrl+P', run: () => setPicker('commands') },
@@ -438,8 +444,8 @@ export function App() {
     const target = event.target as HTMLElement
     if (target.closest('dialog, .name-input, .menu')) return
     const shortcut = shortcutOf(event)
-    // Na árvore, F2 renomeia o item em foco.
-    if (shortcut === 'F2' && target.closest('.row')) return
+    // Na árvore e numa base, F2 renomeia o item em foco.
+    if (shortcut === 'F2' && target.closest('.row, [role=gridcell]')) return
     const command = commands.find((command) => command.shortcut === shortcut)
     if (!command) return
     event.preventDefault()
@@ -466,6 +472,7 @@ export function App() {
   }, [vault])
 
   const links = useMemo(() => new LinkResolver(files.map((file) => file.path)), [files])
+  const resolveLink = useCallback((target: string) => links.resolve(target.split('#')[0]), [links])
   const preview = useMemo(
     () => ({
       imageUrl: (target: string) => {
@@ -483,7 +490,7 @@ export function App() {
         }
         else {
           const note = name.trim().replace(/\.md$/i, '')
-          if (/\.(png|jpe?g|gif|webp|svg|pdf|canvas|timeline)$/i.test(note)) setError(`${note} não está no cofre.`)
+          if (isImage(note) || /\.pdf$/i.test(note) || kindOf(note)) setError(`${note} não está no cofre.`)
           else if (note) void create(joinPath(note.includes('/') ? '' : (settings.newNotesFolder ?? ''), `${note}.md`), false, newTab)
         }
       }
@@ -491,8 +498,8 @@ export function App() {
     [links, openPath, create, shown, goToHeading, settings.newNotesFolder]
   )
 
-  const notes = useMemo(() => toEntries(files.filter(({ path }) => /\.(md|canvas|timeline)$/i.test(path))), [files])
-  const embeds = useMemo(() => toEntries(files.filter(({ path }) => !/\.(md|canvas|timeline)$/i.test(path))), [files])
+  const notes = useMemo(() => toEntries(files.filter(({ path }) => opensInApp(path))), [files])
+  const embeds = useMemo(() => toEntries(files.filter(({ path }) => !opensInApp(path))), [files])
   const suggest: Suggestions = {
     paths: (text, embed) => findPaths(embed ? [...embeds, ...notes] : notes, recent, text, 50),
     linkTo: (path) => {
@@ -590,6 +597,7 @@ export function App() {
         onOpen={() => setPicker('quick')}
         onCanvas={() => createCanvas(folderHere)}
         onTimeline={() => createTimeline(folderHere)}
+        onBase={() => createBase(folderHere)}
         onCommands={() => setPicker('commands')}
       />
       {leftOpen && (
@@ -702,7 +710,7 @@ export function App() {
         <section className="content">
           {!file ? (
             <Empty>
-              <p>Abra uma nota, um canvas ou uma timeline.</p>
+              <p>Abra uma nota, um canvas, uma timeline ou uma base.</p>
               <button onClick={() => createNote(newNotes)}>
                 Criar uma nota <kbd>Ctrl+N</kbd>
               </button>
@@ -744,6 +752,24 @@ export function App() {
               showMenu={setMenu}
               onError={showError}
             />
+          ) : isBase(file.path) ? (
+            <BaseOrError
+              key={fileKey(file)}
+              file={file}
+              folders={folders}
+              newNotes={settings.newNotesFolder}
+              resolve={resolveLink}
+              openLink={preview.openLink}
+              loadTags={suggest.tags}
+              editNote={editNote}
+              openFile={openPath}
+              onRename={(path, name) => rename({ path, folder: false }, name)}
+              onTrash={(path) => trash({ path, folder: false })}
+              showMenu={setMenu}
+              onError={showError}
+            />
+          ) : isImage(file.path) ? (
+            <ImageView key={fileKey(file)} src={platform.assetUrl(file.path, file.version)} name={titleOf(file.path)} />
           ) : (
             <Editor
               file={file}

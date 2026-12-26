@@ -8,7 +8,7 @@ declare global {
 
 export const platform: Platform = {
   ...window.mynotion,
-  assetUrl: (path) => `cofre://arquivo/${path.split('/').map(encodeURIComponent).join('/')}`
+  assetUrl: (path, version) => `cofre://arquivo/${path.split('/').map(encodeURIComponent).join('/')}${version ? `?v=${version}` : ''}`
 }
 
 export type * from './types'

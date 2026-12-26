@@ -1,3 +1,4 @@
+import type { Property } from '../vault/properties'
 import type { VaultSettings } from '../vault/vault-settings'
 
 /** Interface única entre o front-end e o aparelho. O Android terá outra implementação. */
@@ -5,6 +6,18 @@ export interface FileEntry {
   path: string
   size: number
   mtime: number
+}
+
+/** O que as bases mostram de cada arquivo. */
+export interface PageInfo extends FileEntry {
+  /** Quando foi criado. */
+  ctime: number
+  /** Sem #, em minúsculas. */
+  tags: string[]
+  /** Os destinos dos [[links]]. */
+  links: string[]
+  /** null se o YAML tem um erro. */
+  props: Property[] | null
 }
 
 export interface FileContent {
@@ -84,7 +97,7 @@ export interface Platform {
   readFile(path: string): Promise<FileContent>
   /** Só grava se o arquivo ainda tiver o hash esperado. */
   writeFile(path: string, text: string, expectedHash: string): Promise<WriteResult>
-  /** Cria uma nota ou um canvas. Se o nome estiver em uso, ganha um número. Devolve o caminho criado. */
+  /** Cria uma nota, um canvas, uma timeline ou uma base. Se o nome estiver em uso, ganha um número. Devolve o caminho criado. */
   createFile(path: string): Promise<string>
   /** Guarda um arquivo na pasta de anexos. Devolve o caminho criado. */
   attach(name: string, data: ArrayBuffer): Promise<string>
@@ -103,6 +116,8 @@ export interface Platform {
   search(query: string): Promise<SearchResult>
   backlinks(path: string): Promise<string[]>
   tags(): Promise<TagCount[]>
+  /** Os arquivos com as propriedades deles, já com as últimas mudanças. Sem caminhos, todos. */
+  pages(paths?: string[]): Promise<PageInfo[]>
   vaultSettings(): Promise<VaultSettings>
   /** Muda só os campos dados. Devolve todos. */
   saveVaultSettings(changes: Partial<VaultSettings>): Promise<VaultSettings>
@@ -121,5 +136,6 @@ export interface Platform {
   /** As licenças dos componentes usados no app. */
   licenses(): Promise<string>
   onVaultEvent(listener: (event: VaultEvent) => void): () => void
-  assetUrl(path: string): string
+  /** A versão faz a imagem ser lida de novo quando ela muda. */
+  assetUrl(path: string, version?: string): string
 }

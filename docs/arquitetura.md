@@ -325,6 +325,8 @@ mynotion/
 │   ├── editor/              # CodeMirror, propriedades e menu /
 │   ├── canvas/              # React Flow e JSON Canvas
 │   ├── timeline/            # a estrada e os arquivos .timeline
+│   ├── base/                # a tabela, os filtros e os arquivos .base
+│   ├── image/               # a imagem aberta numa aba
 │   ├── platform/            # interface comum para Electron e Capacitor
 │   ├── sync/                # cliente do CouchDB e junção de versões
 │   ├── ui/                  # componentes compartilhados: botões, menus, barras, avisos, diálogos, cartão de página e ícones
@@ -340,6 +342,6 @@ mynotion/
 **Interface:** cada área tem a própria folha de estilo, ao lado do código.
 
 - O que aparece em mais de uma área fica em `src/ui`. Mudar lá muda em todo o app.
-- `src/ui` não usa nada de `app`, `canvas` ou `timeline`, e só `main.tsx` usa `app`.
+- `src/ui` não usa nada de `app`, `canvas`, `timeline` ou `base`, e só `main.tsx` usa `app`.
 - Dentro do texto, o CodeMirror trabalha sem o React. `ui/dom.ts` cria os botões, e `ui/open-menu.tsx` abre o mesmo menu do app.
 - Cores, cantos (`--radius-*`), sombras (`--shadow-*`) e fontes vêm de `theme.css`.

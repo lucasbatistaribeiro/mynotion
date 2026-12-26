@@ -13,9 +13,10 @@ A meta é usar o app no dia a dia, só com cofres locais. Cada parte entra num P
 ## Arquivos
 
 - **Criar:** botões acima da árvore, menu do botão direito ou `Ctrl+N`. A nota nova já pede o título. Clicar num link sem nota cria a nota.
-- **Renomear:** clicando no título, com `F2` ou pelo menu.
+- **Renomear:** com duplo clique na lista de arquivos, clicando no título, com `F2` ou pelo menu. Vale para páginas, canvas, timelines, bases, imagens e pastas.
 - **Mover:** arrastando ou em "Mover para…".
 - **Excluir:** com `Delete` ou pelo menu. O aviso traz "Desfazer", e a lixeira fica ao lado do nome do cofre.
+- **Imagens:** PNG, JPG, GIF, WebP e SVG abrem numa aba, só para ver. A imagem aparece inteira. Dois cliques ou `1` mostram o tamanho real, e `0` volta. `Ctrl` + rolar muda o zoom, e arrastar move.
 - **Pastas vazias** aparecem na árvore.
 
 ### Como os links são atualizados
@@ -125,6 +126,33 @@ Um arquivo `.timeline` põe páginas do cofre em ordem de data, numa pista em pe
 - **Cartões:** um clique traz para a frente, e dois abrem a página em outra aba. `Delete` tira da timeline, sem apagar a página. `Ctrl+Z` desfaz.
 
 O arquivo é um JSON com a lista `nodes`, como num canvas, sem posições. Renomear uma página atualiza a timeline. O Obsidian não abre esse tipo de arquivo.
+
+## Bases
+
+Um arquivo `.base` mostra páginas do cofre numa tabela: cada linha é uma página, e cada coluna é uma propriedade dela. O formato é o mesmo do Obsidian. Crie pela barra da esquerda, pelos menus ou pela paleta de comandos.
+
+- **De onde vêm as páginas:** o cofre todo, uma pasta com tudo dentro dela, ou uma tag.
+- **Editar:** clique na célula. O valor é gravado na própria página. `Enter` grava e desce, `Tab` grava e vai para o lado, `Esc` desiste, `Delete` esvazia. As setas andam pela tabela, e `Ctrl+Z` desfaz.
+- **Abrir:** um clique no nome. Com `Ctrl`, abre em outra aba. O botão direito também renomeia (`F2`) e exclui.
+- **Página nova:** o botão no alto cria a página na pasta da base, já com o que os filtros simples pedem, como a tag ou `status` igual a `ler`.
+- **Nova propriedade:** o `+` no fim das colunas pede o tipo, como Data ou Texto, e o nome, que é livre. Se as páginas já têm uma propriedade com esse nome, a coluna mostra os valores dela.
+- **Exibir:** mostra e oculta as propriedades da base e o que toda página tem, como tags, pasta e datas. Ocultar não apaga nada, e a propriedade continua na lista.
+- **Colunas:** o duplo clique no alto da coluna muda o nome dela, só na base. O menu ordena, muda o nome, move, oculta e tira da base. Tirar da base também não muda as páginas. A largura muda arrastando a borda.
+- **Filtrar e ordenar:** condições em campos, conforme o tipo da propriedade, e uma ordem com várias colunas.
+
+O que ainda não dá para fazer no app:
+
+| No arquivo | Como aparece |
+|---|---|
+| Fórmulas | São calculadas, mas só mudam no arquivo |
+| Cartões, listas e mapas | Aparecem como tabela, com um aviso |
+| Agrupamento e resumos | Um aviso. Nada sai do arquivo |
+| Condições com funções que o app não conhece | Um aviso, e a condição não esconde nenhuma página |
+| Base dentro de uma página | Ainda não |
+
+Renomear uma pasta corrige os filtros que a citam. Uma página com erro nas propriedades aparece na tabela, mas não é editada. Os filtros são lidos pelo app, e nunca executados como código.
+
+Com 10.000 páginas: abrir leva 0,3 s, e mudar uma célula, 0,1 s.
 
 ## Configurações
 

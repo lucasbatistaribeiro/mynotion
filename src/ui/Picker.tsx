@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import type { FileEntry } from '../platform'
 import { findPaths, toEntries } from '../vault/find'
-import { baseOf, folderOf, nameProblem, plain, titleOf } from '../vault/names'
+import { baseOf, canOpen, folderOf, kindOf, nameProblem, plain, titleOf } from '../vault/names'
 import { Hint } from './messages'
 
 export interface Choice {
@@ -111,13 +111,13 @@ interface QuickProps {
 
 export function QuickOpen({ files, recent, onOpen, onCreate, onClose }: QuickProps) {
   const [query, setQuery] = useState('')
-  const entries = useMemo(() => toEntries(files.filter(({ path }) => /\.(md|canvas|timeline)$/i.test(path))), [files])
+  const entries = useMemo(() => toEntries(files.filter(({ path }) => canOpen(path))), [files])
   const text = query.trim()
   const paths = useMemo(() => findPaths(entries, recent, text, SHOWN), [entries, recent, text])
 
   const choices: Choice[] = paths.map((path) => ({
     key: path,
-    label: /\.(canvas|timeline)$/i.test(path) ? baseOf(path) : titleOf(path),
+    label: kindOf(path) ? baseOf(path) : titleOf(path),
     detail: folderOf(path),
     run: (newTab) => onOpen(path, newTab)
   }))

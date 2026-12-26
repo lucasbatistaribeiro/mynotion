@@ -1,5 +1,5 @@
 // Criar, renomear, mover, excluir e restaurar, pela interface. Iniciado por testar.mjs.
-const { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } = require('node:fs')
+const { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { start, sleep, until } = require('./driver.cjs')
 
@@ -89,6 +89,38 @@ async function main() {
   key('End', ['control'])
   await type('zz')
   check('e continua gravando no lugar novo', (await soon(() => read('Pasta/links.md')?.endsWith('zz'))) && !existsSync(at('links.md')))
+
+  // Renomear com duplo clique, com o mouse de verdade
+  for (const [name, text] of [['Dc página.md', 'x'], ['Dc canvas.canvas', '{"nodes":[],"edges":[]}'], ['Dc tempo.timeline', '{"nodes":[]}'], ['Dc base.base', 'views:\n  - type: table\n    name: T\n']]) writeFileSync(at(name), text)
+  mkdirSync(at('Dc pasta'))
+  const spot = async (name) => {
+    const code = `[...document.querySelectorAll('.row')].find((b) => (b.querySelector('.ellipsis') ?? b).textContent === ${JSON.stringify(name)})`
+    await waitFor(code, name)
+    const box = await run(`(() => { const e = ${code}; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return { x: Math.round(r.x + 60), y: Math.round(r.y + 14) } })()`)
+    await sleep(60)
+    return box
+  }
+  const press2 = async (name) => {
+    const place = await spot(name)
+    for (const clickCount of [1, 2]) {
+      for (const type of ['mouseDown', 'mouseUp']) t.page.sendInputEvent({ type, ...place, button: 'left', clickCount })
+      await sleep(80)
+    }
+  }
+  for (const [name, extension] of [['Dc página', '.md'], ['Dc canvas', '.canvas'], ['Dc tempo', '.timeline'], ['Dc base', '.base'], ['Dc pasta', '']]) {
+    await press2(name)
+    await waitFor(`document.activeElement?.closest('.tree .name-input')`, `campo de ${name}`)
+    // O arquivo ainda está abrindo: ele não pode tirar o cursor do campo.
+    await sleep(400)
+    check(`duplo clique em ${name} abre o campo, que continua aberto`, await run(`!!document.activeElement?.closest('.tree .name-input') && document.activeElement.value === ${JSON.stringify(name)}`), await run(`document.activeElement.className`))
+    await fill(`${name} novo`)
+    check('e muda o nome', await soon(() => existsSync(at(`${name} novo${extension}`)) && !existsSync(at(name + extension))), listing())
+  }
+  check('a pasta continua como estava', await soon(async () => (await rows()).includes('▸Dc pasta novo')), await rows())
+  check('cada arquivo abriu uma vez só', await run(`new Set([...document.querySelectorAll('[role=tab]')].map((t) => t.textContent)).size === document.querySelectorAll('[role=tab]').length`))
+  for (const name of ['Dc página novo.md', 'Dc canvas novo.canvas', 'Dc tempo novo.timeline', 'Dc base novo.base', 'Dc pasta novo']) rmSync(at(name), { recursive: true })
+  await soon(async () => !(await rows()).includes('Dc '))
+  await open('links')
 
   // Arrastar
   const drag = (from, to) =>

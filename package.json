@@ -1,6 +1,6 @@
 {
   "name": "mynotion",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "App pessoal de notas em Markdown, com cofres e canvas",
   "license": "Unlicense",

@@ -52,7 +52,6 @@
 .card-missing button { color: var(--accent); }
 .label-input { font: inherit; font-weight: 600; color: var(--text); background: var(--bg); border: 1px solid var(--accent); border-radius: var(--radius-xs); padding: 2px 8px; outline: none; }
 .edge-label { position: absolute; padding: 2px 8px; background: var(--board); border-radius: var(--radius-xs); pointer-events: all; cursor: default; }
-.bar .zoom { padding: 2px 0; width: 34px; font-size: 11px; color: var(--muted); }
 /* A barra de ferramentas, no jeito do Figma. */
 .bar.tools { gap: 4px; padding: 7px; }
 .tools > div { display: flex; align-items: center; }

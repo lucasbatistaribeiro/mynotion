@@ -12,12 +12,15 @@
 .bar { display: flex; align-items: center; gap: 2px; padding: 4px; }
 .bar.surface { box-shadow: var(--shadow-bar); }
 .bar.vertical { flex-direction: column; }
+.bar .zoom { padding: 2px 0; width: 34px; font-size: 11px; color: var(--muted); }
 .bar hr { width: 20px; margin: 3px 0; border: 0; border-top: 1px solid var(--pop-line); }
 .menu kbd { float: right; margin-left: 24px; }
 .menu .swatches { display: flex; gap: 6px; padding: 4px 10px; }
 .menu .swatches button { width: 20px; height: 20px; padding: 0; border: 1px solid var(--group); border-radius: 50%; }
 .menu .swatches button[aria-checked='true'] { outline: 2px solid var(--text); outline-offset: 2px; }
 .menu .swatches button::after { content: none; }
+/* Um botão com desenho e texto. */
+.labeled { display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
 .icon { display: inline-grid; place-content: center; width: 28px; height: 28px; padding: 0; color: var(--muted); }
 .icon:hover { color: var(--text); }
 .icon:disabled { opacity: 0.35; cursor: default; background: none; }

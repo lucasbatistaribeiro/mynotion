@@ -6,7 +6,7 @@ import type { PreviewOptions } from '../editor/live-preview'
 import { coverOf, splitNote } from '../vault/cover'
 import { plain, titleOf } from '../vault/names'
 import type { Property } from '../vault/properties'
-import { CheckIcon, DateIcon, ListIcon, NumberIcon, TagIcon, TextIcon } from './icons'
+import { PropertyIcon } from './PropertyInput'
 import { renderMarkdown } from './render-markdown'
 import { Tag } from './Tag'
 
@@ -17,7 +17,6 @@ export interface EditorTools {
 }
 export const ToolsContext = createContext<EditorTools | null>(null)
 
-const ICONS = { text: TextIcon, list: ListIcon, number: NumberIcon, check: CheckIcon, date: DateIcon, other: TextIcon }
 const withoutLinks = (text: string) => text.replace(/!?\[\[(?:[^\]|\n]*\|)?([^\]\n]+)\]\]/g, '$1')
 
 function PropertyValue({ item: { key, type, value } }: { item: Property }) {
@@ -56,20 +55,17 @@ export function Note({ path, text }: { path: string; text: string }) {
         <div className="card-props">
           <strong>Propriedades</strong>
           <dl>
-            {shown.map((item) => {
-              const Icon = item.key === 'tags' ? TagIcon : ICONS[item.type]
-              return (
-                <div key={item.key}>
-                  <dt>
-                    <Icon />
-                    <span className="ellipsis">{item.key}</span>
-                  </dt>
-                  <dd>
-                    <PropertyValue item={item} />
-                  </dd>
-                </div>
-              )
-            })}
+            {shown.map((item) => (
+              <div key={item.key}>
+                <dt>
+                  <PropertyIcon name={item.key} type={item.type} />
+                  <span className="ellipsis">{item.key}</span>
+                </dt>
+                <dd>
+                  <PropertyValue item={item} />
+                </dd>
+              </div>
+            ))}
           </dl>
         </div>
       )}

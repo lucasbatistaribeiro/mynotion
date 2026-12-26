@@ -3,7 +3,7 @@ import { acceptCompletion, autocompletion, type Completion, type CompletionConte
 import { syntaxTree } from '@codemirror/language'
 import type { EditorState, Extension } from '@codemirror/state'
 import { type EditorView, keymap } from '@codemirror/view'
-import { folderOf, plain, titleOf } from '../vault/names'
+import { folderOf, kindOf, plain, titleOf } from '../vault/names'
 import { addMenu, addMenuExtras, type Block } from './add-menu'
 
 export interface Suggestions {
@@ -60,7 +60,7 @@ const linkSource =
       from: context.pos - typed.length,
       filter: false,
       options: options.paths(typed, embed).map((path) => ({
-        label: /\.(canvas|timeline)$/i.test(path) ? path.replace(/^.*\//, '') : titleOf(path),
+        label: kindOf(path) ? path.replace(/^.*\//, '') : titleOf(path),
         detail: folderOf(path),
         apply: insertLink(options.linkTo(path), true)
       }))

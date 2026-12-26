@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { FileEntry } from '../platform'
-import { folderOf, titleOf } from '../vault/names'
+import { folderOf, kindOf, titleOf } from '../vault/names'
 import { NameInput } from '../ui/NameInput'
 import { DRAG } from '../ui/drag'
 import { VirtualList } from '../ui/VirtualList'
@@ -146,7 +146,7 @@ export function FileTree(props: Props) {
               </div>
             )
           }
-          const kind = !row.folder && /\.(canvas|timeline)$/i.exec(row.path)?.[1]
+          const kind = !row.folder && kindOf(row.path)
           const target = row.folder ? row.path : folderOf(row.path)
           const classes = ['row', row.path === current && 'current', row.path === selected && 'selected', row.folder && dropOn === row.path && 'drop']
           return (
@@ -165,9 +165,11 @@ export function FileTree(props: Props) {
               {...dropTarget(target)}
               onClick={(event) => {
                 props.onSelect(row)
+                // No duplo clique, a pasta volta a como estava e o arquivo não abre de novo.
                 if (row.folder) props.onToggle(row.path)
-                else props.onOpen(row.path, event.ctrlKey)
+                else if (event.detail < 2) props.onOpen(row.path, event.ctrlKey)
               }}
+              onDoubleClick={() => props.onRename(row)}
               onMouseDown={(event) => event.button === 1 && event.preventDefault()}
               onAuxClick={(event) => event.button === 1 && !row.folder && props.onOpen(row.path, true)}
               onContextMenu={(event) => props.onMenu(event, row)}
@@ -175,7 +177,7 @@ export function FileTree(props: Props) {
             >
               {chevron}
               <span className="ellipsis">{row.name}</span>
-              {kind && <span className="file-kind" data-kind={kind.toUpperCase()} />}
+              {kind && <span className="file-kind" data-kind={kind} />}
             </button>
           )
         }}

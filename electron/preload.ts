@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('mynotion', {
   search: (query: string) => ipcRenderer.invoke('index:search', query),
   backlinks: (path: string) => ipcRenderer.invoke('index:backlinks', path),
   tags: () => ipcRenderer.invoke('index:tags'),
+  pages: (paths?: string[]) => ipcRenderer.invoke('index:pages', paths),
   vaultSettings: () => ipcRenderer.invoke('settings:read'),
   saveVaultSettings: (changes: Partial<VaultSettings>) => ipcRenderer.invoke('settings:save', changes),
   showVault: () => ipcRenderer.invoke('vault:show'),

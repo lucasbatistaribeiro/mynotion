@@ -3,9 +3,10 @@ import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import Database from 'better-sqlite3'
 import { LinkResolver } from '../src/vault/links'
-import { baseOf, movedPath } from '../src/vault/names'
+import { splitNote } from '../src/vault/cover'
+import { baseOf, isBase, isBoard, isNote, movedPath } from '../src/vault/names'
 import { parseCanvasFile, parseNote } from './parse-note'
-import type { FileEntry, SearchResult, TagCount, VaultEvent } from '../src/platform/types'
+import type { FileEntry, PageInfo, SearchResult, TagCount, VaultEvent } from '../src/platform/types'
 
 export type IndexerRequest =
   | { type: 'open'; root: string; db: string }
@@ -14,6 +15,8 @@ export type IndexerRequest =
   | { type: 'search'; id: number; query: string }
   | { type: 'backlinks'; id: number; path: string }
   | { type: 'tags'; id: number }
+  /** Entra na fila, para responder com o que acabou de ser gravado. */
+  | { type: 'pages'; id: number; paths?: string[] }
   /** Os arquivos do cofre e quais têm links que podem mudar se from virar to. */
   | { type: 'linking'; id: number; from: string; to: string }
   | { type: 'move'; from: string; to: string }
@@ -29,9 +32,10 @@ interface Found {
   path: string
   size: number
   mtime: number
+  ctime: number
 }
 
-const SCHEMA_VERSION = 3
+const SCHEMA_VERSION = 4
 const BATCH = 200
 
 let root = ''
@@ -40,9 +44,6 @@ let queue: Promise<unknown> = Promise.resolve()
 
 const send = (message: IndexerMessage) => process.parentPort.postMessage(message)
 const emit = (event: VaultEvent) => send({ event })
-const isNote = (path: string) => /\.md$/i.test(path)
-/** Uma timeline lista as páginas do mesmo jeito que um canvas. */
-const isCanvas = (path: string) => /\.(canvas|timeline)$/i.test(path)
 const linkName = (path: string) => baseOf(path).replace(/\.md$/i, '').toLowerCase()
 
 function openDatabase(file: string) {
@@ -55,7 +56,7 @@ function openDatabase(file: string) {
       DROP TABLE IF EXISTS links; DROP TABLE IF EXISTS tags; DROP TABLE IF EXISTS props;
       DROP TABLE IF EXISTS folders;
       CREATE TABLE folders (path TEXT PRIMARY KEY);
-      CREATE TABLE files (id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL, size INTEGER, mtime REAL);
+      CREATE TABLE files (id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL, size INTEGER, mtime REAL, ctime REAL, data TEXT);
       CREATE VIRTUAL TABLE notes USING fts5(name, body, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
       CREATE TABLE links (file INTEGER NOT NULL, target TEXT NOT NULL, link TEXT NOT NULL);
       CREATE INDEX links_target ON links (target);
@@ -94,7 +95,7 @@ async function walk(folder: string, found: Found[], folders: string[]) {
       }
       if (!entry.isFile()) return
       const info = await stat(join(root, path)).catch(() => null)
-      if (info) found.push({ path, size: info.size, mtime: info.mtimeMs })
+      if (info) found.push({ path, size: info.size, mtime: info.mtimeMs, ctime: info.birthtimeMs })
     })
   )
 }
@@ -112,7 +113,7 @@ function removeIds(ids: number[]) {
 
 async function indexFiles(files: Found[], onProgress?: (done: number) => void) {
   const findId = db.prepare('SELECT id FROM files WHERE path = ?').pluck()
-  const addFile = db.prepare('INSERT INTO files (path, size, mtime) VALUES (?, ?, ?)')
+  const addFile = db.prepare('INSERT INTO files (path, size, mtime, ctime, data) VALUES (?, ?, ?, ?, ?)')
   const addNote = db.prepare('INSERT INTO notes (rowid, name, body) VALUES (?, ?, ?)')
   const addLink = db.prepare('INSERT INTO links VALUES (?, ?, ?)')
   const addTag = db.prepare('INSERT INTO tags VALUES (?, ?)')
@@ -121,7 +122,7 @@ async function indexFiles(files: Found[], onProgress?: (done: number) => void) {
   for (let start = 0; start < files.length; start += BATCH) {
     const batch = files.slice(start, start + BATCH)
     const texts = await Promise.all(
-      batch.map((f) => (isNote(f.path) || isCanvas(f.path) ? readFile(join(root, f.path), 'utf8').catch(() => null) : ''))
+      batch.map((f) => (isNote(f.path) || isBoard(f.path) ? readFile(join(root, f.path), 'utf8').catch(() => null) : ''))
     )
     db.transaction(() => {
       batch.forEach((file, i) => {
@@ -129,8 +130,8 @@ async function indexFiles(files: Found[], onProgress?: (done: number) => void) {
         if (text === null) return // apagado ou em uso: a próxima conferência tenta de novo
         const old = findId.get(file.path) as number | undefined
         if (old !== undefined) removeIds([old])
-        const id = addFile.run(file.path, file.size, file.mtime).lastInsertRowid
-        const note = isNote(file.path) ? parseNote(text) : isCanvas(file.path) ? parseCanvasFile(text) : null
+        const id = addFile.run(file.path, file.size, file.mtime, file.ctime, isNote(file.path) ? JSON.stringify(splitNote(text).items) : '[]').lastInsertRowid
+        const note = isNote(file.path) ? parseNote(text) : isBoard(file.path) ? parseCanvasFile(text) : null
         addNote.run(id, baseOf(file.path).replace(/\.md$/i, ''), note?.body ?? '')
         if (!note) return
         for (const link of note.links) addLink.run(id, linkName(link), link)
@@ -172,7 +173,7 @@ async function rescan() {
   const removed = [...known.values()].filter((f) => !present.has(f.path)).map((f) => f.id)
 
   // A árvore já pode ser usada enquanto o texto é indexado.
-  if (changed.length || removed.length || foldersChanged) emit({ type: 'files', files: found, folders })
+  if (changed.length || removed.length || foldersChanged) emit({ type: 'files', files: found.map(({ path, size, mtime }) => ({ path, size, mtime })), folders })
   removeIds(removed)
   await indexFiles(changed, (done) => emit({ type: 'progress', done, total: changed.length }))
   emit({
@@ -205,7 +206,7 @@ async function updatePaths(paths: string[]) {
     }
     if (info) {
       if (old?.size === info.size && old.mtime === info.mtimeMs) continue
-      files.push({ path, size: info.size, mtime: info.mtimeMs })
+      files.push({ path, size: info.size, mtime: info.mtimeMs, ctime: info.birthtimeMs })
       listChanged ||= !old
     } else if (old) {
       gone.push(old.id)
@@ -243,7 +244,9 @@ function linking(from: string, to: string): Linking {
     if (moved !== path) names.add(linkName(path)).add(linkName(moved))
   }
   const find = db.prepare('SELECT DISTINCT f.path FROM links l JOIN files f ON f.id = l.file WHERE l.target = ?').pluck()
-  return { paths, sources: [...new Set([...names].flatMap((name) => find.all(name) as string[]))] }
+  // Uma base cita pastas nos filtros. São poucas, então todas são conferidas.
+  const bases = paths.filter(isBase)
+  return { paths, sources: [...new Set([...[...names].flatMap((name) => find.all(name) as string[]), ...bases])] }
 }
 
 function search(query: string): SearchResult {
@@ -287,6 +290,21 @@ function backlinks(path: string): string[] {
   return [...new Set(rows.filter((row) => links.resolve(row.link) === path).map((row) => row.path))]
 }
 
+type Row = { id: number; path: string; size: number; mtime: number; ctime: number; data: string }
+
+function pages(paths?: string[]): PageInfo[] {
+  const fields = 'SELECT id, path, size, mtime, ctime, data FROM files'
+  const find = db.prepare(`${fields} WHERE path = ?`)
+  const rows = (paths ? paths.flatMap((path) => find.all(path)) : db.prepare(fields).all()) as Row[]
+  const lists = { tags: new Map<number, string[]>(), links: new Map<number, string[]>() }
+  for (const [name, column] of [['tags', 'tag'], ['links', 'link']] as const) {
+    const all = paths ? db.prepare(`SELECT file, ${column} AS text FROM ${name} WHERE file = ?`) : null
+    const found = (all ? rows.flatMap(({ id }) => all.all(id)) : db.prepare(`SELECT file, ${column} AS text FROM ${name}`).all()) as { file: number; text: string }[]
+    for (const { file, text } of found) lists[name].get(file)?.push(text) ?? lists[name].set(file, [text])
+  }
+  return rows.map(({ id, data, ...file }) => ({ ...file, tags: lists.tags.get(id) ?? [], links: lists.links.get(id) ?? [], props: JSON.parse(data) }))
+}
+
 const tags = () => db.prepare('SELECT tag, COUNT(*) AS count FROM tags GROUP BY tag ORDER BY tag').all() as TagCount[]
 
 /** Uma tarefa de indexação por vez. */
@@ -306,11 +324,11 @@ process.parentPort.on('message', ({ data }: { data: IndexerRequest }) => {
     enqueue(rescan)
   } else if (data.type === 'move') {
     enqueue(async () => applyMove(data.from, data.to))
-  } else if (data.type === 'linking') {
+  } else if (data.type === 'linking' || data.type === 'pages') {
     // Entra na fila, para responder só com o índice em dia.
     enqueue(async () => {
       try {
-        send({ id: data.id, result: linking(data.from, data.to) })
+        send({ id: data.id, result: data.type === 'pages' ? pages(data.paths) : linking(data.from, data.to) })
       } catch (error) {
         send({ id: data.id, error: String(error) })
       }

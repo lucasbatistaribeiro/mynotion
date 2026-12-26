@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { platform } from '../platform'
 import { movedPath, titleOf } from '../vault/names'
 import { OpenFile, type SaveStatus } from '../vault/open-file'
+import { toEditor, toFile } from '../vault/text'
 import { activeTab, emptyWorkspace, forgetPath, pathMoved, type Workspace } from './tabs'
 
 export const messageOf = (error: unknown) =>
@@ -147,6 +148,19 @@ export function useWorkspace(onError: (message: string) => void) {
       async readNote(path: string) {
         await files.current.get(path)?.flush()
         return (await platform.readFile(path)).text
+      },
+      /** Muda uma página que não está na tela. A aba dela lê o texto novo ao voltar. Devolve o texto, ou null se a mudança não é possível. */
+      async editNote(path: string, change: (text: string) => string | null): Promise<string | null> {
+        await files.current.get(path)?.flush()
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const { text, hash } = await platform.readFile(path)
+          const next = change(toEditor(text))
+          if (next === null) return null
+          const raw = toFile(text, next)
+          // Se outro programa gravou enquanto isso, lê de novo.
+          if (raw === text || (await platform.writeFile(path, raw, hash)).ok) return next
+        }
+        throw new Error(`${titleOf(path)} não para de mudar. Tente de novo.`)
       },
       /** Vale já, para a gravação seguinte ir para o lugar novo. */
       moved(from: string, to: string) {
