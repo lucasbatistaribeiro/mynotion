@@ -13,7 +13,7 @@ A meta é usar o app no dia a dia, só com cofres locais. Cada parte entra num P
 ## Arquivos
 
 - **Criar:** botões acima da árvore, menu do botão direito ou `Ctrl+N`. A nota nova já pede o título. Clicar num link sem nota cria a nota.
-- **Renomear:** clicando no título, com `F2` ou pelo menu.
+- **Renomear:** com duplo clique na lista de arquivos, clicando no título, com `F2` ou pelo menu. Vale para páginas, canvas, timelines, bases, imagens e pastas.
 - **Mover:** arrastando ou em "Mover para…".
 - **Excluir:** com `Delete` ou pelo menu. O aviso traz "Desfazer", e a lixeira fica ao lado do nome do cofre.
 - **Pastas vazias** aparecem na árvore.

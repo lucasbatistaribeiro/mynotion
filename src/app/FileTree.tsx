@@ -165,9 +165,11 @@ export function FileTree(props: Props) {
               {...dropTarget(target)}
               onClick={(event) => {
                 props.onSelect(row)
+                // No duplo clique, a pasta volta a como estava e o arquivo não abre de novo.
                 if (row.folder) props.onToggle(row.path)
-                else props.onOpen(row.path, event.ctrlKey)
+                else if (event.detail < 2) props.onOpen(row.path, event.ctrlKey)
               }}
+              onDoubleClick={() => props.onRename(row)}
               onMouseDown={(event) => event.button === 1 && event.preventDefault()}
               onAuxClick={(event) => event.button === 1 && !row.folder && props.onOpen(row.path, true)}
               onContextMenu={(event) => props.onMenu(event, row)}
