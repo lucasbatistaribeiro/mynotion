@@ -116,7 +116,7 @@ async function main() {
     await fill(`${name} novo`)
     check('e muda o nome', await soon(() => existsSync(at(`${name} novo${extension}`)) && !existsSync(at(name + extension))), listing())
   }
-  check('a pasta continua como estava', (await rows()).includes('▸Dc pasta novo'), await rows())
+  check('a pasta continua como estava', await soon(async () => (await rows()).includes('▸Dc pasta novo')), await rows())
   check('cada arquivo abriu uma vez só', await run(`new Set([...document.querySelectorAll('[role=tab]')].map((t) => t.textContent)).size === document.querySelectorAll('[role=tab]').length`))
   for (const name of ['Dc página novo.md', 'Dc canvas novo.canvas', 'Dc tempo novo.timeline', 'Dc base novo.base', 'Dc pasta novo']) rmSync(at(name), { recursive: true })
   await soon(async () => !(await rows()).includes('Dc '))
