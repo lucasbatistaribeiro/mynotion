@@ -204,11 +204,31 @@ export class BaseDoc {
     this.inView(at, (doc, path) => doc.setIn([...path, 'order'], doc.createNode(columns.map(shortId))))
   }
 
-  /** Uma coluna nova. O tipo só precisa ser guardado se não for texto. */
+  /** O tipo fica no arquivo, para a base lembrar da propriedade e ela poder voltar. */
+  hideColumn(at: number, id: string, type: PropertyType) {
+    this.inView(at, (doc, path) => {
+      doc.setIn([...path, 'order'], doc.createNode(this.data.views[at].columns.filter((other) => other !== id).map(shortId)))
+      if (id.startsWith('note.')) this.setOption(doc, id, 'type', type)
+    })
+  }
+
+  /** A base esquece a propriedade. Nas páginas, ela continua. */
+  dropColumn(id: string) {
+    this.apply((doc) => {
+      this.data.views.forEach((view, at) => {
+        const left = view.columns.filter((other) => other !== id)
+        if (left.length < view.columns.length) doc.setIn(['views', at, 'order'], doc.createNode((left.length ? left : [NAME]).map(shortId)))
+      })
+      this.setOption(doc, id, 'type', null)
+      this.setOption(doc, id, 'displayName', null)
+    })
+  }
+
+  /** Uma coluna nova. */
   addColumn(at: number, id: string, type: PropertyType) {
     this.inView(at, (doc, path) => {
       doc.setIn([...path, 'order'], doc.createNode([...this.data.views[at].columns.filter((other) => other !== id), id].map(shortId)))
-      if (type !== 'text') this.setOption(doc, id, 'type', type)
+      this.setOption(doc, id, 'type', type)
     })
   }
 

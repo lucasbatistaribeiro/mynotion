@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type FileEntry, type PageInfo, platform } from '../platform'
 import { HistoryButtons } from '../ui/HistoryButtons'
-import { ColumnsIcon, FilterIcon, FolderIcon, NewBaseIcon, PlusIcon, SortIcon, TagIcon } from '../ui/icons'
+import { EyeIcon, FilterIcon, FolderIcon, NewBaseIcon, PlusIcon, SortIcon, TagIcon } from '../ui/icons'
 import type { MenuItem, MenuState } from '../ui/Menu'
 import { MenuButton } from '../ui/MenuButton'
 import { Empty, Hint, Notice } from '../ui/messages'
@@ -13,11 +13,11 @@ import { VirtualList } from '../ui/VirtualList'
 import { changeNote } from '../vault/cover'
 import { baseOf, folderOf, isNote, joinPath, movedPath, plural, titleOf } from '../vault/names'
 import type { OpenFile } from '../vault/open-file'
-import { type Property, type PropertyType, type PropertyValue, putProperty, removeProperty } from '../vault/properties'
-import { BaseDoc, fullId, parseBase } from './base-doc'
+import { type Property, type PropertyType, type PropertyValue, putProperty, removeProperty, TYPES } from '../vault/properties'
+import { BaseDoc, parseBase } from './base-doc'
 import { CellEditor, CellValue, type Step } from './Cell'
 import { FILE_FIELDS, GENERAL, keyOf, kindOfColumn, labelOf, NAME, sorted, typesOf, valueAt } from './columns'
-import { type Column, ColumnsDialog, FilterDialog, LabelDialog, SortDialog } from './dialogs'
+import { type Column, FilterDialog, LabelDialog, NewPropertyDialog, ShowDialog, SortDialog } from './dialogs'
 import { isEmpty, type Scope, toText } from './expression'
 import { demands, type Group, passes, sourceOf, withSource } from './filters'
 import { type Pages, usePages } from './use-pages'
@@ -146,6 +146,12 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
   /** Nas janelas, as da tabela vêm primeiro. */
   const rank = ({ id }: Column) => (view.columns.includes(id) ? 0 : GENERAL.includes(id) ? 1 : 2)
   const listed = [...columns].sort((a, b) => rank(a) - rank(b))
+  /** As que a base usa: Nome, as da pessoa e as que toda página tem. As de outras páginas ficam de fora. */
+  const known = [
+    NAME,
+    ...[...new Set([...data.types.keys(), ...data.labels.keys(), ...data.views.flatMap((view) => view.columns), ...[...data.formulas.keys()].map((name) => `formula.${name}`)].filter((id) => !GENERAL.includes(id)))].sort((a, b) => labelOf(a, data).localeCompare(labelOf(b, data), 'pt-BR')),
+    ...GENERAL.slice(1)
+  ].flatMap((id) => columns.filter((column) => column.id === id))
   const columnOf = (id: string): Column => columns.find((column) => column.id === id) ?? { id, label: labelOf(id, data), type: 'text' }
   const [sizing, setSizing] = useState<{ id: string; width: number } | null>(null)
   const widthOf = (id: string) => (sizing?.id === id ? sizing.width : (view.widths.get(id) ?? (id === NAME ? NAME_WIDTH : WIDTH)))
@@ -291,7 +297,7 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
   }, [naming])
 
   // Janelas e menus
-  const [open, setOpen] = useState<'filter' | 'sort' | 'columns' | 'folder' | 'tag' | null>(null)
+  const [open, setOpen] = useState<'filter' | 'sort' | 'show' | 'folder' | 'tag' | null>(null)
   const [tags, setTags] = useState<string[]>([])
   /** A coluna que está mudando de nome. */
   const [labeling, setLabeling] = useState<string | null>(null)
@@ -310,6 +316,15 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
         }, onError)
     }
   ]
+  /** O tipo da propriedade que está sendo criada. */
+  const [adding, setAdding] = useState<PropertyType | null>(null)
+  const typeMenu = (): MenuItem[] => (Object.keys(TYPES) as PropertyType[]).map((type) => ({ label: TYPES[type], run: () => setAdding(type) }))
+  const addProperty = (key: string, type: PropertyType) => {
+    doc.addColumn(at, `note.${key}`, type)
+    // A coluna nova é a última, e pode estar fora da tela.
+    requestAnimationFrame(() => box.current?.querySelector('.list')?.scrollBy({ left: 1e6 }))
+  }
+  const hide = (id: string) => doc.hideColumn(at, id, columnOf(id).type)
   const headMenu = (id: string): MenuItem[] => {
     const place = view.columns.indexOf(id)
     const now = view.sort.length === 1 && view.sort[0].id === id ? view.sort[0] : null
@@ -325,7 +340,8 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
       { label: 'Mudar o nome', run: () => setLabeling(id) },
       ...(place > 0 ? [{ label: 'Mover para a esquerda', run: () => shift(-1) }] : []),
       ...(place < view.columns.length - 1 ? [{ label: 'Mover para a direita', run: () => shift(1) }] : []),
-      ...(view.columns.length > 1 ? [{ label: 'Ocultar coluna', run: () => doc.setColumns(at, view.columns.filter((other) => other !== id)) }] : [])
+      ...(view.columns.length > 1 ? [{ label: 'Ocultar coluna', run: () => hide(id) }] : []),
+      ...(keyOf(id) !== null && !GENERAL.includes(id) ? [{ label: 'Tirar da base', run: () => doc.dropColumn(id) }] : [])
     ]
   }
   const rowMenu = (event: React.MouseEvent, path: string, id: string) => {
@@ -427,9 +443,9 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
           <SortIcon />
           Ordenar
         </button>
-        <button className="labeled" onClick={() => setOpen('columns')}>
-          <ColumnsIcon />
-          Colunas
+        <button className="labeled" onClick={() => setOpen('show')}>
+          <EyeIcon />
+          Exibir
         </button>
         <HistoryButtons doc={doc} />
         <button className="labeled base-new" onClick={() => void newPage()}>
@@ -480,9 +496,11 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
                   </div>
                 )
               })}
-              <button className="icon" title="Escolher as colunas" aria-label="Escolher as colunas" onClick={() => setOpen('columns')}>
-                <PlusIcon />
-              </button>
+              <span className="base-plus">
+                <MenuButton label="Nova propriedade" showMenu={showMenu} items={typeMenu}>
+                  <PlusIcon />
+                </MenuButton>
+              </span>
             </div>
           }
           render={(scope) => (
@@ -525,15 +543,15 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
         />
       )}
       {open === 'sort' && <SortDialog sort={view.sort} columns={listed.filter(({ id }) => id !== 'file.tags')} onChange={(sort) => doc.setSort(at, sort)} onClose={() => setOpen(null)} />}
-      {open === 'columns' && (
-        <ColumnsDialog
+      {open === 'show' && (
+        <ShowDialog
           shown={view.columns}
-          columns={columns}
-          onChange={(shown) => shown.length && doc.setColumns(at, shown)}
-          onAdd={(key, type) => doc.addColumn(at, fullId(`note.${key}`), type)}
+          columns={known}
+          onToggle={(id, show) => (show ? doc.setColumns(at, [...view.columns, id]) : hide(id))}
           onClose={() => setOpen(null)}
         />
       )}
+      {adding && <NewPropertyDialog type={adding} shown={view.columns} columns={columns} onAdd={addProperty} onClose={() => setAdding(null)} />}
       {labeling && (
         <LabelDialog
           label={labelOf(labeling, data)}

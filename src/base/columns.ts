@@ -19,8 +19,8 @@ export const FILE_FIELDS: Record<string, { label: string; type: PropertyType }> 
   'file.path': { label: 'Caminho', type: 'text' }
 }
 
-/** O que toda página tem, seja qual for o assunto. As tags são as da propriedade, que dá para editar. */
-export const GENERAL = [NAME, 'note.tags', 'file.folder', 'file.ctime', 'file.mtime', 'file.links', 'file.size', 'file.ext', 'file.path']
+/** O que toda página tem e vale a pena mostrar. As tags são as da propriedade, que dá para editar. */
+export const GENERAL = [NAME, 'note.tags', 'file.folder', 'file.ctime', 'file.mtime']
 
 /** O nome da propriedade, ou null se a coluna não é uma. */
 export const keyOf = (id: string) => (id.startsWith('note.') ? id.slice(5) : null)

@@ -7,7 +7,6 @@ import { Hint, Problem } from '../ui/messages'
 import { NewProperty, PropertyIcon } from '../ui/PropertyInput'
 import { type PropertyType, TYPES } from '../vault/properties'
 import type { Sort } from './base-doc'
-import { GENERAL } from './columns'
 import { type Condition, type Filter, type Group, type Join, type Kind, needsValue, type Operator, OPERATORS, read, readCondition, writeCondition } from './filters'
 
 export interface Column {
@@ -207,65 +206,55 @@ export function SortDialog({ sort, columns, onChange, onClose }: { sort: Sort[];
   )
 }
 
-interface ColumnsProps {
+interface ShowProps {
+  shown: string[]
+  /** As que esta base usa ou já usou. */
+  columns: Column[]
+  onToggle(id: string, show: boolean): void
+  onClose(): void
+}
+
+/** Mostra e oculta colunas. Nenhum valor é apagado. */
+export const ShowDialog = ({ shown, columns, onToggle, onClose }: ShowProps) => (
+  <Dialog title="Exibir" onClose={onClose}>
+    <div className="base-dialog">
+      {columns.map(({ id, label, type }) => (
+        <label key={id} className="base-choice">
+          {/* Uma tabela sem colunas não teria o que mostrar. */}
+          <input type="checkbox" checked={shown.includes(id)} disabled={shown.length === 1 && shown[0] === id} onChange={(event) => onToggle(id, event.target.checked)} />
+          <PropertyIcon name={id.slice(id.indexOf('.') + 1)} type={type} />
+          <span className="ellipsis">{label}</span>
+          {id.startsWith('formula.') && <small className="muted">fórmula</small>}
+        </label>
+      ))}
+    </div>
+  </Dialog>
+)
+
+interface NewProps {
+  type: PropertyType
   shown: string[]
   columns: Column[]
-  onChange(shown: string[]): void
   onAdd(key: string, type: PropertyType): void
   onClose(): void
 }
 
 /** A propriedade é um tipo. O nome, e o sentido dele, são de quem cria. */
-export function ColumnsDialog({ shown, columns, onChange, onAdd, onClose }: ColumnsProps) {
-  const [adding, setAdding] = useState<PropertyType | null>(null)
-  // Uma coluna desmarcada continua na lista até a janela fechar.
-  const [seen, setSeen] = useState(shown)
-  const own = seen.filter((id) => !GENERAL.includes(id))
-  const choices = (ids: string[]) =>
-    ids.flatMap((id) => {
-      const column = columns.find((column) => column.id === id)
-      if (!column) return []
-      return (
-        <label key={id} className="base-choice">
-          <input type="checkbox" checked={shown.includes(id)} onChange={(event) => onChange(event.target.checked ? [...shown, id] : shown.filter((other) => other !== id))} />
-          <PropertyIcon name={id.slice(id.indexOf('.') + 1)} type={column.type} />
-          <span className="ellipsis">{column.label}</span>
-          {id.startsWith('formula.') && <small className="muted">fórmula</small>}
-        </label>
-      )
-    })
-  const keys = (type?: PropertyType) => columns.flatMap((column) => (column.id.startsWith('note.') && (!type || column.type === type) ? [column.id.slice(5)] : []))
+export function NewPropertyDialog({ type, shown, columns, onAdd, onClose }: NewProps) {
+  const keys = (columns: Column[]) => columns.flatMap(({ id }) => (id.startsWith('note.') ? [id.slice(5)] : []))
   return (
-    <Dialog title="Colunas" onClose={onClose}>
+    <Dialog title={`Nova propriedade: ${TYPES[type]}`} onClose={onClose}>
       <div className="base-dialog">
-        <h3>Nova propriedade</h3>
-        {adding ? (
-          <NewProperty
-            key={adding}
-            fixed={adding}
-            taken={shown.flatMap((id) => (id.startsWith('note.') ? [id.slice(5)] : []))}
-            names={keys(adding).filter((key) => !shown.includes(`note.${key}`))}
-            onAdd={(key) => {
-              setSeen([...seen.filter((id) => id !== `note.${key}`), `note.${key}`])
-              setAdding(null)
-              onAdd(key, columns.find(({ id }) => id === `note.${key}`)?.type ?? adding)
-            }}
-            onClose={() => setAdding(null)}
-          />
-        ) : (
-          <div className="base-types">
-            {(Object.keys(TYPES) as PropertyType[]).map((type) => (
-              <button key={type} className="labeled" onClick={() => setAdding(type)}>
-                <PropertyIcon name="" type={type} />
-                {TYPES[type]}
-              </button>
-            ))}
-          </div>
-        )}
-        {own.length > 0 && <h3>Nesta tabela</h3>}
-        {choices(own)}
-        <h3>De qualquer página</h3>
-        {choices(GENERAL)}
+        <NewProperty
+          fixed={type}
+          taken={keys(columns.filter(({ id }) => shown.includes(id)))}
+          names={keys(columns.filter((column) => column.type === type && !shown.includes(column.id)))}
+          onAdd={(key) => {
+            onAdd(key, columns.find(({ id }) => id === `note.${key}`)?.type ?? type)
+            onClose()
+          }}
+          onClose={onClose}
+        />
       </div>
     </Dialog>
   )
