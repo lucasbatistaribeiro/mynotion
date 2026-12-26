@@ -5,7 +5,7 @@ import { type Cover, coverOf, setCover } from '../vault/cover'
 import { type Property, readProperties } from '../vault/properties'
 import { type Attach, pickFiles } from './attachments'
 import { frontmatterEnd } from './live-preview'
-import type { PageName } from './PageTitle'
+import type { PageHead } from './PageTitle'
 import { Properties } from './Properties'
 
 const setRaw = StateEffect.define<boolean>()
@@ -24,14 +24,14 @@ interface Panel {
   /** Aparece como texto, porque a pessoa está editando ali. */
   raw: boolean
   adding: boolean
-  page: PageName | null
+  page: PageHead | null
   decorations: DecorationSet
 }
 
 const roots = new WeakMap<HTMLElement, Root>()
 interface Options {
   /** O nome, que aparece no topo. */
-  page?(): PageName
+  page?(): PageHead
   tags(): Promise<string[]>
   /** Endereço de uma imagem do cofre, ou null se ela não existir. */
   imageUrl(target: string): string | null
@@ -41,7 +41,7 @@ const options = Facet.define<Options, Options>({ combine: ([first]) => first })
 
 class PanelWidget extends WidgetType {
   constructor(
-    readonly page: PageName | null,
+    readonly page: PageHead | null,
     readonly yaml: string,
     readonly items: Property[] | null,
     readonly adding: boolean,
@@ -51,10 +51,10 @@ class PanelWidget extends WidgetType {
   }
   eq(other: PanelWidget) {
     const [page, old] = [this.page, other.page]
-    return page?.name === old?.name && page?.editing === old?.editing && !other.items === !this.items && other.yaml === this.yaml && other.adding === this.adding && other.cover?.url === this.cover?.url
+    return page?.name === old?.name && page?.editing === old?.editing && page?.coversHidden === old?.coversHidden && !other.items === !this.items && other.yaml === this.yaml && other.adding === this.adding && other.cover?.url === this.cover?.url
   }
   get estimatedHeight() {
-    return (this.page ? 140 : 40) + (this.items?.length ?? 0) * 38 + (this.cover ? 220 : 0)
+    return (this.page ? 140 : 40) + (this.items?.length ?? 0) * 38 + (this.cover && !this.page?.coversHidden ? 220 : 0)
   }
   toDOM(view: EditorView) {
     const box = document.createElement('div')
@@ -229,6 +229,9 @@ export function chooseCover(view: EditorView) {
     // A nota pode ter sido fechada enquanto isso. A imagem continua na pasta de anexos.
     if (!link || !view.dom.isConnected) return
     editYaml(view, (yaml) => setCover(yaml, link.replace(/^!/, '')))
+    // Quem acabou de escolher uma capa quer vê-la.
+    const page = view.state.facet(options).page?.()
+    if (page?.coversHidden) page.hideCovers(false)
     view.scrollDOM.scrollTop = 0
   }, true)
 }

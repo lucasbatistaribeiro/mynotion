@@ -14,7 +14,7 @@ import { formatBar } from './format-bar'
 import { links } from './links'
 import { livePreview, type PreviewOptions, refresh } from './live-preview'
 import { marks } from './marks'
-import type { PageName } from './PageTitle'
+import type { PageHead } from './PageTitle'
 import { chooseCover, propertiesPanel, refreshPage, startAdding, withBody } from './properties-panel'
 import { tables } from './table'
 import { wikiLink } from './wiki-link'
@@ -55,7 +55,7 @@ function restoreState(file: Editable, extensions: Extension): EditorState {
 interface Props {
   file: Editable
   /** O nome no topo da página. */
-  page?: PageName
+  page?: PageHead
   preview: PreviewOptions
   suggest: Suggestions
   attach: Attach
@@ -162,7 +162,7 @@ export function Editor({ file, page, preview, suggest, attach, onReady, onEdit, 
     }
   }, [file])
   useEffect(() => current.current?.dispatch({ effects: refresh.of(null) }), [preview])
-  useEffect(() => current.current?.dispatch({ effects: refreshPage.of(null) }), [page?.name, page?.editing])
+  useEffect(() => current.current?.dispatch({ effects: refreshPage.of(null) }), [page?.name, page?.editing, page?.coversHidden])
 
   return <div className={page ? 'editor page' : 'editor'} ref={host} />
 }

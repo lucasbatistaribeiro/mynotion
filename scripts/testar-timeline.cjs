@@ -37,6 +37,7 @@ testCanvas(async ({ t, run, key, type, waitFor, tap, doubleTap, boxOf, mouse, do
   check('começa na mais antiga', await isAt('44 a.C. 1 de 4'), await now())
   check('uma data que não existe conta como sem data', await run(`[...document.querySelectorAll('.time-bar button')].some((b) => b.textContent.includes('1 sem data'))`))
   check('o cartão é o da página, com a data em cima', await run(`(() => { const c = ${card('Romano')}; return c.querySelector('.time-date').textContent === '44 a.C.' && c.textContent.includes('Propriedades') })()`))
+  check('com a capa, mesmo oculta nas páginas', await soon(() => run(`${card('Romano')}.querySelector('.card-cover')?.naturalWidth === 1`)))
   await sleep(1000)
   check('abrir não altera o arquivo', read('Linha.timeline') === original)
 

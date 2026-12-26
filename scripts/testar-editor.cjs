@@ -268,6 +268,24 @@ async function main() {
   await chooseImage('rio.png', () => click('Adicionar ou trocar a capa'))
   check('uma nota com banner continua com o nome dela', await soon(() => read('Capa antiga.md').includes('Banner: "[[rio.png]]"') && read('Capa antiga.md').includes('ano: 2020 # nota')), q(read('Capa antiga.md')))
 
+  // Ocultar a capa vale para todas as páginas
+  const saved = read('Capa antiga.md')
+  await click('Ocultar capas')
+  check('ocultar tira a capa da página aberta', await cover(`!c`))
+  await open('Capa')
+  await sleep(200)
+  check('e a das outras páginas', await cover(`!c && document.querySelector('.page-title textarea')?.value === 'Capa'`))
+  check('sem mudar o arquivo', read('Capa antiga.md') === saved && read('Capa.md').includes('lago.png'))
+  check('a escolha fica guardada', (await run(`localStorage.getItem('capas-ocultas')`)) === 'true')
+  await click('Mostrar capas')
+  check('mostrar traz de volta', await cover(`!!c`))
+  await run(`document.querySelector('[aria-label="Mais opções"]').click()`)
+  await click('Ocultar capas em todas as páginas')
+  check('também pelo menu da página', await cover(`!c`))
+  await run(`document.querySelector('[aria-label="Mais opções"]').click()`)
+  await chooseImage('novo.png', () => click('Adicionar ou trocar a capa'))
+  check('escolher uma capa nova volta a mostrar', await cover(`!!c`))
+
   // O nome no topo da página
   await open('Forma')
   const pageTitle = () => run(`document.querySelector('.page-title textarea')?.value ?? null`)
@@ -336,6 +354,8 @@ async function main() {
   check('o + abre a lista de blocos', (await options()).startsWith('Texto,Título 1#'), await options())
   const menu = await run(`(() => { const m = document.querySelector('.add-menu'); const items = [...m.querySelectorAll('li')]; return { width: m.offsetWidth, icons: items.every((li) => li.querySelector('.add-icon svg path')), sections: [...m.querySelectorAll('completion-section')].map((e) => e.textContent).join() } })()`)
   check('com ícones, seções e mais larga', menu.width >= 320 && menu.icons && menu.sections === 'Blocos básicos,Inserir,Página', q(menu))
+  // A lista ainda pode mudar de lugar logo depois de aparecer.
+  await sleep(150)
   const option = await run(`(() => { const r = document.querySelectorAll('.add-menu li')[3].getBoundingClientRect(); return { x: r.x + 80, y: r.y + r.height / 2 } })()`)
   point('mouseMove', { x: option.x + 5, y: option.y })
   point('mouseMove', option)

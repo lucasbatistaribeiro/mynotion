@@ -9,6 +9,12 @@ export interface PageName {
   onSubmit(name: string): Promise<string | null>
   onDone(): void
 }
+/** O topo de uma página aberta. */
+export interface PageHead extends PageName {
+  /** Vale para todas as páginas. O arquivo não muda. */
+  coversHidden: boolean
+  hideCovers(hidden: boolean): void
+}
 
 /** O nome da página, grande, no topo. Escrever nele renomeia o arquivo. */
 export function PageTitle({ name, editing, onSubmit, onDone, onLeave }: PageName & { onLeave(): void }) {

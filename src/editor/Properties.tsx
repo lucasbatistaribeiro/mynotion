@@ -14,13 +14,13 @@ import {
   setProperty,
   TYPES
 } from '../vault/properties'
-import { type PageName, PageTitle } from './PageTitle'
+import { type PageHead, PageTitle } from './PageTitle'
 
 const ICONS = { text: TextIcon, list: ListIcon, number: NumberIcon, check: CheckIcon, date: DateIcon, other: TextIcon }
 
 export interface PanelProps {
   /** Sem ele, só as propriedades. É assim nos cartões, que já mostram o nome. */
-  page: PageName | null
+  page: PageHead | null
   /** null enquanto elas aparecem como texto. */
   items: Property[] | null
   /** Já abre com o campo da propriedade nova. */
@@ -64,10 +64,15 @@ export function Properties({ page, items: given, adding, cover, chooseCover, edi
 
   return (
     <>
-      {cover && (
+      {cover && !page?.coversHidden && (
         <div className="cover">
           {cover.url ? <img src={cover.url} alt="Capa da página" draggable={false} /> : <span>Imagem não encontrada: {cover.target}</span>}
           <div className="cover-actions">
+            {page && (
+              <button title="Esconde a capa de todas as páginas" onClick={() => page.hideCovers(true)}>
+                Ocultar capas
+              </button>
+            )}
             <button onClick={chooseCover}>Trocar capa</button>
             <button onClick={() => change((yaml) => removeProperty(yaml, cover.key))}>Remover capa</button>
           </div>
@@ -78,6 +83,11 @@ export function Properties({ page, items: given, adding, cover, chooseCover, edi
           {!cover && (
             <button onClick={chooseCover}>
               <ImageIcon /> Adicionar capa
+            </button>
+          )}
+          {cover && page?.coversHidden && (
+            <button title="Mostra a capa em todas as páginas" onClick={() => page.hideCovers(false)}>
+              <ImageIcon /> Mostrar capas
             </button>
           )}
           {!listed.length && !showForm && (

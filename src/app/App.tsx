@@ -78,6 +78,7 @@ export function App() {
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null)
   const [panel, setPanel] = useState<'files' | 'search'>('files')
   const [query, setQuery] = useState('')
+  const [coversHidden, setCoversHidden] = useSetting<boolean>('capas-ocultas', false)
   const [leftOpen, setLeftOpen] = useSetting<boolean>('painel-esquerdo', true)
   const [leftWidth, setLeftWidth] = useSetting<number>('largura-esquerda', 280)
   const [rightOpen, setRightOpen] = useSetting<boolean>('painel-direito', false)
@@ -356,10 +357,13 @@ export function App() {
     'line',
     { label: 'Excluir', run: () => trash(item), danger: true }
   ]
+  /** Vale para todas as páginas abertas. Os cartões do canvas e da timeline continuam com a capa. */
+  const coversLabel = coversHidden ? 'Mostrar capas em todas as páginas' : 'Ocultar capas em todas as páginas'
   /** Só no menu da nota aberta. */
   const pageMenu: MenuState['items'] = /\.md$/i.test(path ?? '')
     ? [
         { label: 'Adicionar ou trocar a capa', run: () => editor.current?.addCover() },
+        { label: coversLabel, run: () => setCoversHidden(!coversHidden) },
         { label: 'Adicionar propriedade', run: () => editor.current?.addProperty() },
         'line'
       ]
@@ -435,6 +439,7 @@ export function App() {
           { label: 'Excluir', run: () => trash(openItem) }
         ]
       : []),
+    { label: coversLabel, run: () => setCoversHidden(!coversHidden) },
     { label: 'Mostrar ou esconder o painel esquerdo', run: () => setLeftOpen(!leftOpen) },
     { label: 'Mostrar ou esconder o painel direito', run: () => setRightOpen(!rightOpen) },
     { label: 'Mostrar links inversos', run: () => showRight('links') },
@@ -836,7 +841,9 @@ export function App() {
                 name: titleOf(file.path),
                 editing: editingTitle,
                 onSubmit: (name) => rename({ path: file.path, folder: false }, name),
-                onDone: () => setTitleOfFile(null)
+                onDone: () => setTitleOfFile(null),
+                coversHidden,
+                hideCovers: setCoversHidden
               }}
               preview={preview}
               suggest={suggest}

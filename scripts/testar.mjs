@@ -172,7 +172,7 @@ const timeFiles = {
   'Barra.md': '---\ndata: 07/1901\n---\n',
   'Dia.md': '---\nnascimento: 1902-05-21\nmorte: 1981-07-01\n---\n',
   'Ano.md': '---\nano: 1900\n---\ntexto\n',
-  'Romano.md': '---\ndata: 44 a.C.\n---\n',
+  'Romano.md': '---\ndata: 44 a.C.\ncapa: "[[Ponto.png]]"\n---\n',
   'Inválida.md': '---\ndata: 1999-02-31\n---\n',
   'Solta.md': 'sem propriedades\n',
   'Pasta/P1.md': '---\ninicio: 1950\n---\n',
@@ -180,6 +180,7 @@ const timeFiles = {
   'Pasta/P3.md': '---\ndate: 1960\n---\n'
 }
 for (const [name, content] of Object.entries(timeFiles)) writeFileSync(join(timeVault, name), content)
+copyFileSync(join(canvasVault, 'Ponto.png'), join(timeVault, 'Ponto.png'))
 
 // Cofre dos testes de configurações.
 const configVault = join(base, 'cofre-config')
