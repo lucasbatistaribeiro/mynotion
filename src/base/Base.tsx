@@ -134,6 +134,12 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
   const kindOf = (id: string) => kindOfColumn(id, types, () => rows)
   const source = useMemo(() => sourceOf(data.filter), [data])
 
+  /** Em quantas páginas cada propriedade aparece. */
+  const uses = useMemo(() => {
+    const uses = new Map<string, number>()
+    for (const { page } of inBase) for (const { key } of page.props ?? []) uses.set(key, (uses.get(key) ?? 0) + 1)
+    return uses
+  }, [inBase])
   /** Todas as colunas que esta base pode ter. */
   const columns = useMemo(
     (): Column[] => [
@@ -144,7 +150,7 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
     [types, data]
   )
   /** Nas janelas, as da tabela vêm primeiro. */
-  const listed = [...columns].sort((a, b) => Number(view.columns.includes(b.id)) - Number(view.columns.includes(a.id)))
+  const listed = columns.filter(({ id }) => id !== 'file.tags' || view.columns.includes(id)).sort((a, b) => Number(view.columns.includes(b.id)) - Number(view.columns.includes(a.id)))
   const columnOf = (id: string): Column => columns.find((column) => column.id === id) ?? { id, label: labelOf(id, data), type: 'text' }
   const [sizing, setSizing] = useState<{ id: string; width: number } | null>(null)
   const widthOf = (id: string) => (sizing?.id === id ? sizing.width : (view.widths.get(id) ?? (id === NAME ? NAME_WIDTH : WIDTH)))
@@ -509,7 +515,8 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
 
       {open === 'filter' && (
         <FilterDialog
-          columns={listed}
+          // Aqui valem também as tags escritas no texto.
+          columns={columns.filter(({ id }) => id !== 'note.tags')}
           kindOf={kindOf}
           valuesOf={valuesOf}
           own={view.filter}
@@ -524,6 +531,7 @@ function Base({ file, folders, newNotes, resolve, openLink, loadTags, editNote, 
         <ColumnsDialog
           shown={view.columns}
           columns={columns}
+          uses={uses}
           onChange={(shown) => shown.length && doc.setColumns(at, shown)}
           onAdd={(key, type) => doc.addColumn(at, fullId(`note.${key}`), type)}
           onClose={() => setOpen(null)}

@@ -5,8 +5,10 @@ import { IconButton } from '../ui/IconButton'
 import { CloseIcon, PlusIcon } from '../ui/icons'
 import { Hint, Problem } from '../ui/messages'
 import { NewProperty, PropertyIcon } from '../ui/PropertyInput'
+import { plural } from '../vault/names'
 import type { PropertyType } from '../vault/properties'
 import type { Sort } from './base-doc'
+import { GENERAL } from './columns'
 import { type Condition, type Filter, type Group, type Join, type Kind, needsValue, type Operator, OPERATORS, read, readCondition, writeCondition } from './filters'
 
 export interface Column {
@@ -209,29 +211,46 @@ export function SortDialog({ sort, columns, onChange, onClose }: { sort: Sort[];
 interface ColumnsProps {
   shown: string[]
   columns: Column[]
+  /** Em quantas páginas cada propriedade aparece. */
+  uses: ReadonlyMap<string, number>
   onChange(shown: string[]): void
   onAdd(key: string, type: PropertyType): void
   onClose(): void
 }
 
-export function ColumnsDialog({ shown, columns, onChange, onAdd, onClose }: ColumnsProps) {
-  // As que já estavam na tabela vêm primeiro. A lista não muda de ordem enquanto se escolhe.
-  const [first] = useState(shown)
+export function ColumnsDialog({ shown, columns, uses, onChange, onAdd, onClose }: ColumnsProps) {
   const [adding, setAdding] = useState(false)
-  const place = ({ id }: Column) => (first.includes(id) ? first.indexOf(id) : first.length)
-  const all = [...columns].sort((a, b) => place(a) - place(b))
+  const count = ({ id }: Column) => uses.get(id.slice(5)) ?? 0
+  const rest = columns.filter(({ id }) => !GENERAL.includes(id))
+  const own = rest.filter(({ id }) => id.startsWith('note.')).sort((a, b) => count(b) - count(a))
+  // file.tags e outros dados só aparecem se a base já os usa.
+  const other = rest.filter(({ id }) => id.startsWith('formula.') || (id.startsWith('file.') && shown.includes(id)))
+  const choice = (column: Column, detail?: string) => (
+    <label key={column.id} className="base-choice">
+      <input
+        type="checkbox"
+        checked={shown.includes(column.id)}
+        onChange={(event) => onChange(event.target.checked ? [...shown, column.id] : shown.filter((id) => id !== column.id))}
+      />
+      <PropertyIcon name={column.id.slice(column.id.indexOf('.') + 1)} type={column.type} />
+      <span className="ellipsis">{column.label}</span>
+      {detail && <small className="muted">{detail}</small>}
+    </label>
+  )
   return (
     <Dialog title="Colunas" onClose={onClose}>
       <div className="base-dialog">
-        {all.map(({ id, label, type }) => (
-          <label key={id} className="base-choice">
-            <input type="checkbox" checked={shown.includes(id)} onChange={(event) => onChange(event.target.checked ? [...shown, id] : shown.filter((other) => other !== id))} />
-            <PropertyIcon name={id.slice(id.indexOf('.') + 1)} type={type} />
-            <span className="ellipsis">{label}</span>
-            {id.startsWith('file.') && <small className="muted">do arquivo</small>}
-            {id.startsWith('formula.') && <small className="muted">fórmula</small>}
-          </label>
-        ))}
+        <h3>De qualquer página</h3>
+        {GENERAL.flatMap((id) => columns.filter((column) => column.id === id)).map((column) => choice(column))}
+        <h3>Propriedades das suas páginas</h3>
+        <Hint>
+          {own.length
+            ? 'Esta lista muda conforme as páginas da base. Para ver só um tipo de página, escolha uma pasta ou uma tag no alto da tabela.'
+            : 'As páginas desta base ainda não têm propriedades. Crie as que quiser abaixo.'}
+        </Hint>
+        {own.map((column) => choice(column, count(column) ? plural(count(column), 'página', 'páginas') : 'ainda sem uso'))}
+        {other.length > 0 && <h3>Outras colunas do arquivo</h3>}
+        {other.map((column) => choice(column, column.id.startsWith('formula.') ? 'fórmula' : undefined))}
       </div>
       {adding ? (
         <NewProperty

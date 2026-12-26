@@ -143,6 +143,13 @@ testCanvas(async ({ t, run, key, waitFor, tap, boxOf, drag, menu, undo, frame })
   check('arrastar a borda muda a largura', await has('Livros.base', 'columnSize:\n      file.name: 3'), read('Livros.base'))
   await t.click('Colunas')
   await waitFor(`document.querySelector('dialog')`)
+  const choices = () => run(`[...document.querySelectorAll('.base-dialog > h3, .base-choice')].map((l) => l.innerText.replace(/\\n/g, ' ')).join(' | ')`)
+  check(
+    'a lista separa o que é de qualquer página do que vem das páginas da base',
+    (await choices()) ===
+      'De qualquer página | Nome | Tags | Pasta | Criada em | Alterada em | Links | Tamanho | Extensão | Caminho | Propriedades das suas páginas | autor 2 páginas | nota 2 páginas | gêneros 1 página | lido 1 página | quando 1 página | Outras colunas do arquivo | dobro fórmula | ruim fórmula',
+    await choices()
+  )
   await run(`[...document.querySelectorAll('.base-choice')].find((l) => l.textContent.startsWith('Alterada em')).click()`)
   check('mostrar uma coluna do arquivo', await soon(async () => (await heads()).endsWith('dobro | Alterada em')))
   await t.click('Nova propriedade')
@@ -199,6 +206,10 @@ testCanvas(async ({ t, run, key, waitFor, tap, boxOf, drag, menu, undo, frame })
   await waitFor(`document.querySelector('.picker')`)
   await t.fill('lidos')
   check('por pasta', await namesAre('Emma | Sem nada'), await names())
+  await t.click('Colunas')
+  await waitFor(`document.querySelector('dialog')`)
+  check('as propriedades acompanham a pasta escolhida', !(await choices()).includes('país') && (await choices()).includes('autor 1 página'), await choices())
+  await close()
 
   // Páginas novas
   await t.click('Filtrar')

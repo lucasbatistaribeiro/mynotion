@@ -19,9 +19,12 @@ export const FILE_FIELDS: Record<string, { label: string; type: PropertyType }> 
   'file.path': { label: 'Caminho', type: 'text' }
 }
 
+/** O que toda página tem, seja qual for o assunto. As tags são as da propriedade, que dá para editar. */
+export const GENERAL = [NAME, 'note.tags', 'file.folder', 'file.ctime', 'file.mtime', 'file.links', 'file.size', 'file.ext', 'file.path']
+
 /** O nome da propriedade, ou null se a coluna não é uma. */
 export const keyOf = (id: string) => (id.startsWith('note.') ? id.slice(5) : null)
-export const labelOf = (id: string, data: BaseData) => data.labels.get(id) ?? FILE_FIELDS[id]?.label ?? id.slice(id.indexOf('.') + 1)
+export const labelOf = (id: string, data: BaseData) => data.labels.get(id) ?? FILE_FIELDS[id]?.label ?? (id === 'note.tags' ? 'Tags' : id.slice(id.indexOf('.') + 1))
 
 /** O tipo mais usado em cada propriedade. As vazias não contam. */
 export function typesOf(pages: Iterable<PageInfo>, data: BaseData): Map<string, PropertyType> {
@@ -34,7 +37,7 @@ export function typesOf(pages: Iterable<PageInfo>, data: BaseData): Map<string, 
   }
   const chosen = (key: string) => data.types.get(`note.${key}`) ?? (key === 'tags' || key === 'aliases' ? 'list' : 'text')
   const types = new Map([...votes].map(([key, own]) => [key, [...own].sort((a, b) => b[1] - a[1])[0]?.[0] ?? chosen(key)]))
-  for (const id of [...data.types.keys(), ...data.views.flatMap((view) => view.columns)]) {
+  for (const id of ['note.tags', ...data.types.keys(), ...data.views.flatMap((view) => view.columns)]) {
     const key = keyOf(id)
     if (key !== null && !types.has(key)) types.set(key, chosen(key))
   }

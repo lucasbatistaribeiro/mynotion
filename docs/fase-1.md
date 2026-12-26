@@ -134,7 +134,7 @@ Um arquivo `.base` mostra páginas do cofre numa tabela: cada linha é uma pági
 - **Editar:** clique na célula. O valor é gravado na própria página. `Enter` grava e desce, `Tab` grava e vai para o lado, `Esc` desiste, `Delete` esvazia. As setas andam pela tabela, e `Ctrl+Z` desfaz.
 - **Abrir:** um clique no nome. Com `Ctrl`, abre em outra aba. O botão direito também renomeia (`F2`) e exclui.
 - **Página nova:** o botão no alto cria a página na pasta da base, já com o que os filtros simples pedem, como a tag ou `status` igual a `ler`.
-- **Colunas:** qualquer propriedade, ou dados do arquivo, como a pasta e a data. O menu da coluna ordena, move e oculta. A largura muda arrastando a borda. Dá para criar uma propriedade nova ali mesmo.
+- **Colunas:** o que toda página tem, como tags, pasta e datas, e as propriedades usadas nas páginas da base, com a quantidade de páginas de cada uma. Nenhuma propriedade é fixa: a lista acompanha a pasta ou a tag escolhida. O menu da coluna ordena, move e oculta. A largura muda arrastando a borda. Dá para criar uma propriedade nova ali mesmo.
 - **Filtrar e ordenar:** condições em campos, conforme o tipo da propriedade, e uma ordem com várias colunas.
 
 O que ainda não dá para fazer no app:
