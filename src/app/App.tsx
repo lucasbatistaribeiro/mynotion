@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Canvas, type CanvasProps } from '../canvas/Canvas'
-import { parseCanvas } from '../canvas/json-canvas'
+import { CanvasOrError } from '../canvas/Canvas'
 import { TimelineOrError } from '../timeline/Timeline'
 import type { Suggestions } from '../editor/complete'
 import { Editor, type EditorHandle } from '../editor/Editor'
 import { type FileEntry, platform, type UpdateState } from '../platform'
 import { LinkResolver } from '../vault/links'
-import { baseOf, folderOf, joinPath, movedPath, plain, titleOf } from '../vault/names'
+import { baseOf, folderOf, joinPath, movedPath, plain, plural, titleOf } from '../vault/names'
 import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
 import { DEFAULTS, FONTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
@@ -14,42 +13,27 @@ import { findPaths, toEntries } from '../vault/find'
 import { countWords, type Heading, outline } from '../vault/outline'
 import { MoveDialog, TrashDialog } from './dialogs'
 import { FileTree, type Sort, SORTS, type TreeItem } from './FileTree'
-import {
-  BackIcon,
-  CollapseIcon,
-  CommandIcon,
-  ForwardIcon,
-  LeftPanelIcon,
-  MoreIcon,
-  NewCanvasIcon,
-  NewTimelineIcon,
-  NewFolderIcon,
-  NewNoteIcon,
-  QuickIcon,
-  RightPanelIcon,
-  SettingsIcon,
-  SortIcon,
-  TrashIcon
-} from '../ui/icons'
+import { RightPanelIcon } from '../ui/icons'
 import { Dialog } from '../ui/Dialog'
 import { IconButton } from '../ui/IconButton'
 import { Menu, type MenuState } from '../ui/Menu'
-import { MenuButton } from '../ui/MenuButton'
 import { Empty, Notice, Problem, Toast } from '../ui/messages'
-import { NameInput } from '../ui/NameInput'
 import { type Command, CommandPalette, QuickOpen } from '../ui/Picker'
 import { RIGHT_VIEWS, RightPanel, type RightView } from './RightPanel'
 import { SearchPanel } from './SearchPanel'
 import { readSetting, saveSetting, useSetting } from '../ui/settings'
+import { FileToolbar, Sidebar } from './Sidebar'
+import { PathBar } from './PathBar'
+import { Ribbon } from './Ribbon'
+import { StatusBar } from './StatusBar'
 import { ThemeButton } from './ThemeButton'
 import { SettingsDialog } from './SettingsDialog'
 import { Splitter } from '../ui/Splitter'
 import { TabBar } from './TabBar'
 import * as tabs from './tabs'
 import { messageOf, useWorkspace } from './use-workspace'
-import { VaultList, vaultName } from './VaultList'
+import { VaultList } from './VaultList'
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 const TOAST_TIME = 8000
 const TEXT_DELAY = 300
 const RECENT = 50
@@ -588,9 +572,6 @@ export function App() {
     )
   }
 
-  const statusText =
-    status === 'saved' ? 'Salvo' : status === 'pending' ? 'Salvando…' : status === 'conflict' ? 'Não salvo' : status.error
-
   return (
     <div
       className="shell"
@@ -603,64 +584,39 @@ export function App() {
         } as React.CSSProperties
       }
     >
-      <div className="ribbon" role="toolbar" aria-label="Ações" aria-orientation="vertical">
-        <IconButton label="Painel esquerdo" aria-pressed={leftOpen} onClick={() => setLeftOpen(!leftOpen)}>
-          <LeftPanelIcon />
-        </IconButton>
-        <IconButton label="Abrir nota" shortcut="Ctrl+O" onClick={() => setPicker('quick')}>
-          <QuickIcon />
-        </IconButton>
-        <IconButton label="Novo canvas" name="Criar canvas" onClick={() => createCanvas(folderHere)}>
-          <NewCanvasIcon />
-        </IconButton>
-        <IconButton label="Nova timeline" name="Criar timeline" onClick={() => createTimeline(folderHere)}>
-          <NewTimelineIcon />
-        </IconButton>
-        <IconButton label="Paleta de comandos" shortcut="Ctrl+P" onClick={() => setPicker('commands')}>
-          <CommandIcon />
-        </IconButton>
-      </div>
+      <Ribbon
+        open={leftOpen}
+        onToggle={() => setLeftOpen(!leftOpen)}
+        onOpen={() => setPicker('quick')}
+        onCanvas={() => createCanvas(folderHere)}
+        onTimeline={() => createTimeline(folderHere)}
+        onCommands={() => setPicker('commands')}
+      />
       {leftOpen && (
-        <aside>
-          <Splitter side="left" width={leftWidth} onChange={setLeftWidth} />
-          <nav>
-            <button aria-pressed={panel === 'files'} onClick={() => setPanel('files')}>
-              Arquivos
-            </button>
-            <button aria-pressed={panel === 'search'} onClick={() => setPanel('search')}>
-              Busca
-            </button>
-          </nav>
+        <Sidebar
+          width={leftWidth}
+          onWidth={setLeftWidth}
+          panel={panel}
+          onPanel={setPanel}
+          vault={vault}
+          onVaults={() => setPicker('vaults')}
+          onTrash={() => setShowTrash(true)}
+          onSettings={() => setPicker('settings')}
+        >
           {panel === 'files' ? (
             <>
-              <div className="toolbar">
-                <IconButton label="Nova nota" shortcut="Ctrl+N" onClick={() => createNote(newNotes)}>
-                  <NewNoteIcon />
-                </IconButton>
-                <IconButton label="Novo canvas" onClick={() => createCanvas(folderHere)}>
-                  <NewCanvasIcon />
-                </IconButton>
-                <IconButton label="Nova pasta" onClick={() => createFolder(folderHere)}>
-                  <NewFolderIcon />
-                </IconButton>
-                <MenuButton
-                  label="Ordenar"
-                  showMenu={setMenu}
-                  items={(Object.keys(SORTS) as Sort[]).map((key) => ({
-                    label: SORTS[key],
-                    checked: key === sort,
-                    run: () => {
-                      localStorage.setItem('ordem', key)
-                      setSort(key)
-                    }
-                  }))}
-                >
-                  <SortIcon />
-                </MenuButton>
-                <IconButton label="Recolher tudo" onClick={() => setOpenFolders(new Set())}>
-                  <CollapseIcon />
-                </IconButton>
-              </div>
+              <FileToolbar
+                sort={sort}
+                onSort={(key) => {
+                  localStorage.setItem('ordem', key)
+                  setSort(key)
+                }}
+                onNote={() => createNote(newNotes)}
+                onCanvas={() => createCanvas(folderHere)}
+                onFolder={() => createFolder(folderHere)}
+                onCollapse={() => setOpenFolders(new Set())}
+                showMenu={setMenu}
+              />
               <FileTree
                 files={files}
                 folders={folders}
@@ -688,18 +644,7 @@ export function App() {
           ) : (
             <SearchPanel query={query} onQuery={setQuery} indexing={index.busy} onOpen={openPath} />
           )}
-          <div className="side-foot">
-          <button className="vault ellipsis" onClick={() => setPicker('vaults')} title={`${vault}\nTrocar de cofre`}>
-            {vaultName(vault)}
-          </button>
-          <IconButton label="Lixeira" onClick={() => setShowTrash(true)}>
-            <TrashIcon />
-          </IconButton>
-          <IconButton label="Configurações" shortcut="Ctrl+," onClick={() => setPicker('settings')}>
-            <SettingsIcon />
-          </IconButton>
-          </div>
-        </aside>
+        </Sidebar>
       )}
       <main>
         <div className="tab-row">
@@ -728,41 +673,21 @@ export function App() {
             <RightPanelIcon />
           </IconButton>
         </div>
-        <header>
-          <IconButton label="Voltar" shortcut="Alt+←" disabled={!tabs.activeTab(ws).back.length} onClick={() => navigate(tabs.goBack)}>
-            <BackIcon />
-          </IconButton>
-          <IconButton label="Avançar" shortcut="Alt+→" disabled={!tabs.activeTab(ws).forward.length} onClick={() => navigate(tabs.goForward)}>
-            <ForwardIcon />
-          </IconButton>
-          {file && path && folderOf(path) && <span className="crumbs ellipsis">{folderOf(path).replaceAll('/', ' / ')} /</span>}
-          {file && path && editingTitle && !isPage ? (
-            <NameInput
-              name={titleOf(path)}
-              label="Título"
-              onSubmit={(name) => rename({ path: path, folder: false }, name)}
-              onClose={() => {
-                setTitleOfFile(null)
-                document.querySelector<HTMLElement>('.cm-content')?.focus()
-              }}
-            />
-          ) : (
-            file &&
-            path && (
-              <button className="title ellipsis" title={`${path}\nRenomear (F2)`} onClick={editTitle}>
-                {titleOf(path)}
-              </button>
-            )
-          )}
-          {file && path && (
-            <span className="header-end">
-              <span className="save-status">{statusText}</span>
-              <MenuButton label="Mais opções" showMenu={setMenu} items={() => [...pageMenu, ...itemMenu({ path, folder: false }, editTitle)]}>
-                <MoreIcon />
-              </MenuButton>
-            </span>
-          )}
-        </header>
+        <PathBar
+          path={file && path}
+          status={status}
+          back={tabs.activeTab(ws).back.length > 0 && (() => navigate(tabs.goBack))}
+          forward={tabs.activeTab(ws).forward.length > 0 && (() => navigate(tabs.goForward))}
+          editing={editingTitle && !isPage}
+          onEdit={editTitle}
+          onRename={(name) => rename({ path: path!, folder: false }, name)}
+          onDone={() => {
+            setTitleOfFile(null)
+            document.querySelector<HTMLElement>('.cm-content')?.focus()
+          }}
+          menu={() => [...pageMenu, ...itemMenu({ path: path!, folder: false }, editTitle)]}
+          showMenu={setMenu}
+        />
         {error && (
           <Notice text={error}>
             <button onClick={() => setError('')}>Fechar</button>
@@ -838,25 +763,15 @@ export function App() {
             />
           )}
         </section>
-        <footer>
-          <span className="index-status">{index.text}</span>
-          {sync && (
-            <span className="sync-status" title={sync.detail}>
-              {sync.text}
-            </span>
-          )}
-          {update.step === 'ready' && (
-            <button className="update" title="Grava tudo, fecha, instala e abre de novo" onClick={installUpdate}>
-              Versão {update.version} pronta: reiniciar
-            </button>
-          )}
-          {file && size && (
-            <span className="size">
-              {plural(size.words, 'palavra', 'palavras')}, {plural(size.characters, 'caractere', 'caracteres')}
-            </span>
-          )}
-          {file && <button onClick={() => showRight('links')}>{plural(backlinks.length, 'link inverso', 'links inversos')}</button>}
-        </footer>
+        <StatusBar
+          index={index.text}
+          sync={sync}
+          update={update}
+          onInstall={installUpdate}
+          size={file && size}
+          links={file && backlinks.length}
+          onLinks={() => showRight('links')}
+        />
       </main>
       {rightOpen && (
         <aside className="right">
@@ -933,17 +848,4 @@ let nextKey = 0
 function fileKey(file: OpenFile) {
   if (!keys.has(file)) keys.set(file, nextKey++)
   return keys.get(file)
-}
-
-function CanvasOrError(props: CanvasProps) {
-  const { file } = props
-  const problem = useMemo(() => {
-    try {
-      parseCanvas(file.text)
-      return ''
-    } catch {
-      return 'Este canvas tem um erro no arquivo e não pôde ser aberto. O arquivo não foi alterado.'
-    }
-  }, [file])
-  return problem ? <Empty>{problem}</Empty> : <Canvas {...props} />
 }

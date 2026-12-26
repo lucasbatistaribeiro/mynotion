@@ -32,3 +32,6 @@ export const isImage = (path = '') => /\.(png|jpe?g|gif|webp|svg)$/i.test(path)
 /** O caminho depois que from virou to, também para o que está dentro de uma pasta movida. */
 export const movedPath = (path: string, from: string, to: string) =>
   path === from ? to : path.startsWith(`${from}/`) ? to + path.slice(from.length) : path
+
+/** '1 arquivo', '2 arquivos'. */
+export const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`

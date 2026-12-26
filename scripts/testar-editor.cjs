@@ -224,7 +224,7 @@ async function main() {
   await send('paste', ['image.png'])
   await write('depois')
   const [image] = (await soon(() => existsSync(at('Anexos')) && readdirSync(at('Anexos')).length === 1)) ? readdirSync(at('Anexos')) : ['']
-  check('colar uma imagem cria o anexo com data no nome', /^Imagem \d{4}-\d\d-\d\d \d{6}\.png$/.test(image) && readFileSync(at(`Anexos/${image}`)).toString('base64') === png, image)
+  check('colar uma imagem cria o anexo com data no nome', /^Imagem \d{4}-\d\d-\d\d \d{6}\.png$/.test(image) && (await soon(() => readFileSync(at(`Anexos/${image}`)).toString('base64') === png)), image)
   check('e o link entra onde se colou', await soon(() => [`![[${image}]]depois`, `depois![[${image}]]`].includes(read('Anexo.md'))), q(read('Anexo.md')))
   key('Return')
   check('a imagem aparece na nota', await soon(() => run(`document.querySelector('.lp-image')?.naturalWidth === 1`)))

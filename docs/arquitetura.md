@@ -315,21 +315,31 @@ Os testes de editor, indexação, nota grande, canvas e sincronização já pass
 | Nota muito grande trava o editor | Abrir e editar uma nota de 5 MB | Desligar a formatação ao vivo acima de um tamanho |
 | Canvas lento com muitas notas | Abrir um canvas com 500 cartões | Mostrar só o título dos cartões distantes |
 
-## Estrutura de pastas planejada
+## Estrutura de pastas
 
 ```text
 mynotion/
 ├── src/
 │   ├── app/                 # layout, painéis e abas
-│   ├── vault/               # abrir, ler, gravar, mover e lixeira
+│   ├── vault/               # regras do cofre: nomes, links, propriedades e texto
 │   ├── editor/              # CodeMirror, propriedades e menu /
 │   ├── canvas/              # React Flow e JSON Canvas
-│   ├── index/               # SQLite: busca, links e tags
+│   ├── timeline/            # a estrada e os arquivos .timeline
 │   ├── platform/            # interface comum para Electron e Capacitor
 │   ├── sync/                # cliente do CouchDB e junção de versões
-│   └── ui/                  # componentes compartilhados
+│   ├── ui/                  # componentes compartilhados: botões, menus, barras, avisos, diálogos, cartão de página e ícones
+│   └── theme.css            # cores, cantos, sombras e fontes
 ├── electron/                # app Windows: processo principal, índice, sincronização, preload e instalador
 ├── android/                 # app Android: projeto do Capacitor e plugins em Kotlin
 ├── server/                  # docker-compose, Caddyfile e CouchDB
 └── docs/                    # esta documentação
 ```
+
+`android/` e `server/` ainda não existem.
+
+**Interface:** cada área tem a própria folha de estilo, ao lado do código.
+
+- O que aparece em mais de uma área fica em `src/ui`. Mudar lá muda em todo o app.
+- `src/ui` não usa nada de `app`, `canvas` ou `timeline`, e só `main.tsx` usa `app`.
+- Dentro do texto, o CodeMirror trabalha sem o React. `ui/dom.ts` cria os botões, e `ui/open-menu.tsx` abre o mesmo menu do app.
+- Cores, cantos (`--radius-*`), sombras (`--shadow-*`) e fontes vêm de `theme.css`.

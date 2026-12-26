@@ -23,7 +23,7 @@ import { FitIcon, HelpIcon, MinusIcon, PlusIcon, SettingsIcon } from '../ui/icon
 import type { MenuItem, MenuState } from '../ui/Menu'
 import { FilePicker } from '../ui/Picker'
 import { IconButton } from '../ui/IconButton'
-import { Hint } from '../ui/messages'
+import { Empty, Hint } from '../ui/messages'
 import { type EditorTools, ToolsContext } from '../ui/NoteCard'
 import { CheckSetting } from '../ui/Setting'
 import { pickFiles } from '../editor/attachments'
@@ -44,7 +44,7 @@ import {
   textSize,
 } from './cards'
 import { GroupBar } from './GroupBar'
-import { type BackgroundStyle, BACKGROUND_STYLES, backgroundStyleOf, type CanvasData, type CanvasEdge, type CanvasNode, COLORS, colorOf, isAutoWidth, lookOf, PAPERS, type Side, type TextStyle, withLook, withTextStyle } from './json-canvas'
+import { type BackgroundStyle, BACKGROUND_STYLES, backgroundStyleOf, type CanvasData, type CanvasEdge, type CanvasNode, COLORS, colorOf, isAutoWidth, lookOf, PAPERS, parseCanvas, type Side, type TextStyle, withLook, withTextStyle } from './json-canvas'
 import {
   addItems,
   align,
@@ -199,7 +199,20 @@ interface Memory {
   viewport?: Viewport
 }
 
-export function Canvas(props: CanvasProps) {
+export function CanvasOrError(props: CanvasProps) {
+  const { file } = props
+  const problem = useMemo(() => {
+    try {
+      parseCanvas(file.text)
+      return ''
+    } catch {
+      return 'Este canvas tem um erro no arquivo e não pôde ser aberto. O arquivo não foi alterado.'
+    }
+  }, [file])
+  return problem ? <Empty>{problem}</Empty> : <Canvas {...props} />
+}
+
+function Canvas(props: CanvasProps) {
   return (
     <ReactFlowProvider>
       <Board {...props} />
