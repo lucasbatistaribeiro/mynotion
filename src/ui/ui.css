@@ -1,0 +1,76 @@
+/* Os componentes de src/ui. As cores, os cantos e as sombras vêm de src/theme.css. */
+.list { flex: 1; overflow-y: auto; padding: 0 6px; }
+.hint { margin: 6px 2px; color: var(--muted); font-size: 12px; }
+.problem { margin: 4px 0; color: var(--danger); font-size: 13px; }
+.notice { display: flex; align-items: center; gap: 8px; margin: 0 8px 8px; border-radius: var(--radius-l); padding: 8px 8px 8px 14px; background: var(--warn); }
+.notice span { flex: 1; }
+.empty { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 20vh; text-align: center; color: var(--muted); }
+/* A base das páginas em quadro, como o canvas e a timeline. */
+.board { position: relative; height: 100%; outline: none; background: var(--board); }
+.menu .swatches.many { display: grid; grid-template-columns: repeat(6, 24px); gap: 8px; }
+.menu .swatches.many button { width: 24px; height: 24px; }
+.bar { display: flex; align-items: center; gap: 2px; padding: 4px; }
+.bar.surface { box-shadow: var(--shadow-bar); }
+.bar.vertical { flex-direction: column; }
+.bar hr { width: 20px; margin: 3px 0; border: 0; border-top: 1px solid var(--pop-line); }
+.menu kbd { float: right; margin-left: 24px; }
+.menu .swatches { display: flex; gap: 6px; padding: 4px 10px; }
+.menu .swatches button { width: 20px; height: 20px; padding: 0; border: 1px solid var(--group); border-radius: 50%; }
+.menu .swatches button[aria-checked='true'] { outline: 2px solid var(--text); outline-offset: 2px; }
+.menu .swatches button::after { content: none; }
+.icon { display: inline-grid; place-content: center; width: 28px; height: 28px; padding: 0; color: var(--muted); }
+.icon:hover { color: var(--text); }
+.icon:disabled { opacity: 0.35; cursor: default; background: none; }
+.name-input { position: relative; flex: 1; min-width: 0; }
+.name-input input { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--accent); border-radius: var(--radius-xs); padding: 1px 6px; outline: none; }
+.name-input .problem { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; width: max-content; max-width: 240px; margin: 0; padding: 6px 10px; border: 1px solid var(--pop-line); border-radius: var(--radius-s); background: var(--pop); font-size: 12px; white-space: normal; }
+/* O que flutua sobre a página: menus, barras, avisos e as janelinhas do editor. */
+.surface, /* O CodeMirror tem um estilo próprio, com um seletor mais forte. */
+.cm-tooltip { background: var(--pop); border: 1px solid var(--pop-line); border-radius: var(--radius-l); box-shadow: var(--shadow-pop); }
+.menu { position: fixed; z-index: 20; min-width: 200px; padding: 5px; }
+.menu button { display: block; width: 100%; text-align: left; }
+.menu hr { border: 0; border-top: 1px solid var(--pop-line); margin: 5px 0; }
+.menu [aria-checked='true']::after { content: '✓'; float: right; margin-left: 16px; }
+dialog { width: min(520px, 90vw); max-height: 70vh; padding: 0; color: inherit; background: var(--side); border: 1px solid var(--line); border-radius: var(--radius-xl); }
+dialog::backdrop { background: light-dark(#0005, #0008); }
+.dialog { display: flex; flex-direction: column; gap: 10px; max-height: calc(70vh - 2px); padding: 16px; }
+.dialog-title { display: flex; align-items: center; justify-content: space-between; }
+.dialog h2 { margin: 0; font-size: 16px; }
+.dialog form input { width: 100%; font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 8px 12px; }
+.dialog-list { overflow-y: auto; min-height: 60px; }
+.dialog-list > button { display: block; width: 100%; text-align: left; }
+.settings { overflow-y: auto; padding-right: 8px; }
+.settings h3 { margin: 18px 0 8px; font-size: 13px; font-weight: 600; }
+.settings h3:first-child { margin-top: 0; }
+.setting { display: flex; align-items: center; gap: 12px; min-height: 46px; margin-bottom: 6px; padding: 8px 14px; background: var(--field); border-radius: var(--radius-l); }
+.setting > :first-child { flex: 1; min-width: 0; }
+.setting small { display: block; color: var(--muted); font-size: 12px; }
+.setting .path { overflow-wrap: anywhere; }
+.setting button, .back { flex: none; align-self: center; border: 1px solid var(--pop-line); }
+.back { align-self: flex-start; }
+.setting button:disabled { opacity: 0.5; cursor: default; }
+.setting select { font: inherit; color: inherit; background: var(--strong); border: 0; border-radius: var(--radius-m); padding: 6px 8px; width: 190px; }
+.setting option { background: var(--pop); }
+.setting input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent); }
+.toast { position: fixed; z-index: 15; bottom: 40px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: 80vw; padding: 8px 8px 8px 16px; }
+.toast button { color: var(--accent); }
+.board, .canvas { border-radius: 0 0 var(--radius-xl) var(--radius-xl); }
+.splitter { position: absolute; z-index: 6; top: 0; bottom: 0; width: 6px; cursor: col-resize; touch-action: none; }
+.splitter.left { right: -7px; }
+.splitter.right { left: -7px; }
+.splitter:hover, .splitter:active { background: var(--select); border-radius: 3px; }
+.picker { width: min(600px, 90vw); margin-top: 12vh; overflow: hidden; }
+.picker[open] { display: flex; flex-direction: column; }
+.picker input { font: inherit; font-size: 16px; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); outline: none; padding: 14px 18px; }
+.picker-list { overflow-y: auto; padding: 6px; }
+.picker-list > button { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; width: 100%; padding: 6px 12px; text-align: left; }
+.picker-list > button:hover { background: none; }
+.picker-list > [aria-selected='true'], .picker-list > [aria-selected='true']:hover { background: var(--strong); }
+.picker-list small { flex: 0 1 auto; color: var(--muted); }
+.picker-list .hint { margin: 6px 12px; }
+.chip { display: inline-flex; align-items: center; border-radius: var(--radius-xs); padding: 0 6px; font-size: 14px; line-height: 20px; color: var(--text); }
+/* O x aparece por cima da ponta, para a etiqueta não mudar de largura. */
+.chip button { display: inline-grid; width: 0; padding: 0; overflow: hidden; color: inherit; border-radius: var(--radius-xs); }
+.chip:hover button, .chip button:focus-visible { width: 16px; margin: 0 -4px 0 2px; padding: 2px; }
+.chip svg { width: 12px; height: 12px; }
+.cm-tooltip { background: var(--pop) !important; border: 1px solid var(--pop-line) !important; overflow: hidden; }

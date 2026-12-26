@@ -146,6 +146,7 @@ export function FileTree(props: Props) {
               </div>
             )
           }
+          const kind = !row.folder && /\.(canvas|timeline)$/i.exec(row.path)?.[1]
           const target = row.folder ? row.path : folderOf(row.path)
           const classes = ['row', row.path === current && 'current', row.path === selected && 'selected', row.folder && dropOn === row.path && 'drop']
           return (
@@ -174,8 +175,7 @@ export function FileTree(props: Props) {
             >
               {chevron}
               <span className="ellipsis">{row.name}</span>
-              {/\.canvas$/i.test(row.path) && <span className="tag-canvas" />}
-              {/\.timeline$/i.test(row.path) && <span className="tag-timeline" />}
+              {kind && <span className="file-kind" data-kind={kind.toUpperCase()} />}
             </button>
           )
         }}
