@@ -83,6 +83,16 @@ export class LinkUpdater {
     return mapWikiLinks(text, this.target)
   }
 
+  /** As pastas citadas nos filtros de uma base, e os links. */
+  base(text: string) {
+    const moved = text.replace(/(inFolder\(\s*)(\\?["'])(.*?)(\2\s*\))/g, (all: string, start: string, quote: string, folder: string, end: string) => {
+      const next = movedPath(folder, this.from, this.to)
+      // Uma aspa no nome novo poderia fechar o texto antes da hora.
+      return next === folder || /["']/.test(next) ? all : start + quote + next + end
+    })
+    return this.note(moved)
+  }
+
   /** Muda só os trechos necessários, para manter a formatação do arquivo. */
   canvas(text: string) {
     return text.replace(/("(file|text)"\s*:\s*)("(?:[^"\\]|\\.)*")/g, (all: string, key: string, kind: string, json: string) => {

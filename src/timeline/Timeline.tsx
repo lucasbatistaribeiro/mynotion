@@ -488,7 +488,7 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
         )}
         <Bar label="Timeline" className="time-bar">
           <MenuButton
-            className="time-add"
+            className="labeled"
             showMenu={showMenu}
             items={[
               { label: 'Página do cofre', run: pickPage },
@@ -499,7 +499,7 @@ function Timeline({ file, files, recent, openFile, readNote, showMenu, onError, 
             <NewNoteIcon /> Adicionar <ChevronIcon />
           </MenuButton>
           {ready && undated.length > 0 && (
-            <MenuButton className="time-add" showMenu={showMenu} items={() => undated.map((entry) => ({ label: titleOf(entry.path), run: () => setDating(entry.id) }))}>
+            <MenuButton className="labeled" showMenu={showMenu} items={() => undated.map((entry) => ({ label: titleOf(entry.path), run: () => setDating(entry.id) }))}>
               <CalendarOffIcon /> {undated.length} sem data
             </MenuButton>
           )}

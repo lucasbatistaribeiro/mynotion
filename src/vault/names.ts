@@ -25,8 +25,16 @@ export const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, 
 export const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 export const baseOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 export const joinPath = (folder: string, name: string) => (folder ? `${folder}/${name}` : name)
-/** Só notas, canvas e timelines escondem a extensão. */
-export const titleOf = (path: string) => baseOf(path).replace(/\.(md|canvas|timeline)$/i, '')
+/** Os arquivos que o app abre numa aba. */
+const OPENS = /\.(md|canvas|timeline|base)$/i
+export const opensInApp = (path = '') => OPENS.test(path)
+/** Só eles escondem a extensão. */
+export const titleOf = (path: string) => baseOf(path).replace(OPENS, '')
+export const isBase = (path = '') => /\.base$/i.test(path)
+/** Um quadro de páginas: um canvas ou uma timeline, com o mesmo formato por dentro. */
+export const isBoard = (path = '') => /\.(canvas|timeline)$/i.test(path)
+/** 'CANVAS', 'TIMELINE' ou 'BASE'. Uma página não precisa dizer o que é. */
+export const kindOf = (path: string) => (opensInApp(path) && !isNote(path) ? path.slice(path.lastIndexOf('.') + 1).toUpperCase() : null)
 export const isNote = (path = '') => /\.md$/i.test(path)
 export const isImage = (path = '') => /\.(png|jpe?g|gif|webp|svg)$/i.test(path)
 /** O caminho depois que from virou to, também para o que está dentro de uma pasta movida. */

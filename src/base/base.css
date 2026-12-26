@@ -1,0 +1,55 @@
+/* A tabela de uma base. */
+.base { display: flex; flex-direction: column; height: 100%; }
+.base-bar { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 12px 8px; }
+.base-bar .labeled { flex: none; max-width: 240px; }
+.base-count { flex: 1; min-width: 0; margin-left: 6px; font-size: 12px; white-space: nowrap; }
+.base-new, .base-new:hover { margin-left: 6px; padding: 6px 12px 6px 8px; font-weight: 600; background: var(--accent); color: var(--on-accent); }
+.base > .hint { margin: 0 20px 8px; }
+.base-table { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; border-top: 1px solid var(--line); }
+.base-table .list { padding: 0; overflow: auto; scroll-padding: 36px 0 0 var(--pinned); }
+.base-table > .hint { position: absolute; top: 48px; left: 0; right: 0; text-align: center; }
+.base-row { display: grid; grid-template-columns: var(--columns); width: max-content; min-width: 100%; height: 36px; border-bottom: 1px solid var(--line); }
+.base-row > div { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0 10px; border-right: 1px solid var(--line); outline: none; }
+.base-row > [role='gridcell'] { overflow: hidden; }
+.base-row > [data-editable] { cursor: text; }
+.base-row > [data-active]:not(:has(.name-input)) { box-shadow: inset 0 0 0 2px var(--accent); }
+/* O campo aberto pode ser maior que a célula. */
+.base-row > :has(.base-edit, .name-input) { overflow: visible; z-index: 2; }
+.base-row > .pinned { position: sticky; left: 0; z-index: 1; background: var(--bg); }
+.base-row > .pinned:has(.name-input) { z-index: 3; }
+.base-row:not(.base-head):hover > .pinned { background: linear-gradient(var(--faint), var(--faint)), var(--bg); }
+.base-row:not(.base-head):hover { background: var(--faint); }
+.base-head { position: sticky; top: 0; z-index: 4; background: var(--bg); }
+.base-head > div { padding: 0; }
+.base-head > .pinned { z-index: 5; }
+.base-head .labeled { width: 100%; height: 100%; padding: 0 10px; border-radius: 0; color: var(--muted); text-align: left; }
+.base-head svg { flex: none; }
+.base-head > .icon { align-self: center; margin-left: 4px; }
+.base-grip { position: absolute; z-index: 1; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; touch-action: none; }
+.base-grip:hover, .base-grip:active { background: var(--select); }
+.base-table input[type='checkbox'] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); pointer-events: none; }
+.base-table .chip { flex: none; }
+.base-name, .base-link { min-width: 0; padding: 0; border-radius: 0; text-align: left; }
+.base-name { font-weight: 500; }
+.base-name:hover, .base-link, .base-link:hover { background: none; text-decoration: underline; text-decoration-color: var(--group); text-underline-offset: 3px; }
+.base-edit { position: absolute; top: 0; left: 0; min-width: 100%; min-height: 36px; background: var(--pop); border: 2px solid var(--accent); border-radius: var(--radius-xs); box-shadow: var(--shadow-bar); }
+.base-edit input { width: 100%; min-height: 32px; font: inherit; color: inherit; background: none; border: 0; padding: 0 8px; outline: none; }
+.base-edit input[list]::-webkit-calendar-picker-indicator { display: none !important; }
+.base-edit .prop-list { width: max-content; min-width: 100%; max-width: 360px; min-height: 32px; padding: 3px 8px; }
+.base-edit .prop-list input { width: auto; min-height: 24px; padding: 0; }
+.base-dialog { overflow-y: auto; min-height: 40px; }
+.base-dialog h3 { margin: 12px 0 6px; font-size: 13px; font-weight: 600; }
+.base-dialog h3:first-child { margin-top: 0; }
+.base-rules { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.base-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; }
+.base-rule > select { width: 140px; }
+.base-rule > input { flex: 1; min-width: 80px; }
+.base-rule > .muted { flex: 1; }
+.base-rule > .problem { width: 100%; margin: 0; }
+.base-rules select, .base-rules input { height: 34px; font: inherit; color: inherit; background: var(--field); border: 0; border-radius: var(--radius-m); padding: 0 10px; }
+.base-rules option { background: var(--pop); }
+.base-rules .base-code { font: 13px var(--mono); }
+.base-choice { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; border-radius: var(--radius-s); cursor: pointer; }
+.base-choice:hover { background: var(--hover); }
+.base-choice .ellipsis { flex: 1; }
+.base-choice input { width: 16px; height: 16px; accent-color: var(--accent); }

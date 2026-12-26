@@ -9,6 +9,7 @@ import './editor/table.css'
 import './editor/page-head.css'
 import './canvas/canvas.css'
 import './timeline/timeline.css'
+import './base/base.css'
 import { App } from './app/App'
 
 createRoot(document.getElementById('root')!).render(<App />)

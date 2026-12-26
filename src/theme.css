@@ -47,5 +47,6 @@ button:hover, button[aria-pressed='true'] { background: var(--hover); }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .primary, .primary:hover { background: var(--accent); color: var(--on-accent); padding: 8px 18px; border-radius: var(--radius-m); font-weight: 600; }
 mark { background: var(--select); color: inherit; border-radius: var(--radius-xs); }
+.muted { color: var(--muted); }
 .danger { color: var(--danger); }
 kbd { font: 12px var(--mono); color: var(--muted); margin-left: 8px; }

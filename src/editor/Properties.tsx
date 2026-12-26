@@ -1,24 +1,21 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { IconButton } from '../ui/IconButton'
-import { CheckIcon, CloseIcon, DateIcon, ImageIcon, ListIcon, NumberIcon, PlusIcon, TagIcon, TextIcon } from '../ui/icons'
+import { CloseIcon, ImageIcon, PlusIcon } from '../ui/icons'
 import { Problem } from '../ui/messages'
+import { NewProperty, onEnter, PropertyIcon, PropertyInput } from '../ui/PropertyInput'
 import { useSetting } from '../ui/settings'
-import { Tag } from '../ui/Tag'
 import type { Cover } from '../vault/cover'
 import {
   addProperty,
   convert,
   type Property,
   type PropertyType,
-  type PropertyValue,
   removeProperty,
   renameProperty,
   setProperty,
   TYPES
 } from '../vault/properties'
 import { type PageHead, PageTitle } from './PageTitle'
-
-const ICONS = { text: TextIcon, list: ListIcon, number: NumberIcon, check: CheckIcon, date: DateIcon, other: TextIcon }
 
 export interface PanelProps {
   /** Sem ele, só as propriedades. É assim nos cartões, que já mostram o nome. */
@@ -117,11 +114,10 @@ export function Properties({ page, items: given, adding, cover, chooseCover, edi
             <>
               {listed.map((item) => {
                 const type = typeOf(item)
-                const Icon = item.key === 'tags' ? TagIcon : ICONS[type]
                 return (
                   <div className="prop" key={item.key}>
                     <span className="prop-type">
-                      <Icon />
+                      <PropertyIcon name={item.key} type={type} />
                       <select
                         aria-label={`Tipo de ${item.key}`}
                         title={`Tipo: ${type === 'other' ? 'Outro' : TYPES[type]}`}
@@ -156,9 +152,9 @@ export function Properties({ page, items: given, adding, cover, chooseCover, edi
                         Editar como texto
                       </button>
                     ) : (
-                      <Value
+                      <PropertyInput
                         item={{ ...item, type }}
-                        loadTags={loadTags}
+                        suggest={item.key === 'tags' ? loadTags : undefined}
                         onChange={(value) => {
                           if (value === null) setChosen({ ...chosen, [item.key]: type })
                           change((yaml) => setProperty(yaml, item.key, value, type))
@@ -194,12 +190,6 @@ export function Properties({ page, items: given, adding, cover, chooseCover, edi
   )
 }
 
-const onEnter = (action: () => void) => (event: React.KeyboardEvent) => {
-  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
-  event.preventDefault()
-  action()
-}
-
 function Name({ name, onRename }: { name: string; onRename(name: string): boolean }) {
   const input = useRef<HTMLInputElement>(null)
   return (
@@ -216,138 +206,5 @@ function Name({ name, onRename }: { name: string; onRename(name: string): boolea
         if (next === name || !next || !onRename(next)) event.target.value = name
       }}
     />
-  )
-}
-
-function Value({ item, onChange, loadTags }: { item: Property; onChange(value: PropertyValue): void; loadTags(): Promise<string[]> }) {
-  const label = `Valor de ${item.key}`
-  if (item.type === 'check') {
-    return (
-      <span className="prop-value">
-        <input type="checkbox" aria-label={label} checked={item.value === true} onChange={(event) => onChange(event.target.checked)} />
-      </span>
-    )
-  }
-  if (item.type === 'list') return <List label={label} name={item.key} items={(item.value as string[] | null) ?? []} onChange={onChange} loadTags={loadTags} />
-  return <Field key={item.type} label={label} type={item.type as 'text' | 'number' | 'date'} value={String(item.value ?? '')} onChange={onChange} />
-}
-
-/** Grava a cada tecla, para nada se perder ao trocar de aba. */
-function Field({ label, type, value, onChange }: { label: string; type: 'text' | 'number' | 'date'; value: string; onChange(value: PropertyValue): void }) {
-  const input = useRef<HTMLInputElement>(null)
-  // Enquanto se digita, o campo manda. Fora disso, ele mostra o que está na nota.
-  useEffect(() => {
-    if (document.activeElement !== input.current) input.current!.value = value
-  }, [value])
-  const send = (text: string) => onChange(text === '' ? null : type === 'number' ? Number(text) : text)
-  return (
-    <input
-      ref={input}
-      className="prop-value"
-      type={type}
-      step="any"
-      max={type === 'date' ? '9999-12-31' : undefined}
-      aria-label={label}
-      placeholder="Vazio"
-      spellCheck={false}
-      defaultValue={value}
-      onKeyDown={onEnter(() => input.current!.blur())}
-      onChange={(event) => {
-        // Um número ou uma data pela metade chega vazio. Só vale ao sair do campo.
-        if (event.target.value || type === 'text') send(event.target.value)
-      }}
-      onBlur={(event) => {
-        if (event.target.value === '' && value !== '' && !event.target.validity.badInput) send('')
-      }}
-    />
-  )
-}
-
-function List({ label, name, items, onChange, loadTags }: { label: string; name: string; items: string[]; onChange(value: string[]): void; loadTags(): Promise<string[]> }) {
-  const id = useId()
-  const [options, setOptions] = useState<string[]>([])
-  const add = (input: HTMLInputElement) => {
-    const text = name === 'tags' ? input.value.trim().replace(/^#/, '').replace(/\s+/g, '-') : input.value.trim()
-    input.value = ''
-    if (text && !items.includes(text)) onChange([...items, text])
-  }
-  return (
-    <span className="prop-value prop-list">
-      {items.map((item, i) => (
-        <Tag key={`${i} ${item}`} text={item}>
-          <button aria-label={`Tirar ${item}`} title="Tirar" onClick={() => onChange(items.toSpliced(i, 1))}>
-            <CloseIcon />
-          </button>
-        </Tag>
-      ))}
-      <input
-        aria-label={label}
-        placeholder={items.length ? '' : 'Vazio'}
-        spellCheck={false}
-        list={name === 'tags' ? id : undefined}
-        onFocus={() => name === 'tags' && void loadTags().then(setOptions, () => {})}
-        onKeyDown={(event) => {
-          const input = event.currentTarget
-          if ((event.key === 'Enter' || event.key === ',') && !event.nativeEvent.isComposing) {
-            event.preventDefault()
-            add(input)
-          } else if (event.key === 'Backspace' && !input.value && items.length) onChange(items.slice(0, -1))
-        }}
-        onBlur={(event) => add(event.target)}
-      />
-      {name === 'tags' && (
-        <datalist id={id}>
-          {options
-            .filter((tag) => !items.includes(tag))
-            .map((tag) => (
-              <option key={tag} value={tag} />
-            ))}
-        </datalist>
-      )}
-    </span>
-  )
-}
-
-function NewProperty({ taken, onAdd, onClose }: { taken: string[]; onAdd(key: string, type: PropertyType): void; onClose(): void }) {
-  const input = useRef<HTMLInputElement>(null)
-  const [type, setType] = useState<PropertyType>('text')
-  const [name, setName] = useState('')
-  useEffect(() => input.current!.focus(), [])
-  const key = name.trim()
-  const repeated = taken.includes(key)
-  return (
-    <form
-      className="prop"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (key && !repeated) onAdd(key, type)
-      }}
-      onKeyDown={(event) => event.key === 'Escape' && onClose()}
-    >
-      <select className="prop-kind" aria-label="Tipo" value={type} onChange={(event) => setType(event.target.value as PropertyType)}>
-        {(Object.keys(TYPES) as PropertyType[]).map((key) => (
-          <option key={key} value={key}>
-            {TYPES[key]}
-          </option>
-        ))}
-      </select>
-      <input
-        ref={input}
-        className="prop-name"
-        aria-label="Nome da propriedade"
-        placeholder="Nome"
-        spellCheck={false}
-        value={name}
-        onChange={(event) => {
-          setName(event.target.value)
-          if (event.target.value.trim() === 'tags' || event.target.value.trim() === 'aliases') setType('list')
-        }}
-      />
-      <button disabled={!key || repeated}>Adicionar</button>
-      <button type="button" onClick={onClose}>
-        Cancelar
-      </button>
-      {repeated && <Problem>Já existe uma propriedade com esse nome.</Problem>}
-    </form>
   )
 }

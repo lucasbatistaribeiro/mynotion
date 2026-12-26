@@ -182,6 +182,56 @@ const timeFiles = {
 for (const [name, content] of Object.entries(timeFiles)) writeFileSync(join(timeVault, name), content)
 copyFileSync(join(canvasVault, 'Ponto.png'), join(timeVault, 'Ponto.png'))
 
+// Cofre dos testes de bases.
+const baseVault = join(base, 'cofre-base')
+for (const folder of ['Livros/Lidos', 'Outros']) mkdirSync(join(baseVault, folder), { recursive: true })
+const baseFiles = {
+  'Livros.base': `# feita no Obsidian
+filters:
+  and:
+    - file.ext == "md"
+    - file.inFolder("Livros")
+formulas:
+  dobro: nota * 2
+  ruim: nota.nada()
+views:
+  - type: table
+    name: Todos
+    order:
+      - file.name
+      - nota
+      - lido
+      - gêneros
+      - quando
+      - autor
+      - formula.dobro
+      - formula.ruim
+    sort:
+      - property: nota
+        direction: DESC
+  - type: cards
+    name: Bons
+    filters:
+      and:
+        - nota > 7
+        - html("x")
+    order:
+      - file.name
+    groupBy:
+      property: autor
+      direction: ASC
+`,
+  'Errada.base': 'views: 3\n',
+  'Livros/Duna.md': '---\nnota: 9\nlido: true\ngêneros: [ficção, épico] # dois\nquando: 2026-01-31\nautor: "[[Frank Herbert]]"\ntags: [livro/ficção]\n---\ntexto de Duna\n',
+  'Livros/Lidos/Emma.md': '---\nnota: 7\nautor: Jane Austen\n---\n',
+  'Livros/Lidos/Sem nada.md': 'só texto\n',
+  'Livros/Quebrada.md': '---\nnota: [1\n---\n',
+  'Livros/Capa.txt': 'não é página',
+  'Outros/Frank Herbert.md': '---\npaís: EUA\n---\n',
+  'Outros/Fora.md': '---\nnota: 10\ntags: [livro]\n---\n'
+}
+for (const [name, content] of Object.entries(baseFiles)) writeFileSync(join(baseVault, name), content)
+
 // Cofre dos testes de configurações.
 const configVault = join(base, 'cofre-config')
 for (const folder of ['Pasta/Entrada', 'Vazia', '.mynotion']) mkdirSync(join(configVault, folder), { recursive: true })
@@ -195,9 +245,9 @@ const configFiles = {
 for (const [name, content] of Object.entries(configFiles)) writeFileSync(join(configVault, name), content)
 
 /** Roda um teste no app e devolve o que ele escreveu. */
-const play = (script, env) =>
+const play = (script, env, program = electron) =>
   new Promise((done) => {
-    const child = spawn(electron, [join(here, script)], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 90_000, env: { ...process.env, ...env } })
+    const child = spawn(program, [join(here, script)], { stdio: ['ignore', 'pipe', 'ignore'], timeout: 90_000, env: { ...process.env, ...env } })
     let text = ''
     child.stdout.setEncoding('utf8').on('data', (part) => (text += part))
     child.on('close', (code) => done({ text, ok: code === 0 }))
@@ -212,6 +262,8 @@ const suites = {
   tabela: () => play('testar-tabela.cjs', { MYNOTION_COFRE: tableVault, MYNOTION_DADOS: data('tabela') }),
   canvas: () => play('testar-canvas.cjs', { MYNOTION_COFRE: canvasVault, MYNOTION_DADOS: data('canvas') }),
   grupo: () => play('testar-grupo.cjs', { MYNOTION_COFRE: groupVault, MYNOTION_DADOS: data('grupo') }),
+  regras: () => play('testar-base-regras.mjs', {}, process.execPath),
+  base: () => play('testar-base.cjs', { MYNOTION_COFRE: baseVault, MYNOTION_DADOS: data('base') }),
   timeline: () => play('testar-timeline.cjs', { MYNOTION_COFRE: timeVault, MYNOTION_DADOS: data('timeline') }),
   async config() {
     const env = { MYNOTION_COFRE: configVault, MYNOTION_DADOS: data('config') }

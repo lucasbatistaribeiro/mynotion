@@ -28,7 +28,7 @@ import { type EditorTools, ToolsContext } from '../ui/NoteCard'
 import { CheckSetting } from '../ui/Setting'
 import { pickFiles } from '../editor/attachments'
 import { type FileEntry, platform } from '../platform'
-import { folderOf, isImage, isNote, joinPath, nameProblem } from '../vault/names'
+import { folderOf, isImage, isNote, joinPath, nameProblem, opensInApp } from '../vault/names'
 import type { OpenFile } from '../vault/open-file'
 import { CanvasDoc } from './canvas-doc'
 import {
@@ -431,7 +431,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
   }
   const pickVaultFile = () => {
     const at = middle()
-    const others = files.filter(({ path }) => !/\.(md|canvas|timeline)$/i.test(path))
+    const others = files.filter(({ path }) => !opensInApp(path))
     setPicking({ label: 'Escolha uma imagem ou um arquivo do cofre', files: others, run: (path) => void addPaths([path], at) })
   }
   const pickImage = () => pickFiles((list) => void addFiles(list, middle()))
@@ -558,7 +558,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
       if (type === 'link' && /^https?:\/\//i.test(url)) own.push({ label: 'Abrir no navegador', run: () => void window.open(url) })
       if (type === 'file') {
         if (exists && isNote(path) && doc.settings.editNotes) own.push({ label: 'Editar', run: () => edit(id) })
-        if (exists && /\.(md|canvas|timeline)$/i.test(path))
+        if (exists && opensInApp(path))
           own.push({ label: 'Abrir', run: () => openFile(path) }, { label: 'Abrir em outra aba', run: () => openFile(path, true) })
         if (exists) own.push({ label: 'Mostrar na pasta', run: () => void platform.showInFolder(path).catch(onError) })
         own.push({ label: 'Trocar o arquivo', run: () => replaceFile(id) })
@@ -751,7 +751,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     else if (card.type === 'link') /^https?:\/\//i.test(card.url ?? '') && window.open(card.url)
     else if (card.type === 'file' && !live.missing.has(path)) {
       if (isNote(path) && !open && doc.settings.editNotes) edit(card.id)
-      else if (/\.(md|canvas|timeline)$/i.test(path)) openFile(path, true)
+      else if (opensInApp(path)) openFile(path, true)
     }
   }
 

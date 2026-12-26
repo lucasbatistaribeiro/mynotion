@@ -78,7 +78,7 @@ Ter um app de notas próprio, para uma única pessoa, que:
 | 0 | Testes técnicos | Editor com formatação ao vivo, índice em SQLite com cofre grande, canvas e ida e volta de um arquivo pela sincronização. **Concluída** |
 | 1 | MVP: cofre local no Windows | Cofres, interface, editor, propriedades, links, busca, lixeira e canvas |
 | 2 | MVP: nuvem | Servidor na VPS, cofres na nuvem entre computadores e telas de conflito |
-| 3 | Organização | Grafo de links, nota do dia, modelos, favoritos, tabelas a partir das propriedades |
+| 3 | Organização | Grafo de links, nota do dia, modelos, favoritos, bases em cartões e dentro das páginas |
 | 4 | Extras | Histórico de versões, criptografia dos cofres na nuvem, exportar para PDF e publicar uma nota na web |
 | Sem data | App Android | Testes de acesso a pastas, teclado e SQLite no celular. Depois, o app com as mesmas notas e um canvas simplificado |
 

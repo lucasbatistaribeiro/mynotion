@@ -115,6 +115,13 @@ export function addProperty(yaml: string, key: string, type: PropertyType): stri
   return checked((yaml && !yaml.endsWith('\n') ? `${yaml}\n` : yaml) + print(doc))
 }
 
+/** Muda o valor, criando a propriedade se a nota ainda não a tem. */
+export function putProperty(yaml: string, key: string, value: PropertyValue, type: PropertyType): string | null {
+  const known = find(yaml)?.some((item) => item.key === key)
+  const added = known ? yaml : addProperty(yaml, key, type)
+  return added === null ? null : setProperty(added, key, value, type)
+}
+
 export function renameProperty(yaml: string, key: string, name: string): string | null {
   const known = find(yaml)
   const old = known?.find((item) => item.key === key)

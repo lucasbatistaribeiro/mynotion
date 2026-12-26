@@ -126,6 +126,31 @@ Um arquivo `.timeline` põe páginas do cofre em ordem de data, numa pista em pe
 
 O arquivo é um JSON com a lista `nodes`, como num canvas, sem posições. Renomear uma página atualiza a timeline. O Obsidian não abre esse tipo de arquivo.
 
+## Bases
+
+Um arquivo `.base` mostra páginas do cofre numa tabela: cada linha é uma página, e cada coluna é uma propriedade dela. O formato é o mesmo do Obsidian. Crie pela barra da esquerda, pelos menus ou pela paleta de comandos.
+
+- **De onde vêm as páginas:** o cofre todo, uma pasta com tudo dentro dela, ou uma tag.
+- **Editar:** clique na célula. O valor é gravado na própria página. `Enter` grava e desce, `Tab` grava e vai para o lado, `Esc` desiste, `Delete` esvazia. As setas andam pela tabela, e `Ctrl+Z` desfaz.
+- **Abrir:** um clique no nome. Com `Ctrl`, abre em outra aba. O botão direito também renomeia (`F2`) e exclui.
+- **Página nova:** o botão no alto cria a página na pasta da base, já com o que os filtros simples pedem, como a tag ou `status` igual a `ler`.
+- **Colunas:** qualquer propriedade, ou dados do arquivo, como a pasta e a data. O menu da coluna ordena, move e oculta. A largura muda arrastando a borda. Dá para criar uma propriedade nova ali mesmo.
+- **Filtrar e ordenar:** condições em campos, conforme o tipo da propriedade, e uma ordem com várias colunas.
+
+O que ainda não dá para fazer no app:
+
+| No arquivo | Como aparece |
+|---|---|
+| Fórmulas | São calculadas, mas só mudam no arquivo |
+| Cartões, listas e mapas | Aparecem como tabela, com um aviso |
+| Agrupamento e resumos | Um aviso. Nada sai do arquivo |
+| Condições com funções que o app não conhece | Um aviso, e a condição não esconde nenhuma página |
+| Base dentro de uma página | Ainda não |
+
+Renomear uma pasta corrige os filtros que a citam. Uma página com erro nas propriedades aparece na tabela, mas não é editada. Os filtros são lidos pelo app, e nunca executados como código.
+
+Com 10.000 páginas: abrir leva 0,3 s, e mudar uma célula, 0,1 s.
+
 ## Configurações
 
 Abrem com `Ctrl+,`, pelo rodapé do painel esquerdo ou pela paleta. Tudo vale na hora.

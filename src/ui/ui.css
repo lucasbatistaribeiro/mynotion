@@ -18,6 +18,8 @@
 .menu .swatches button { width: 20px; height: 20px; padding: 0; border: 1px solid var(--group); border-radius: 50%; }
 .menu .swatches button[aria-checked='true'] { outline: 2px solid var(--text); outline-offset: 2px; }
 .menu .swatches button::after { content: none; }
+/* Um botão com desenho e texto. */
+.labeled { display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
 .icon { display: inline-grid; place-content: center; width: 28px; height: 28px; padding: 0; color: var(--muted); }
 .icon:hover { color: var(--text); }
 .icon:disabled { opacity: 0.35; cursor: default; background: none; }

@@ -3,6 +3,7 @@ import { syntaxTree } from '@codemirror/language'
 import { type EditorState, type Extension, StateEffect, StateField } from '@codemirror/state'
 import { closeHoverTooltips, type Command, EditorView, hoverTooltip, keymap, showTooltip, type TooltipView } from '@codemirror/view'
 import { domButton } from '../ui/dom'
+import { opensInApp } from '../vault/names'
 
 export interface LinkOptions {
   linkExists(target: string): boolean
@@ -50,7 +51,7 @@ const hasScheme = (text: string) => /^(https?:\/\/|mailto:|tel:)\S+$/i.test(text
 
 function write(link: Link, text: string, target: string, exists: (target: string) => boolean): string {
   const raw = text === visible(link.raw) ? link.raw : null
-  const site = hasScheme(target) || (/^[\w-]+(\.[\w-]+)+([/?#:]\S*)?$/.test(target) && !/\.(md|canvas|timeline)$/i.test(target) && !exists(target))
+  const site = hasScheme(target) || (/^[\w-]+(\.[\w-]+)+([/?#:]\S*)?$/.test(target) && !opensInApp(target) && !exists(target))
   if (site || (link.kind === 'url' && target === link.target)) {
     let url = hasScheme(target) || target === link.target ? target : `https://${target}`
     if (/[\s()]/.test(url)) url = `<${url.replace(/[<>]/g, encodeURIComponent)}>`

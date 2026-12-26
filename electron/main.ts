@@ -5,7 +5,7 @@ import { extname, join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, shell, utilityProcess, type UtilityProcess } from 'electron'
 import type { MoveResult, VaultEvent } from '../src/platform/types'
 import { LinkUpdater } from '../src/vault/links'
-import { movedPath } from '../src/vault/names'
+import { isBase, isBoard, movedPath, opensInApp } from '../src/vault/names'
 import { readText, resolveInVault, writeText } from './files'
 import type { IndexerMessage, IndexerRequest, Linking } from './indexer'
 import type { SyncMessage, SyncRequest } from './sync'
@@ -139,6 +139,7 @@ type Question =
   | { type: 'search'; query: string }
   | { type: 'backlinks'; path: string }
   | { type: 'tags' }
+  | { type: 'pages'; paths?: string[] }
   | { type: 'linking'; from: string; to: string }
 
 function ask(request: Question) {
@@ -206,7 +207,7 @@ async function updateLinks(root: string, path: string, updater: LinkUpdater): Pr
   const file = await resolveInVault(root, path)
   for (let attempt = 0; attempt < 5; attempt++) {
     const { text, hash } = await readText(file)
-    const next = /\.(canvas|timeline)$/i.test(path) ? updater.canvas(text) : updater.note(text)
+    const next = isBoard(path) ? updater.canvas(text) : isBase(path) ? updater.base(text) : updater.note(text)
     if (next === text) return false
     // Se outro programa gravou enquanto isso, lê de novo.
     if ((await writeText(file, next, hash)).ok) return true
@@ -237,7 +238,7 @@ function registerHandlers() {
   ipcMain.handle('file:write', (_, path: unknown, text: string, hash: string) =>
     change(async (root) => {
       const file = await resolveInVault(root, path)
-      if (!/\.(md|canvas|timeline)$/i.test(file)) throw new Error('Este tipo de arquivo não pode ser editado')
+      if (!opensInApp(file)) throw new Error('Este tipo de arquivo não pode ser editado')
       const result = await writeText(file, text, hash)
       // Sem esperar o aviso do sistema, para os links novos já contarem se algo for renomeado agora.
       vault?.indexer.postMessage({ type: 'paths', paths: [path as string] } satisfies IndexerRequest)
@@ -264,6 +265,7 @@ function registerHandlers() {
   ipcMain.handle('index:backlinks', (_, path: unknown) => ask({ type: 'backlinks', path: String(path) }))
 
   ipcMain.handle('index:tags', () => ask({ type: 'tags' }))
+  ipcMain.handle('index:pages', (_, paths: unknown) => ask({ type: 'pages', paths: Array.isArray(paths) ? paths.map(String) : undefined }))
   ipcMain.handle('settings:read', () => loadSettings(currentVault().root))
   ipcMain.handle('settings:save', (_, changes: unknown) =>
     change(async (root) => {

@@ -35,9 +35,20 @@ export function setCover(yaml: string, link: string): string | null {
   return added === null ? null : setProperty(added, key, link, 'text')
 }
 
+const FRONT = /^\uFEFF?---\r?\n((?:(?!---[ \t]*\r?(?:\n|$)).*\r?\n)*)---[ \t]*(?:\r?\n|$)/
+
+/** Aplica uma mudança ao YAML de uma nota, já só com "\n". Devolve null se ela não é possível. */
+export function changeNote(text: string, change: (yaml: string) => string | null): string | null {
+  const match = FRONT.exec(text)
+  const body = match ? text.slice(match[0].length) : text
+  const yaml = change(match?.[1] ?? '')
+  if (yaml === null) return null
+  return yaml.trim() ? `---\n${yaml}---\n${body}` : body
+}
+
 /** As propriedades e o texto de uma nota. As propriedades são null se o YAML tem um erro. */
 export function splitNote(text: string): { items: Property[] | null; body: string } {
-  const match = /^\uFEFF?---\r?\n((?:(?!---[ \t]*\r?(?:\n|$)).*\r?\n)*)---[ \t]*(?:\r?\n|$)/.exec(text)
+  const match = FRONT.exec(text)
   if (!match) return { items: [], body: text }
   return { items: readProperties(match[1].replaceAll('\r\n', '\n')), body: text.slice(match[0].length) }
 }
