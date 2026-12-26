@@ -172,7 +172,7 @@ async function main() {
   await run(`[...document.querySelectorAll('.right .item')][1].click()`)
   await focused()
   await t.page.insertText('>')
-  check('clicar num título leva a ele', await soon(() => read('Origem.md').includes('\n>## Dois')), read('Origem.md'))
+  check('clicar num título leva a ele', await soon(() => read('Origem.md').includes('\n## >Dois')), read('Origem.md'))
   await click('Tags')
   check('tags com a contagem', await soon(async () => (await items()) === '#projeto2,#projeto/casa1'), await items())
   await ctrlClick('.right .item', '#projeto2')

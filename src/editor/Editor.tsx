@@ -10,8 +10,10 @@ import type { Editable } from '../vault/open-file'
 import { addBlock } from './add-block'
 import { type Attach, attachments, chooseFiles } from './attachments'
 import { type Suggestions, suggestions } from './complete'
-import { toggleBold, toggleItalic } from './format'
+import { formatBar } from './format-bar'
+import { links } from './links'
 import { livePreview, type PreviewOptions, refresh } from './live-preview'
+import { marks } from './marks'
 import type { PageName } from './PageTitle'
 import { chooseCover, propertiesPanel, refreshPage, startAdding, withBody } from './properties-panel'
 import { wikiLink } from './wiki-link'
@@ -105,10 +107,9 @@ export function Editor({ file, page, preview, suggest, attach, onReady, onEdit, 
         },
         { attach: (view) => chooseFiles(view, attachFile), addProperty: startAdding, addCover: chooseCover }
       ),
-      keymap.of([
-        { key: 'Mod-b', run: toggleBold },
-        { key: 'Mod-i', run: toggleItalic }
-      ]),
+      marks,
+      formatBar,
+      links({ linkExists: (target) => latest.current.linkExists(target) }),
       keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
       markdown({ base: markdownLanguage, extensions: wikiLink }),
       syntaxHighlighting(style),

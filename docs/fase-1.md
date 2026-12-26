@@ -65,7 +65,9 @@ Para criar um cofre, por enquanto, crie uma pasta vazia na janela de "Abrir past
 - **Arrastar blocos:** a alça ao lado do `+` leva a linha para outro lugar. Uma linha mostra onde ela vai ficar, e `Esc` cancela. Tabelas, códigos e citações vão inteiros, e um item de lista leva os filhos. Levar o mouse para a direita põe o item dentro do de cima. Listas numeradas são renumeradas. Com um trecho selecionado, ele vai junto. Um clique na alça seleciona o bloco. Pelo teclado, `Alt+↑` e `Alt+↓` movem a linha.
 - **Capa da página:** adicione pelo menu `⋮` da nota, pelo menu `/` ou ao passar o mouse no título. A imagem vai para a pasta de anexos e o link fica na propriedade `capa`. Notas que já usam `cover` ou `banner` também funcionam. Imagens da internet não são carregadas.
 - **Imagens e arquivos:** cole, arraste ou escolha pelo menu `/`. Uma cópia vai para a pasta de anexos e o link entra no texto. Nomes repetidos ganham um número. O limite é de 200 MB por arquivo.
-- **Formatação:** `Ctrl+B` para negrito e `Ctrl+I` para itálico.
+- **Texto sem códigos:** as marcas do Markdown, como `**` e o endereço dos links, ficam escondidas também ao editar. O arquivo continua em Markdown, e digitar as marcas ainda funciona. Tabelas ainda aparecem como texto com o cursor dentro delas, e as pontas de um bloco de código, com o cursor na linha delas.
+- **Formatação:** escolher um texto mostra uma barra com negrito (`Ctrl+B`), itálico (`Ctrl+I`), riscado (`Ctrl+Shift+S`), código (`Ctrl+E`) e link (`Ctrl+K`).
+- **Mudar um link:** com o mouse em cima, aparecem o endereço e os botões Copiar, Editar e Remover. Colar um endereço sobre um texto escolhido também cria um link.
 - **Rodapé:** palavras, caracteres e links inversos.
 
 ### Como as propriedades são gravadas

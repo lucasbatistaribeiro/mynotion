@@ -196,7 +196,7 @@ async function main() {
   await waitFor(`document.querySelector('header .title')?.textContent === 'Água'`, 'abrir Água')
   await sleep(150)
   await write('>')
-  check('clicar leva ao título', await soon(() => read('Água.md').includes('\n>## Mar aberto')), q(read('Água.md')))
+  check('clicar leva ao título', await soon(() => read('Água.md').includes('\n## >Mar aberto')), q(read('Água.md')))
 
   // Formatação
   await open('Forma')

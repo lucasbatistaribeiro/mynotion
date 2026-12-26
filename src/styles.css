@@ -456,3 +456,15 @@ kbd { font: 12px var(--mono); color: var(--muted); margin-left: 8px; }
 .time-form label { display: flex; flex-direction: column; gap: 4px; }
 .time-buttons { display: flex; justify-content: space-between; }
 .tag-timeline::after { content: 'TIMELINE'; font-size: 9px; letter-spacing: 0.05em; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; }
+
+/* Barra do texto escolhido, caixinha do link e a janelinha para mudá-lo. */
+.format-bar, .link-bar { display: flex; align-items: center; gap: 2px; padding: 4px; font: 14px/1.5 'Segoe UI', system-ui, sans-serif; color: var(--text); }
+.format-bar button { min-width: 32px; padding: 3px 8px; text-align: center; }
+.format-bar code { font: 12px var(--mono); }
+.link-bar span { max-width: 260px; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.link-form { display: grid; gap: 10px; width: 320px; padding: 12px; font: 14px/1.5 'Segoe UI', system-ui, sans-serif; color: var(--text); }
+.link-form label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.link-form input { width: 100%; padding: 5px 8px; font: 14px/1.5 'Segoe UI', system-ui, sans-serif; color: var(--text); background: var(--field); border: 1px solid var(--pop-line); border-radius: 8px; outline: none; }
+.link-form input:focus { border-color: var(--muted); }
+.link-form div { display: flex; justify-content: flex-end; gap: 8px; }
+.link-form .primary { color: var(--on-accent); background: var(--accent); }
