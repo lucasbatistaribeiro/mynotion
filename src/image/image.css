@@ -1,0 +1,6 @@
+.image-view { position: absolute; inset: 0; background: var(--board); }
+.image-box { display: grid; height: 100%; padding: 24px; overflow: auto; outline-offset: -2px; user-select: none; }
+.image-box[data-larger] { cursor: grab; }
+.image-box[data-larger]:active { cursor: grabbing; }
+.image-box img { display: block; margin: auto; max-width: none; }
+.image-bar { position: absolute; top: 15px; right: 15px; }

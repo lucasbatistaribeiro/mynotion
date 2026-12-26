@@ -16,6 +16,7 @@ A meta é usar o app no dia a dia, só com cofres locais. Cada parte entra num P
 - **Renomear:** com duplo clique na lista de arquivos, clicando no título, com `F2` ou pelo menu. Vale para páginas, canvas, timelines, bases, imagens e pastas.
 - **Mover:** arrastando ou em "Mover para…".
 - **Excluir:** com `Delete` ou pelo menu. O aviso traz "Desfazer", e a lixeira fica ao lado do nome do cofre.
+- **Imagens:** PNG, JPG, GIF, WebP e SVG abrem numa aba, só para ver. A imagem aparece inteira. Dois cliques ou `1` mostram o tamanho real, e `0` volta. `Ctrl` + rolar muda o zoom, e arrastar move.
 - **Pastas vazias** aparecem na árvore.
 
 ### Como os links são atualizados

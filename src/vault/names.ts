@@ -25,7 +25,7 @@ export const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, 
 export const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 export const baseOf = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 export const joinPath = (folder: string, name: string) => (folder ? `${folder}/${name}` : name)
-/** Os arquivos que o app abre numa aba. */
+/** Os arquivos que o app cria e edita. */
 const OPENS = /\.(md|canvas|timeline|base)$/i
 export const opensInApp = (path = '') => OPENS.test(path)
 /** Só eles escondem a extensão. */
@@ -37,6 +37,8 @@ export const isBoard = (path = '') => /\.(canvas|timeline)$/i.test(path)
 export const kindOf = (path: string) => (opensInApp(path) && !isNote(path) ? path.slice(path.lastIndexOf('.') + 1).toUpperCase() : null)
 export const isNote = (path = '') => /\.md$/i.test(path)
 export const isImage = (path = '') => /\.(png|jpe?g|gif|webp|svg)$/i.test(path)
+/** O que tem uma aba: o que o app edita e as imagens, que são só para ver. */
+export const canOpen = (path = '') => opensInApp(path) || isImage(path)
 /** O caminho depois que from virou to, também para o que está dentro de uma pasta movida. */
 export const movedPath = (path: string, from: string, to: string) =>
   path === from ? to : path.startsWith(`${from}/`) ? to + path.slice(from.length) : path

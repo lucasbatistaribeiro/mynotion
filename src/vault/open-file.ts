@@ -8,7 +8,7 @@ const SAVE_DELAY = 800
 /** O que o editor usa de um arquivo. O texto de um cartão do canvas também serve. */
 export type Editable = Pick<OpenFile, 'path' | 'text' | 'dirty' | 'memory' | 'edit' | 'flush'>
 
-/** Um arquivo de texto aberto. Grava uma vez por vez e nunca por cima de uma mudança de fora. */
+/** Um arquivo aberto. Grava uma vez por vez e nunca por cima de uma mudança de fora. Uma imagem não tem texto e nunca é gravada. */
 export class OpenFile {
   onStatus: (status: SaveStatus) => void = () => {}
   status: SaveStatus = 'saved'
@@ -33,6 +33,11 @@ export class OpenFile {
 
   get text() {
     return toEditor(this.raw)
+  }
+
+  /** Muda quando o conteúdo muda. */
+  get version() {
+    return this.hash
   }
 
   get dirty() {

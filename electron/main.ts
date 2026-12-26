@@ -5,8 +5,8 @@ import { extname, join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, shell, utilityProcess, type UtilityProcess } from 'electron'
 import type { MoveResult, VaultEvent } from '../src/platform/types'
 import { LinkUpdater } from '../src/vault/links'
-import { isBase, isBoard, movedPath, opensInApp } from '../src/vault/names'
-import { readText, resolveInVault, writeText } from './files'
+import { isBase, isBoard, isImage, movedPath, opensInApp } from '../src/vault/names'
+import { readStamp, readText, resolveInVault, writeText } from './files'
 import type { IndexerMessage, IndexerRequest, Linking } from './indexer'
 import type { SyncMessage, SyncRequest } from './sync'
 import { forgetVault, isFolder, knownVaults, listVaults, rememberVault } from './vaults'
@@ -234,7 +234,10 @@ function registerHandlers() {
     const result = await dialog.showOpenDialog(win!, { title: 'Abrir cofre', properties: ['openDirectory'] })
     return result.canceled ? null : openVault(result.filePaths[0])
   })
-  ipcMain.handle('file:read', async (_, path: unknown) => readText(await resolveInVault(currentVault().root, path)))
+  ipcMain.handle('file:read', async (_, path: unknown) => {
+    const file = await resolveInVault(currentVault().root, path)
+    return isImage(file) ? readStamp(file) : readText(file)
+  })
   ipcMain.handle('file:write', (_, path: unknown, text: string, hash: string) =>
     change(async (root) => {
       const file = await resolveInVault(root, path)

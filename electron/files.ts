@@ -49,6 +49,9 @@ export async function resolveInVault(root: string, path: unknown): Promise<strin
   return full
 }
 
+/** De uma imagem, o app só precisa saber se ela mudou. */
+export const readStamp = async (file: string): Promise<FileContent> => ({ text: '', hash: sha(await readFile(file)) })
+
 export async function readText(file: string): Promise<FileContent> {
   const data = await readFile(file)
   try {

@@ -232,6 +232,20 @@ views:
 }
 for (const [name, content] of Object.entries(baseFiles)) writeFileSync(join(baseVault, name), content)
 
+// Cofre dos testes de imagens.
+const imageVault = join(base, 'cofre-imagem')
+mkdirSync(imageVault)
+const imageBoard = JSON.stringify({ nodes: [{ id: 'i', type: 'file', file: 'Ponto.png', x: 0, y: 0, width: 300, height: 200 }], edges: [] })
+const imageFiles = {
+  'Larga.svg': '<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1200"><rect width="100%" height="100%" fill="#888"/><circle cx="600" cy="300" r="80" fill="#fff"/></svg>',
+  'Estragada.png': 'não é imagem',
+  'Nota.md': 'primeira linha\n\nveja [[Ponto.png]]\n',
+  'Quadro.canvas': imageBoard,
+  'Quadro copia.txt': imageBoard
+}
+for (const [name, content] of Object.entries(imageFiles)) writeFileSync(join(imageVault, name), content)
+copyFileSync(join(canvasVault, 'Ponto.png'), join(imageVault, 'Ponto.png'))
+
 // Cofre dos testes de configurações.
 const configVault = join(base, 'cofre-config')
 for (const folder of ['Pasta/Entrada', 'Vazia', '.mynotion']) mkdirSync(join(configVault, folder), { recursive: true })
@@ -264,6 +278,7 @@ const suites = {
   grupo: () => play('testar-grupo.cjs', { MYNOTION_COFRE: groupVault, MYNOTION_DADOS: data('grupo') }),
   regras: () => play('testar-base-regras.mjs', {}, process.execPath),
   base: () => play('testar-base.cjs', { MYNOTION_COFRE: baseVault, MYNOTION_DADOS: data('base') }),
+  imagem: () => play('testar-imagem.cjs', { MYNOTION_COFRE: imageVault, MYNOTION_DADOS: data('imagem') }),
   timeline: () => play('testar-timeline.cjs', { MYNOTION_COFRE: timeVault, MYNOTION_DADOS: data('timeline') }),
   async config() {
     const env = { MYNOTION_COFRE: configVault, MYNOTION_DADOS: data('config') }

@@ -136,5 +136,6 @@ export interface Platform {
   /** As licenças dos componentes usados no app. */
   licenses(): Promise<string>
   onVaultEvent(listener: (event: VaultEvent) => void): () => void
-  assetUrl(path: string): string
+  /** A versão faz a imagem ser lida de novo quando ela muda. */
+  assetUrl(path: string, version?: string): string
 }

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { nameProblem } from '../vault/names'
+import { isImage, nameProblem } from '../vault/names'
 import { Problem } from './messages'
 
 interface Props {
@@ -21,7 +21,8 @@ export function NameInput({ name, label, onSubmit, onClose, check = nameProblem,
 
   useLayoutEffect(() => {
     input.current!.focus()
-    input.current!.select()
+    // Numa imagem, a extensão faz parte do nome. Ela fica fora da seleção, para não sumir sem querer.
+    input.current!.setSelectionRange(0, isImage(name) ? name.lastIndexOf('.') : name.length)
   }, [])
 
   const submit = async (leaving: boolean) => {

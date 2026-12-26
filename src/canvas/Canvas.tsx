@@ -19,16 +19,17 @@ import { Bar } from '../ui/Bar'
 import { Dialog } from '../ui/Dialog'
 import { DRAG } from '../ui/drag'
 import { HistoryButtons } from '../ui/HistoryButtons'
-import { FitIcon, HelpIcon, MinusIcon, PlusIcon, SettingsIcon } from '../ui/icons'
+import { HelpIcon, SettingsIcon } from '../ui/icons'
 import type { MenuItem, MenuState } from '../ui/Menu'
 import { FilePicker } from '../ui/Picker'
 import { IconButton } from '../ui/IconButton'
+import { ZoomButtons } from '../ui/ZoomButtons'
 import { Empty, Hint } from '../ui/messages'
 import { type EditorTools, ToolsContext } from '../ui/NoteCard'
 import { CheckSetting } from '../ui/Setting'
 import { pickFiles } from '../editor/attachments'
 import { type FileEntry, platform } from '../platform'
-import { folderOf, isImage, isNote, joinPath, nameProblem, opensInApp } from '../vault/names'
+import { canOpen, folderOf, isImage, isNote, joinPath, nameProblem, opensInApp } from '../vault/names'
 import type { OpenFile } from '../vault/open-file'
 import { CanvasDoc } from './canvas-doc'
 import {
@@ -558,7 +559,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
       if (type === 'link' && /^https?:\/\//i.test(url)) own.push({ label: 'Abrir no navegador', run: () => void window.open(url) })
       if (type === 'file') {
         if (exists && isNote(path) && doc.settings.editNotes) own.push({ label: 'Editar', run: () => edit(id) })
-        if (exists && opensInApp(path))
+        if (exists && canOpen(path))
           own.push({ label: 'Abrir', run: () => openFile(path) }, { label: 'Abrir em outra aba', run: () => openFile(path, true) })
         if (exists) own.push({ label: 'Mostrar na pasta', run: () => void platform.showInFolder(path).catch(onError) })
         own.push({ label: 'Trocar o arquivo', run: () => replaceFile(id) })
@@ -751,7 +752,7 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
     else if (card.type === 'link') /^https?:\/\//i.test(card.url ?? '') && window.open(card.url)
     else if (card.type === 'file' && !live.missing.has(path)) {
       if (isNote(path) && !open && doc.settings.editNotes) edit(card.id)
-      else if (opensInApp(path)) openFile(path, true)
+      else if (canOpen(path)) openFile(path, true)
     }
   }
 
@@ -1003,18 +1004,16 @@ function Board({ file, files, recent, openFile, borrow, giveBack, readNote, stor
               </Panel>
               <Panel position="top-right">
                 <Bar label="Zoom e histórico" vertical>
-                  <IconButton label="Aproximar" onClick={() => void flow.zoomIn({ duration: 150 })}>
-                    <PlusIcon />
-                  </IconButton>
-                  <button className="zoom" title="Voltar a 100%" aria-label="Voltar a 100%" onClick={() => void flow.zoomTo(1, { duration: 150 })}>
+                  <ZoomButtons
+                    onIn={() => void flow.zoomIn({ duration: 150 })}
+                    onOut={() => void flow.zoomOut({ duration: 150 })}
+                    onReset={() => void flow.zoomTo(1, { duration: 150 })}
+                    onFit={() => fit()}
+                    fitLabel="Ver tudo"
+                    fitShortcut="Shift+1"
+                  >
                     <ZoomLabel />
-                  </button>
-                  <IconButton label="Afastar" onClick={() => void flow.zoomOut({ duration: 150 })}>
-                    <MinusIcon />
-                  </IconButton>
-                  <IconButton label="Ver tudo" shortcut="Shift+1" onClick={() => fit()}>
-                    <FitIcon />
-                  </IconButton>
+                  </ZoomButtons>
                   <hr />
                   <HistoryButtons doc={doc} />
                   <hr />

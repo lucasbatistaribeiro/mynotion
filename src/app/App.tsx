@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CanvasOrError } from '../canvas/Canvas'
 import { BaseOrError } from '../base/Base'
+import { ImageView } from '../image/ImageView'
 import { TimelineOrError } from '../timeline/Timeline'
 import type { Suggestions } from '../editor/complete'
 import { Editor, type EditorHandle } from '../editor/Editor'
 import { type FileEntry, platform, type UpdateState } from '../platform'
 import { LinkResolver } from '../vault/links'
-import { baseOf, folderOf, isBase, isImage, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf } from '../vault/names'
+import { baseOf, canOpen, folderOf, isBase, isImage, joinPath, kindOf, movedPath, opensInApp, plain, plural, titleOf } from '../vault/names'
 import { toEditor } from '../vault/text'
 import type { OpenFile } from '../vault/open-file'
 import { DEFAULTS, FONTS, type VaultSettings, WIDTHS } from '../vault/vault-settings'
@@ -95,7 +96,7 @@ export function App() {
   const openPath = useCallback(
     (path: string, newTab = false) => {
       setError('')
-      if (opensInApp(path)) return go((ws) => tabs.openPath(ws, path, newTab))
+      if (canOpen(path)) return go((ws) => tabs.openPath(ws, path, newTab))
       else setError(`Ainda não dá para abrir ${titleOf(path)} no app.`)
       return Promise.resolve(false)
     },
@@ -767,6 +768,8 @@ export function App() {
               showMenu={setMenu}
               onError={showError}
             />
+          ) : isImage(file.path) ? (
+            <ImageView key={fileKey(file)} src={platform.assetUrl(file.path, file.version)} name={titleOf(file.path)} />
           ) : (
             <Editor
               file={file}
